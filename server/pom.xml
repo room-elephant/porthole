@@ -18,7 +18,7 @@
         <java.version>25</java.version>
         <archunit.version>1.5.1</archunit.version>
         <structurizr.version>6.2.4</structurizr.version>
-        <plantuml.version>1.2026.9</plantuml.version>
+        <plantuml.version>1.2026.10</plantuml.version>
         <docker-java.version>3.7.1</docker-java.version>
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
         <jspecify.version>1.0.1</jspecify.version>
