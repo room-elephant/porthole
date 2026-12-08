@@ -63,7 +63,7 @@ export default function EditableTitle({ titleId, name, placeholder, validate = (
         {/* aria-disabled, not disabled: focus returns here after a save, while that save is still running. */}
         <button ref={pencilRef} type="button" className="editable-title-pencil" aria-label={`Rename ${name}`}
           title="Rename" aria-disabled={isSaving} onClick={() => { if (!isSaving) setDraft(name); }}>
-          <Pencil size={12} strokeWidth={2.4} aria-hidden="true" />
+          <Pencil size={11} strokeWidth={2.4} aria-hidden="true" />
         </button>
       </div>
     );
