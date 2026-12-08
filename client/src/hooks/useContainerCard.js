@@ -1,6 +1,7 @@
 import { createElement, useState, useCallback, useRef, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useContainerIcon } from './useContainerIcon';
+import { useContainerName } from './useContainerName';
 import { useContainerPrefs } from './useContainerPrefs';
 import ContainerSettings from '../components/ContainerSettings';
 import { containerStatus } from '../utils/status';
@@ -26,6 +27,7 @@ export const useContainerCard = (container, { sourceOnline = true, sourceName, o
   const prefs = useContainerPrefs(container);
   // Lives in the card, not the dialog, so a save continues after the dialog closes.
   const icon = useContainerIcon(container);
+  const name = useContainerName(container);
   const showUpdate = Boolean(prefs.checkUpdates && container.version?.updateAvailable);
   const status = containerStatus(container, { sourceOnline, showUpdate });
 
@@ -55,6 +57,7 @@ export const useContainerCard = (container, { sourceOnline = true, sourceName, o
       onSelectEndpoint: prefs.selectEndpoint,
       onToggleCheckUpdates: prefs.setCheckUpdates,
       icon,
+      name,
     })
     : null;
 

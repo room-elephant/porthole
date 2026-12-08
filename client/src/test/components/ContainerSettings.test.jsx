@@ -28,6 +28,13 @@ describe('ContainerSettings', () => {
       saveError: null,
       refreshError: null,
     },
+    name: {
+      rename: vi.fn(),
+      clearError: vi.fn(),
+      isSaving: false,
+      saveError: null,
+      refreshError: null,
+    },
   };
 
   beforeEach(() => {
