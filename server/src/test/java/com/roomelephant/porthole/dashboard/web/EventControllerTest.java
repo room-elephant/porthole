@@ -33,7 +33,7 @@ class EventControllerTest {
                 .andExpect(request().asyncStarted())
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "text/event-stream"))
-                .andExpect(content().string("event:changed\ndata:{\"revision\":7}\n\n"));
+                .andExpect(content().string("event:changed\ndata: {\"revision\":7}\n\n"));
     }
 
     @Test

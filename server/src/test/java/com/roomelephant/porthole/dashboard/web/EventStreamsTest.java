@@ -62,7 +62,7 @@ class EventStreamsTest {
     void opensWithTheCurrentRevision() {
         assertThat(streams.open()).isPresent();
 
-        assertThat(created.getFirst().sent).containsExactly("event:changed\ndata:{\"revision\":42}\nretry:5000\n\n");
+        assertThat(created.getFirst().sent).containsExactly("event:changed\ndata: {\"revision\":42}\nretry:5000\n\n");
     }
 
     @Test
@@ -105,7 +105,7 @@ class EventStreamsTest {
 
         assertThat(created)
                 .allSatisfy(emitter ->
-                        assertThat(emitter.sent).last().isEqualTo("event:changed\ndata:{\"revision\":43}\n\n"));
+                        assertThat(emitter.sent).last().isEqualTo("event:changed\ndata: {\"revision\":43}\n\n"));
     }
 
     @Test
