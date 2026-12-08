@@ -3,6 +3,9 @@ import { ArrowLeft, ArrowRight, Check, Pencil, Plus } from 'lucide-react';
 import Modal from './Modal';
 import ContainerIcon from './ContainerIcon';
 import IconPicker from './IconPicker';
+import EditableTitle from './EditableTitle';
+import UpdatedNotice from './UpdatedNotice';
+import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { imageSearchTerm } from '../utils/icons';
 import { statusDetail } from '../utils/status';
 import { NO_ENDPOINT_ID, endpointTag, groupEndpointsBySource, isValidCustomUrl } from '../utils/endpoints';
@@ -240,13 +243,11 @@ function StatusSection({ container, status }) {
     );
 }
 
-const ICON_UPDATED_NOTICE_MS = 4000;
-
-function ContainerSettings({ container, sourceName, status, showUpdate, selectedEndpointId, checkUpdates, onClose, onSelectEndpoint, onToggleCheckUpdates, icon, isSaving = false, saveError = null, refreshError = null }) {
+function ContainerSettings({ container, sourceName, status, showUpdate, selectedEndpointId, checkUpdates, onClose, onSelectEndpoint, onToggleCheckUpdates, icon, name, isSaving = false, saveError = null, refreshError = null }) {
     const updateToggleId = useId();
     const subtitle = [container.name, sourceName].filter(Boolean).join(' · ') + (container.project ? ` / ${container.project}` : '');
     const [choosingIcon, setChoosingIcon] = useState(false);
-    const [iconUpdated, setIconUpdated] = useState(false);
+    const notice = useUpdatedNotice();
     const iconButtonRef = useRef(null);
     const focusIconButton = useRef(false);
 
@@ -257,14 +258,9 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
             iconButtonRef.current?.focus();
         }
     }, [choosingIcon]);
-    useEffect(() => {
-        if (!iconUpdated) return undefined;
-        const timer = setTimeout(() => setIconUpdated(false), ICON_UPDATED_NOTICE_MS);
-        return () => clearTimeout(timer);
-    }, [iconUpdated]);
 
     const openIconPicker = () => {
-        setIconUpdated(false);
+        notice.clear();
         setChoosingIcon(true);
     };
     const closeIconPicker = () => {
@@ -272,7 +268,7 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
         setChoosingIcon(false);
     };
     const iconSaved = () => {
-        setIconUpdated(true);
+        notice.announce('Icon updated');
         closeIconPicker();
     };
 
@@ -297,20 +293,31 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
     return (
         <Modal
             title={container.displayName}
+            renderTitle={titleId => (
+                <EditableTitle titleId={titleId} name={container.displayName} placeholder={container.defaultName}
+                    isSaving={name.isSaving}
+                    onSave={value => name.rename(value === '' ? null : value, { onSaved: () => notice.announce('Name updated') })} />
+            )}
             icon={(
                 <button ref={iconButtonRef} type="button" className="icon-edit" aria-label={`Change icon for ${container.displayName}`} title="Change icon" onClick={openIconPicker}>
                     <ContainerIcon container={container} status={status} showUpdate={showUpdate} size={44} />
                     <span className="icon-edit-pencil" aria-hidden="true"><Pencil size={9} strokeWidth={2.6} /></span>
                 </button>
             )}
-            subtitle={iconUpdated && !icon.refreshError
-                ? <output className="icon-updated"><Check size={12} strokeWidth={3} aria-hidden="true" />Icon updated</output>
+            subtitle={notice.notice && !icon.refreshError && !name.refreshError
+                ? <UpdatedNotice text={notice.notice} />
                 : subtitle}
             onClose={onClose}
             className="settings-modal"
         >
             {icon.refreshError && (
                 <p role="alert" className="selection-error">Icon saved, but containers could not be refreshed. Reload to see the change.</p>
+            )}
+            {name.saveError && (
+                <p role="alert" className="selection-error">Could not save the name: {name.saveError.message}</p>
+            )}
+            {name.refreshError && (
+                <p role="alert" className="selection-error">Name saved, but containers could not be refreshed. Reload to see the change.</p>
             )}
             <StatusSection container={container} status={status} />
             <div className="settings-divider" />
