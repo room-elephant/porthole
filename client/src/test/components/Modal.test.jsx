@@ -104,6 +104,14 @@ describe('Modal', () => {
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-labelledby', title.id);
   });
 
+  it('lets the caller render the title with the id that labels the dialog', () => {
+    render(<Modal {...defaultProps} renderTitle={titleId => <h2 id={titleId}>Custom</h2>} />);
+
+    const title = screen.getByRole('heading', { level: 2, name: 'Custom' });
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-labelledby', title.id);
+    expect(screen.queryByText('Test Modal')).toBeNull();
+  });
+
   it('calls onClose from the close button', () => {
     const onClose = vi.fn();
     render(<Modal {...defaultProps} onClose={onClose} />);
