@@ -2050,7 +2050,7 @@ input:checked + .toggle-slider::before {
 .editable-title-pencil:disabled { opacity: 0.45; cursor: not-allowed; }
 .editable-title-form { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .editable-title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.editable-title-input { flex: 1; min-width: 0; height: 36px; font-size: 16px; font-weight: 600; }
+.editable-title-input { flex: 1; min-width: 0; height: 40px; font-size: 16px; font-weight: 600; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .icon-updated { display: inline-flex; align-items: center; gap: 6px; color: var(--ok-text); }
 

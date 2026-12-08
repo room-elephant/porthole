@@ -69,7 +69,7 @@ export default function EditableTitle({ titleId, name, placeholder, validate = (
   return (
     <form ref={formRef} className="editable-title-form" onSubmit={submit} noValidate>
       <h2 id={titleId} className="visually-hidden">{name}</h2>
-      <div className="editable-title-row">
+      <div className="editable-title-row custom-url-actions">
         <input ref={inputRef} className="link-input editable-title-input" type="text" aria-label="Name" maxLength={255}
           value={draft} placeholder={placeholder} aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
