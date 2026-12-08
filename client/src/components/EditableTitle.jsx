@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Pencil } from 'lucide-react';
+import { Check, Pencil, X } from 'lucide-react';
 
 /**
  * A dialog title with a pencil that edits it in place. `onSave(trimmed)` runs only for a changed value that
@@ -73,14 +73,20 @@ export default function EditableTitle({ titleId, name, placeholder, validate = (
     // Blur and Esc are handled on the form, so leaving from Save or Cancel by keyboard behaves like leaving the field.
     <form ref={formRef} className="editable-title-form" onSubmit={submit} onBlur={leave} onKeyDown={keyDown} noValidate>
       <h2 id={titleId} className="visually-hidden">{name}</h2>
-      <div className="editable-title-row custom-url-actions">
-        <input ref={inputRef} className="link-input editable-title-input" type="text" aria-label="Name" maxLength={255}
+      <div className="editable-title-row">
+        <input ref={inputRef} className="editable-title-input" type="text" aria-label="Name" maxLength={255}
           value={draft} placeholder={placeholder} aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
           onChange={(event) => { setDraft(event.target.value); setError(null); }} />
         {/* Safari and macOS Firefox don't focus a clicked button, so the field would blur and save before Cancel. */}
-        <button type="submit" className="custom-url-save" onMouseDown={keepFocus}>Save</button>
-        <button type="button" className="custom-url-cancel" onMouseDown={keepFocus} onClick={finish}>Cancel</button>
+        <button type="submit" className="editable-title-action editable-title-save" aria-label="Save" title="Save"
+          onMouseDown={keepFocus}>
+          <Check size={12} strokeWidth={2.6} aria-hidden="true" />
+        </button>
+        <button type="button" className="editable-title-action" aria-label="Cancel" title="Cancel"
+          onMouseDown={keepFocus} onClick={finish}>
+          <X size={12} strokeWidth={2.6} aria-hidden="true" />
+        </button>
       </div>
       {error && <span id={errorId} role="alert" className="selection-error">{error}</span>}
     </form>
