@@ -2,14 +2,16 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, Check, Pencil } from 'lucide-react';
 import Modal from './Modal';
 import IconPicker from './IconPicker';
+import EditableTitle from './EditableTitle';
+import UpdatedNotice from './UpdatedNotice';
 import LinkIcon from './LinkIcon';
 import StackSelect from './StackSelect';
 import { useDeleteLink, useLinkIcon, useUpdateLink } from '../hooks/useLinks';
+import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { urlError } from '../utils/links';
 
-const ICON_UPDATED_NOTICE_MS = 4000;
 const nameError = value => (value.trim() ? null : 'Enter a name');
-const VALIDATORS = { name: nameError, url: value => urlError(value.trim()) };
+const VALIDATORS = { url: value => urlError(value.trim()) };
 const detailsOf = ({ name, url, stack }) => ({ name, url, stack });
 
 const withoutSaved = (drafts, link) => {
@@ -71,7 +73,7 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
   const [drafts, setDrafts] = useState({});
   const [invalid, setInvalid] = useState({});
   const [choosingIcon, setChoosingIcon] = useState(false);
-  const [iconUpdated, setIconUpdated] = useState(false);
+  const notice = useUpdatedNotice();
   const iconButtonRef = useRef(null);
   const focusIconButton = useRef(false);
   const newStackDraft = useRef(null);
@@ -96,16 +98,11 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
       iconButtonRef.current?.focus();
     }
   }, [choosingIcon]);
-  useEffect(() => {
-    if (!iconUpdated) return undefined;
-    const timer = setTimeout(() => setIconUpdated(false), ICON_UPDATED_NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [iconUpdated]);
 
-  const save = (changes) => {
+  const save = (changes, options) => {
     const next = { ...latest.current, ...changes };
     latest.current = next;
-    update.mutate(next);
+    update.mutate(next, options);
   };
   const setDraft = (field, value) => setDrafts(current => ({ ...current, [field]: value }));
 
@@ -132,7 +129,7 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
   /** Esc or Close may arrive while a field still has focus, so nothing has saved it yet. */
   const close = () => {
     const changes = {};
-    ['name', 'url'].forEach((field) => {
+    ['url'].forEach((field) => {
       const value = drafts[field];
       if (value === undefined || VALIDATORS[field](value)) return;
       if (value.trim() !== latest.current[field]) changes[field] = value.trim();
@@ -168,18 +165,21 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
           iconChoice={link.iconChoice}
           startingSearch={link.name}
           icon={icon}
-          onSaved={() => { setIconUpdated(true); closePicker(); }}
+          onSaved={() => { notice.announce('Icon updated'); closePicker(); }}
         />
       </Modal>
     );
   }
 
   const fieldError = field => (invalid[field] ? VALIDATORS[field](drafts[field] ?? '') : null);
-  const nameProblem = fieldError('name');
   const urlProblem = fieldError('url');
   return (
     <Modal
       title={link.name}
+      renderTitle={titleId => (
+        <EditableTitle titleId={titleId} name={link.name} validate={nameError} isSaving={saving}
+          onSave={name => save({ name }, { onSuccess: () => notice.announce('Name updated') })} />
+      )}
       icon={(
         <button
           ref={iconButtonRef}
@@ -187,36 +187,17 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
           className="icon-edit"
           aria-label={`Change icon for ${link.name}`}
           title="Change icon"
-          onClick={() => { setIconUpdated(false); setChoosingIcon(true); }}
+          onClick={() => { notice.clear(); setChoosingIcon(true); }}
         >
           <LinkIcon iconUrl={link.iconUrl} size={44} />
           <span className="icon-edit-pencil" aria-hidden="true"><Pencil size={9} strokeWidth={2.6} /></span>
         </button>
       )}
-      subtitle={iconUpdated
-        ? <output className="icon-updated"><Check size={12} strokeWidth={3} aria-hidden="true" />Icon updated</output>
-        : subtitle}
+      subtitle={notice.notice ? <UpdatedNotice text={notice.notice} /> : subtitle}
       onClose={close}
       className="settings-modal"
     >
       {initialAlert && <p role="alert" className="selection-error">{initialAlert}</p>}
-
-      <div className="settings-section link-field">
-        <label htmlFor={`${formId}-name`} className="settings-heading">Name</label>
-        <input
-          id={`${formId}-name`}
-          className="link-input"
-          type="text"
-          maxLength={255}
-          value={drafts.name ?? link.name}
-          aria-invalid={Boolean(nameProblem)}
-          aria-describedby={nameProblem ? `${formId}-name-error` : undefined}
-          onChange={event => changeField('name', event.target.value)}
-          onBlur={() => commit('name')}
-        />
-        {nameProblem && <span id={`${formId}-name-error`} role="alert" className="selection-error">{nameProblem}</span>}
-      </div>
-      <div className="settings-divider" />
 
       <div className="settings-section link-field">
         <label htmlFor={`${formId}-url`} className="settings-heading">Tile opens</label>

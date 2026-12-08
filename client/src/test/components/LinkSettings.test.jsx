@@ -15,6 +15,12 @@ vi.mock('../../api', () => ({
 const link = { id: 'a'.repeat(32), name: 'Router', url: 'http://192.168.50.1/', stack: 'base', iconUrl: null };
 const details = { name: 'Router', url: 'http://192.168.50.1/', stack: 'base' };
 const nameField = () => screen.getByRole('textbox', { name: 'Name' });
+const startRename = () => fireEvent.click(screen.getByRole('button', { name: 'Rename Router' }));
+const rename = (value) => {
+  startRename();
+  fireEvent.change(nameField(), { target: { value } });
+  fireEvent.submit(nameField());
+};
 const urlField = () => screen.getByLabelText('Tile opens');
 const stackField = () => screen.getByRole('combobox', { name: 'Stack' });
 
@@ -59,6 +65,14 @@ describe('LinkSettings header', () => {
     expect(screen.getByRole('alert')).toHaveTextContent("Link added, but its icon couldn't be saved.");
   });
 
+  it('edits the name from the title, like a container, with no Name field in the body', () => {
+    setup();
+    expect(screen.getByRole('button', { name: 'Rename Router' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    startRename();
+    expect(nameField()).toHaveValue('Router');
+  });
+
   it('does not show the reader note from the board', () => {
     setup();
     expect(screen.queryByText(/Shown after pressing/)).not.toBeInTheDocument();
@@ -67,23 +81,22 @@ describe('LinkSettings header', () => {
 });
 
 describe('LinkSettings saving', () => {
-  it('saves all three fields, trimmed, when a changed field loses focus', async () => {
+  it('saves all three fields, with the name trimmed, when renamed from the title', async () => {
     setup();
-    edit(nameField(), ' Gateway ');
+    rename(' Gateway ');
     await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, name: 'Gateway' }));
   });
 
   it('saves nothing when a field loses focus unchanged', () => {
     setup();
-    fireEvent.blur(nameField());
     fireEvent.blur(urlField());
-    edit(nameField(), ' Router ');
+    rename(' Router ');
     expect(updateLink).not.toHaveBeenCalled();
   });
 
   it('carries an earlier save into the next one before the list refreshes', async () => {
     setup();
-    edit(nameField(), 'Gateway');
+    rename('Gateway');
     edit(urlField(), 'http://10.0.0.1/');
     await waitFor(() => expect(updateLink).toHaveBeenCalledTimes(2));
     expect(updateLink).toHaveBeenLastCalledWith(link.id, { name: 'Gateway', url: 'http://10.0.0.1/', stack: 'base' });
@@ -91,8 +104,9 @@ describe('LinkSettings saving', () => {
 
   it('does not save an empty name, keeping what was typed out of the tile', () => {
     setup();
-    edit(nameField(), ' ');
-    expect(screen.getByText('Enter a name')).toBeInTheDocument();
+    rename(' ');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a name');
+    expect(nameField()).toHaveValue(' ');
     expect(updateLink).not.toHaveBeenCalled();
   });
 
@@ -123,20 +137,44 @@ describe('LinkSettings saving', () => {
   it('shows an alert and keeps the typed value when a save fails', async () => {
     updateLink.mockRejectedValue(new Error('down'));
     setup();
-    edit(nameField(), 'Gateway');
+    edit(urlField(), 'http://10.0.0.1/');
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save your change.");
-    expect(nameField()).toHaveValue('Gateway');
+    expect(urlField()).toHaveValue('http://10.0.0.1/');
     expect(updateLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an alert when a rename fails', async () => {
+    updateLink.mockRejectedValue(new Error('down'));
+    setup();
+    rename('Gateway');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save your change.");
+    expect(screen.queryByText('Name updated')).not.toBeInTheDocument();
+  });
+
+  it('announces a saved rename', async () => {
+    setup();
+    rename('Gateway');
+    expect(await screen.findByText('Name updated')).toHaveRole('status');
   });
 });
 
 describe('LinkSettings closing with unsaved edits', () => {
   it('saves a valid change when Esc closes before leaving the field', async () => {
     const { onClose } = setup();
-    fireEvent.change(nameField(), { target: { value: 'Gateway' } });
+    fireEvent.change(urlField(), { target: { value: 'http://10.0.0.1/' } });
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
-    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, name: 'Gateway' }));
+    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, url: 'http://10.0.0.1/' }));
+  });
+
+  it('Esc while renaming cancels the rename and keeps the dialog open', () => {
+    const { onClose } = setup();
+    startRename();
+    fireEvent.change(nameField(), { target: { value: 'Gateway' } });
+    fireEvent.keyDown(nameField(), { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(updateLink).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Router' })).toBeInTheDocument();
   });
 
   it('saves a typed new stack on closing', async () => {
@@ -147,13 +185,14 @@ describe('LinkSettings closing with unsaved edits', () => {
     await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, stack: 'media' }));
   });
 
-  it('closes without saving an invalid value, while saving the valid one', async () => {
+  it('closes without saving an invalid URL, while keeping a rename made before', async () => {
     const { onClose } = setup();
+    rename('Gateway');
     fireEvent.change(urlField(), { target: { value: 'nope' } });
-    fireEvent.change(nameField(), { target: { value: 'Gateway' } });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalled();
-    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, name: 'Gateway' }));
+    await waitFor(() => expect(updateLink).toHaveBeenCalledTimes(1));
+    expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, name: 'Gateway' });
   });
 
   it('saves nothing on closing when nothing changed', () => {
@@ -167,29 +206,33 @@ describe('LinkSettings closing with unsaved edits', () => {
 describe('LinkSettings refreshes', () => {
   it('keeps unsaved typing when a poll brings a different value', () => {
     const { update } = setup();
+    fireEvent.change(urlField(), { target: { value: 'http://typing/' } });
+    update({ link: { ...link, url: 'http://elsewhere/' } });
+    expect(urlField()).toHaveValue('http://typing/');
+  });
+
+  it('keeps a rename being typed when a poll brings a different name', () => {
+    const { update } = setup();
+    startRename();
     fireEvent.change(nameField(), { target: { value: 'Typing' } });
     update({ link: { ...link, name: 'Elsewhere' } });
     expect(nameField()).toHaveValue('Typing');
   });
 
-  it('follows a poll when the field has no unsaved typing', () => {
+  it('follows a poll when nothing is being typed', () => {
     const { update } = setup();
-    update({ link: { ...link, name: 'Elsewhere' } });
-    expect(nameField()).toHaveValue('Elsewhere');
+    update({ link: { ...link, name: 'Elsewhere', url: 'http://elsewhere/' } });
+    expect(screen.getByRole('heading', { name: 'Elsewhere' })).toBeInTheDocument();
+    expect(urlField()).toHaveValue('http://elsewhere/');
   });
 
   it('adopts values from elsewhere for later saves', async () => {
     const { update } = setup();
     update({ link: { ...link, url: 'http://elsewhere/' } });
-    edit(nameField(), 'Gateway');
+    rename('Gateway');
     await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, name: 'Gateway', url: 'http://elsewhere/' }));
   });
 
-  it('keeps typing a trailing space in a name', () => {
-    setup();
-    fireEvent.change(nameField(), { target: { value: 'Router ' } });
-    expect(nameField()).toHaveValue('Router ');
-  });
 });
 
 describe('LinkSettings deleting', () => {
@@ -261,10 +304,10 @@ describe('LinkSettings icon', () => {
 
   it('keeps typed values across the picker', async () => {
     setup();
-    fireEvent.change(nameField(), { target: { value: 'Typing' } });
+    fireEvent.change(urlField(), { target: { value: 'http://typing/' } });
     fireEvent.click(iconButton());
     fireEvent.click(screen.getByRole('button', { name: 'Back to link settings' }));
-    expect(nameField()).toHaveValue('Typing');
+    expect(urlField()).toHaveValue('http://typing/');
     await act(async () => {});
   });
 });

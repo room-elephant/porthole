@@ -299,7 +299,7 @@ describe('App link settings', () => {
   const router = { id: 'r'.repeat(32), name: 'Router', url: 'http://192.168.50.1/', stack: 'base', iconUrl: null };
   const web = createMockContainer({ id: 'a', sourceId: 'walker', project: 'base', displayName: 'web' });
   const openSettings = () => fireEvent.click(screen.getByRole('button', { name: 'Router link settings' }));
-  const settingsOpen = () => screen.queryByRole('textbox', { name: 'Name' });
+  const settingsOpen = () => screen.queryByLabelText('Tile opens');
 
   beforeEach(() => {
     setLinks([router]);
