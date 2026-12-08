@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import EditableTitle from '../../components/EditableTitle';
 import Modal from '../../components/Modal';
@@ -133,8 +134,41 @@ describe('EditableTitle', () => {
     expect(pencil()).toHaveFocus();
   });
 
-  it('disables the pencil while a save runs', () => {
+
+  it('keeps focus in the field when Save or Cancel is pressed, so browsers that do not focus buttons on click do not blur it first', () => {
+    renderTitle();
+    startEditing();
+    expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Cancel' }))).toBe(false);
+    expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Save' }))).toBe(false);
+  });
+
+  it('saves when focus leaves the form from one of its buttons', () => {
+    const onSave = renderTitle();
+    startEditing();
+    type('Movies');
+    const save = screen.getByRole('button', { name: 'Save' });
+    fireEvent.blur(input(), { relatedTarget: save });
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.blur(save, { relatedTarget: document.body });
+    expect(onSave).toHaveBeenCalledWith('Movies');
+  });
+
+  it('returns focus to the pencil while the save it started is still running', () => {
+    function Saving() {
+      const [saving, setSaving] = useState(false);
+      return <EditableTitle titleId="title" name="TV" isSaving={saving} onSave={() => setSaving(true)} />;
+    }
+    render(<Saving />);
+    startEditing();
+    type('Movies');
+    submit();
+    expect(pencil()).toHaveFocus();
+    expect(pencil()).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('does not start editing while a save runs', () => {
     renderTitle({ isSaving: true });
-    expect(pencil()).toBeDisabled();
+    startEditing();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });

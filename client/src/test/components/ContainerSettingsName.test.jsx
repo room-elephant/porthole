@@ -116,7 +116,7 @@ describe('Renaming a container in its settings', () => {
 
   it('disables the pencil while a rename saves', () => {
     renderWithQuery(<ContainerSettings {...props({ name: nameActions({ isSaving: true }) })} />);
-    expect(screen.getByRole('button', { name: 'Rename TV' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Rename TV' })).toHaveAttribute('aria-disabled', 'true');
   });
 });
 

@@ -2045,9 +2045,9 @@ input:checked + .toggle-slider::before {
 .icon-edit:hover .icon-edit-pencil, .icon-edit:focus-visible .icon-edit-pencil { background: var(--primary); color: #fff; }
 .editable-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .editable-title-pencil { flex: 0 0 auto; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: var(--handle); color: var(--text); cursor: pointer; }
-.editable-title-pencil:hover:not(:disabled), .editable-title-pencil:focus-visible { background: var(--primary); color: #fff; }
+.editable-title-pencil:hover:not([aria-disabled="true"]), .editable-title-pencil:focus-visible { background: var(--primary); color: #fff; }
 .editable-title-pencil:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-2); }
-.editable-title-pencil:disabled { opacity: 0.45; cursor: not-allowed; }
+.editable-title-pencil[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 .editable-title-form { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .editable-title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .editable-title-input { flex: 1; min-width: 0; height: 40px; font-size: 16px; font-weight: 600; }

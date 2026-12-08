@@ -54,12 +54,15 @@ export default function EditableTitle({ titleId, name, placeholder, validate = (
     finish();
   };
 
+  const keepFocus = event => event.preventDefault();
+
   if (!editing) {
     return (
       <div className="editable-title">
         <h2 id={titleId} className="modal-title">{name}</h2>
+        {/* aria-disabled, not disabled: focus returns here after a save, while that save is still running. */}
         <button ref={pencilRef} type="button" className="editable-title-pencil" aria-label={`Rename ${name}`}
-          title="Rename" disabled={isSaving} onClick={() => setDraft(name)}>
+          title="Rename" aria-disabled={isSaving} onClick={() => { if (!isSaving) setDraft(name); }}>
           <Pencil size={12} strokeWidth={2.4} aria-hidden="true" />
         </button>
       </div>
@@ -67,16 +70,17 @@ export default function EditableTitle({ titleId, name, placeholder, validate = (
   }
 
   return (
-    <form ref={formRef} className="editable-title-form" onSubmit={submit} noValidate>
+    // Blur and Esc are handled on the form, so leaving from Save or Cancel by keyboard behaves like leaving the field.
+    <form ref={formRef} className="editable-title-form" onSubmit={submit} onBlur={leave} onKeyDown={keyDown} noValidate>
       <h2 id={titleId} className="visually-hidden">{name}</h2>
       <div className="editable-title-row custom-url-actions">
         <input ref={inputRef} className="link-input editable-title-input" type="text" aria-label="Name" maxLength={255}
           value={draft} placeholder={placeholder} aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
-          onChange={(event) => { setDraft(event.target.value); setError(null); }}
-          onBlur={leave} onKeyDown={keyDown} />
-        <button type="submit" className="custom-url-save">Save</button>
-        <button type="button" className="custom-url-cancel" onClick={finish}>Cancel</button>
+          onChange={(event) => { setDraft(event.target.value); setError(null); }} />
+        {/* Safari and macOS Firefox don't focus a clicked button, so the field would blur and save before Cancel. */}
+        <button type="submit" className="custom-url-save" onMouseDown={keepFocus}>Save</button>
+        <button type="button" className="custom-url-cancel" onMouseDown={keepFocus} onClick={finish}>Cancel</button>
       </div>
       {error && <span id={errorId} role="alert" className="selection-error">{error}</span>}
     </form>
