@@ -2043,6 +2043,20 @@ input:checked + .toggle-slider::before {
 .icon-edit:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-2); }
 .icon-edit-pencil { position: absolute; left: -5px; bottom: -5px; width: 18px; height: 18px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid var(--surface); border-radius: 50%; background: var(--handle); color: var(--text); }
 .icon-edit:hover .icon-edit-pencil, .icon-edit:focus-visible .icon-edit-pencil { background: var(--primary); color: #fff; }
+.editable-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.editable-title-pencil, .editable-title-action { flex: 0 0 auto; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; }
+.editable-title-pencil:hover:not([aria-disabled="true"]), .editable-title-pencil:focus-visible,
+.editable-title-action:hover, .editable-title-action:focus-visible { background: var(--handle); color: var(--text); }
+.editable-title-save { color: var(--ok-text); }
+.editable-title-pencil:focus-visible, .editable-title-action:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-2); }
+.editable-title-pencil[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+/* Same box as the title, so starting to edit moves nothing. */
+.editable-title-form { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.editable-title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.editable-title-input { flex: 1; min-width: 0; height: 27px; box-sizing: border-box; margin: 0 0 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--inset); color: var(--text); font: inherit; font-size: 18px; font-weight: 600; line-height: 27px; }
+.editable-title-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.editable-title-input[aria-invalid="true"] { box-shadow: 0 0 0 1px var(--bad); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .icon-updated { display: inline-flex; align-items: center; gap: 6px; color: var(--ok-text); }
 
 /* Link forms */

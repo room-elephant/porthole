@@ -26,7 +26,7 @@ vi.mock('axios', () => ({
 }));
 
 // Import after mocking
-const { fetchDashboard, fetchIconLibrary, startVersionCheck, patchEntry, toEndpointPatch, selectContainerEndpoint, uploadIcon, selectEntryIcon, uploadEntryIcon, createLink, updateLink, deleteEntry } = await import('../api');
+const { fetchDashboard, fetchIconLibrary, startVersionCheck, patchEntry, toEndpointPatch, selectContainerEndpoint, uploadIcon, selectEntryIcon, uploadEntryIcon, renameEntry, createLink, updateLink, deleteEntry } = await import('../api');
 
 const MERGE_PATCH = { headers: { 'Content-Type': 'application/merge-patch+json' } };
 
@@ -61,6 +61,14 @@ describe('api', () => {
     expect(mockPatch).toHaveBeenCalledWith('/api/entries/container%3Aremote%3Aapp', { endpoint: { url: 'https://app.example.com/' } }, MERGE_PATCH);
     await selectContainerEndpoint({ entryId: 'container:remote:app', selectedEndpoint: null });
     expect(mockPatch).toHaveBeenLastCalledWith('/api/entries/container%3Aremote%3Aapp', { endpoint: null }, MERGE_PATCH);
+  });
+
+  it('renames an entry, and null restores its default name', async () => {
+    mockPatch.mockResolvedValue({ status: 204 });
+    expect(await renameEntry({ entryId: 'container:walker:app', name: 'TV' })).toBeUndefined();
+    expect(mockPatch).toHaveBeenCalledWith('/api/entries/container%3Awalker%3Aapp', { name: 'TV' }, MERGE_PATCH);
+    await renameEntry({ entryId: 'container:walker:app', name: null });
+    expect(mockPatch).toHaveBeenLastCalledWith('/api/entries/container%3Awalker%3Aapp', { name: null }, MERGE_PATCH);
   });
 
   it('saves a library icon on an entry', async () => {

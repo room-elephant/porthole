@@ -42,6 +42,7 @@ const props = (overrides = {}) => ({
   onSelectEndpoint: vi.fn(),
   onToggleCheckUpdates: vi.fn(),
   icon: iconActions(),
+  name: { rename: vi.fn(), clearError: vi.fn(), isSaving: false, saveError: null, refreshError: null },
   ...overrides,
 });
 const pencil = () => screen.getByRole('button', { name: 'Change icon for transmission' });

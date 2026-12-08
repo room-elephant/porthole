@@ -2,6 +2,7 @@ package com.roomelephant.porthole.it.controller;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import com.github.dockerjava.api.model.Bind;
@@ -9,6 +10,7 @@ import com.github.dockerjava.api.model.Volume;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.roomelephant.porthole.it.infra.DashboardView;
+import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.DashboardView.EndpointView;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
 import java.nio.file.Files;
@@ -23,6 +25,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.*;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
@@ -108,15 +111,50 @@ class ContainerEntriesIT {
     }
 
     private void select(String source, String endpoint) {
-        var headers = new HttpHeaders();
-        headers.setContentType(MediaType.parseMediaType("application/merge-patch+json"));
-        var response = http.exchange(
-                appUrl() + "/api/entries/container:" + source + ":shared-app",
-                HttpMethod.PATCH,
-                new HttpEntity<>("{\"endpoint\":" + endpoint + "}", headers),
-                String.class);
+        patch(source, "{\"endpoint\":" + endpoint + "}");
+    }
+
+    private void patch(String source, String body) {
+        var response = sendPatch(source, body);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).contains("\"id\":\"container:" + source + ":shared-app\"");
+    }
+
+    private ResponseEntity<String> sendPatch(String source, String body) {
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("application/merge-patch+json"));
+        return http.exchange(
+                appUrl() + "/api/entries/container:" + source + ":shared-app",
+                HttpMethod.PATCH,
+                new HttpEntity<>(body, headers),
+                String.class);
+    }
+
+    private ContainerView container(String source) {
+        return inventory(true).containers().stream()
+                .filter(c -> c.sourceId().equals(source))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @Test
+    void renamingSavesTheNameAndNullRestoresTheDefault() {
+        ContainerView before = container("walker");
+        String original = before.displayName();
+
+        patch("walker", "{\"name\":\"  Shared App  \"}");
+        assertThat(container("walker").displayName()).isEqualTo("Shared App");
+        assertThat(container("walker").defaultName()).isEqualTo(before.defaultName());
+        assertThat(container("mike").displayName()).isEqualTo(original);
+
+        patch("walker", "{\"name\":\"" + original + "\"}");
+        assertThat(container("walker").displayName()).isEqualTo(original);
+
+        assertThatThrownBy(() -> sendPatch("walker", "{\"name\":\"\"}"))
+                .isInstanceOf(HttpClientErrorException.BadRequest.class);
+
+        patch("walker", "{\"name\":null}");
+        assertThat(container("walker").displayName()).isEqualTo(before.defaultName());
     }
 
     private String appUrl() {
