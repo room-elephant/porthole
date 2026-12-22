@@ -21,6 +21,7 @@ import com.github.dockerjava.api.model.HostConfig;
 import com.github.dockerjava.api.model.Ports;
 import com.github.dockerjava.api.model.Ports.Binding;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.IntStream;
@@ -41,7 +42,7 @@ class ConfiguredPortsTest {
         inspects("id", bridge(Binding.bindPort(18115), Binding.bindIpAndPort("127.0.0.1", 18116)));
         Container container = container("id", state);
 
-        ports.refresh(connection, List.of(container));
+        refresh(connection, List.of(container));
 
         assertThat(ports.of("one", container)).containsExactlyInAnyOrder(18115, 18116);
     }
@@ -52,7 +53,7 @@ class ConfiguredPortsTest {
     void neverInspectsOtherContainers(String state) {
         Container container = container("id", state);
 
-        ports.refresh(connection, List.of(container));
+        refresh(connection, List.of(container));
 
         assertThat(ports.of("one", container)).isEmpty();
         verify(client, never()).inspectContainerCmd(anyString());
@@ -62,7 +63,7 @@ class ConfiguredPortsTest {
     void ignoresAContainerWithoutAnId() {
         Container container = container(null, "exited");
 
-        ports.refresh(connection, List.of(container));
+        refresh(connection, List.of(container));
 
         assertThat(ports.of("one", container)).isEmpty();
     }
@@ -79,7 +80,7 @@ class ConfiguredPortsTest {
                         Binding.bindPort(80)));
         Container container = container("id", "exited");
 
-        ports.refresh(connection, List.of(container));
+        refresh(connection, List.of(container));
 
         assertThat(ports.of("one", container)).containsExactly(80);
     }
@@ -90,7 +91,7 @@ class ConfiguredPortsTest {
         inspects("id", bridge(Binding.bindPort(80)).withNetworkMode(network));
         Container container = container("id", "exited");
 
-        ports.refresh(connection, List.of(container));
+        refresh(connection, List.of(container));
 
         assertThat(ports.of("one", container)).isEmpty();
     }
@@ -107,11 +108,11 @@ class ConfiguredPortsTest {
                 container("no-bindings", "exited"),
                 container("null-binding", "exited"));
 
-        ports.refresh(connection, listed);
+        refresh(connection, listed);
 
         assertThat(listed)
                 .allSatisfy(container -> assertThat(ports.of("one", container)).isEmpty());
-        ports.refresh(connection, listed);
+        refresh(connection, listed);
         verify(client, times(1)).inspectContainerCmd("no-bindings");
     }
 
@@ -120,14 +121,14 @@ class ConfiguredPortsTest {
         inspects("id", bridge(Binding.bindPort(80)));
         Container stopped = container("id", "exited");
 
-        ports.refresh(connection, List.of(stopped));
-        ports.refresh(connection, List.of(container("id", "running")));
-        ports.refresh(connection, List.of(stopped));
+        refresh(connection, List.of(stopped));
+        refresh(connection, List.of(container("id", "running")));
+        refresh(connection, List.of(stopped));
         verify(client, times(1)).inspectContainerCmd("id");
 
-        ports.refresh(connection, List.of());
+        refresh(connection, List.of());
         assertThat(ports.of("one", stopped)).isEmpty();
-        ports.refresh(connection, List.of(stopped));
+        refresh(connection, List.of(stopped));
         verify(client, times(2)).inspectContainerCmd("id");
     }
 
@@ -138,9 +139,9 @@ class ConfiguredPortsTest {
         inspects(otherClient, "id", bridge(Binding.bindPort(90)));
         Container stopped = container("id", "exited");
 
-        ports.refresh(connection, List.of(stopped));
-        ports.refresh(new DockerConnection("two", otherClient), List.of(stopped));
-        ports.refresh(new DockerConnection("two", otherClient), List.of());
+        refresh(connection, List.of(stopped));
+        refresh(new DockerConnection("two", otherClient), List.of(stopped));
+        refresh(new DockerConnection("two", otherClient), List.of());
 
         assertThat(ports.of("one", stopped)).containsExactly(80);
         assertThat(ports.of("two", stopped)).isEmpty();
@@ -154,13 +155,13 @@ class ConfiguredPortsTest {
         Container failing = container("gone", "exited");
         Container fine = container("fine", "exited");
 
-        ports.refresh(connection, List.of(failing, fine));
+        refresh(connection, List.of(failing, fine));
 
         assertThat(ports.of("one", failing)).isEmpty();
         assertThat(ports.of("one", fine)).containsExactly(90);
 
         inspects("gone", bridge(Binding.bindPort(80)));
-        ports.refresh(connection, List.of(failing, fine));
+        refresh(connection, List.of(failing, fine));
         assertThat(ports.of("one", failing)).containsExactly(80);
     }
 
@@ -169,19 +170,53 @@ class ConfiguredPortsTest {
     void aHangingInspectionCostsAtMostTheBudget() {
         InspectContainerCmd hanging = inspects("hangs", bridge(Binding.bindPort(80)));
         inspects("fine", bridge(Binding.bindPort(90)));
-        doAnswer(_ -> {
-                    new CountDownLatch(1).await();
-                    return null;
-                })
-                .when(hanging)
-                .exec();
+        hangs(hanging);
         Container stuck = container("hangs", "dead");
         Container fine = container("fine", "exited");
 
-        ports.refresh(new DockerConnection("one", client, client, Duration.ofMillis(300)), List.of(stuck, fine));
+        ports.refresh(connection, List.of(stuck, fine), Duration.ofMillis(300));
 
         assertThat(ports.of("one", stuck)).isEmpty();
         assertThat(ports.of("one", fine)).containsExactly(90);
+    }
+
+    @Test
+    @Timeout(10)
+    void hangingInspectionsDoNotKeepOtherContainersFromTheirTurn() {
+        List<Container> listed = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            hangs(inspects("hangs" + i, bridge(Binding.bindPort(80))));
+            listed.add(container("hangs" + i, "dead"));
+        }
+        inspects("fine", bridge(Binding.bindPort(90)));
+        Container fine = container("fine", "exited");
+        listed.add(fine);
+
+        ports.refresh(connection, listed, Duration.ofMillis(300));
+        ports.refresh(connection, listed, Duration.ofMillis(300));
+
+        assertThat(ports.of("one", fine)).containsExactly(90);
+    }
+
+    @Test
+    @Timeout(10)
+    void aFailedInspectionGetsAnotherTurnBeforeOnesThatHungSince() {
+        List<Container> listed = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            hangs(inspects("hangs" + i, bridge(Binding.bindPort(80))));
+            listed.add(container("hangs" + i, "dead"));
+        }
+        InspectContainerCmd flaky = inspects("flaky", bridge(Binding.bindPort(90)));
+        doThrow(new NotFoundException("flaky")).when(flaky).exec();
+        Container recovering = container("flaky", "exited");
+        listed.add(recovering);
+        ports.refresh(connection, List.of(recovering), Duration.ofMillis(300));
+        inspects("flaky", bridge(Binding.bindPort(90)));
+
+        ports.refresh(connection, listed, Duration.ofMillis(300));
+        ports.refresh(connection, listed, Duration.ofMillis(300));
+
+        assertThat(ports.of("one", recovering)).containsExactly(90);
     }
 
     @Test
@@ -193,7 +228,7 @@ class ConfiguredPortsTest {
                 })
                 .toList();
 
-        ports.refresh(connection, listed);
+        refresh(connection, listed);
 
         assertThat(listed)
                 .flatExtracting(container -> ports.of("one", container))
@@ -206,15 +241,35 @@ class ConfiguredPortsTest {
         List<Container> listed = List.of(container("id", "exited"));
 
         Thread.currentThread().interrupt();
-        assertThatCode(() -> ports.refresh(connection, listed)).doesNotThrowAnyException();
+        assertThatCode(() -> refresh(connection, listed)).doesNotThrowAnyException();
 
         assertThat(Thread.interrupted()).isTrue();
     }
 
     @Test
-    void shortResponseTimeoutsShortenTheBudget() {
-        assertThat(DockerConnection.inspectionBudget(Duration.ofSeconds(60))).isEqualTo(Duration.ofSeconds(2));
-        assertThat(DockerConnection.inspectionBudget(Duration.ofSeconds(1))).isEqualTo(Duration.ofMillis(500));
+    void inspectsNothingWithoutABudget() {
+        Container stopped = container("id", "exited");
+
+        ports.refresh(connection, List.of(stopped), Duration.ZERO);
+
+        assertThat(ports.of("one", stopped)).isEmpty();
+        verify(client, never()).inspectContainerCmd(anyString());
+    }
+
+    @Test
+    void theBudgetIsAtMostHalfOfWhatTheListingLeft() {
+        DockerConnection patient = new DockerConnection("one", client, client, Duration.ofSeconds(60));
+        DockerConnection hurried = new DockerConnection("one", client, client, Duration.ofSeconds(2));
+
+        assertThat(patient.inspectionBudget(Duration.ofSeconds(1))).isEqualTo(Duration.ofSeconds(2));
+        assertThat(hurried.inspectionBudget(Duration.ZERO)).isEqualTo(Duration.ofSeconds(1));
+        assertThat(hurried.inspectionBudget(Duration.ofMillis(1500))).isEqualTo(Duration.ofMillis(250));
+        assertThat(hurried.inspectionBudget(Duration.ofSeconds(2))).isZero();
+        assertThat(hurried.inspectionBudget(Duration.ofSeconds(3))).isNegative();
+    }
+
+    private void refresh(DockerConnection connection, List<Container> listed) {
+        ports.refresh(connection, listed, Duration.ofSeconds(2));
     }
 
     private InspectContainerCmd inspects(String id, HostConfig config) {
@@ -228,6 +283,15 @@ class ConfiguredPortsTest {
         when(cmd.exec()).thenReturn(response);
         when(client.inspectContainerCmd(id)).thenReturn(cmd);
         return cmd;
+    }
+
+    private static void hangs(InspectContainerCmd cmd) {
+        doAnswer(_ -> {
+                    new CountDownLatch(1).await();
+                    return null;
+                })
+                .when(cmd)
+                .exec();
     }
 
     private static HostConfig bridge(Binding... bindings) {

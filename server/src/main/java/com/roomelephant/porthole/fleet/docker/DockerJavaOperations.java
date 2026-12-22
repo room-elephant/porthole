@@ -7,6 +7,7 @@ import com.github.dockerjava.api.model.ContainerConfig;
 import com.github.dockerjava.api.model.Event;
 import com.github.dockerjava.api.model.EventType;
 import com.roomelephant.porthole.fleet.*;
+import java.time.Duration;
 import java.util.*;
 import org.jspecify.annotations.*;
 
@@ -24,9 +25,11 @@ public final class DockerJavaOperations implements DockerOperations {
     public List<ContainerSnapshot> listContainers(String id) {
         try {
             DockerConnection connection = sources.require(id);
+            long started = System.nanoTime();
             List<Container> listed =
                     connection.client().listContainersCmd().withShowAll(true).exec();
-            configuredPorts.refresh(connection, listed);
+            Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
+            configuredPorts.refresh(connection, listed, connection.inspectionBudget(elapsed));
             return listed.stream()
                     .map(raw -> mapper.toSnapshot(raw, configuredPorts.of(id, raw)))
                     .toList();

@@ -7,19 +7,21 @@ import org.jspecify.annotations.NullMarked;
 /**
  * The clients for one configured source. {@code client} bounds every request by the source's response timeout;
  * {@code events} has none, because the container event stream stays open and can be quiet for hours.
- * {@code inspectionBudget} is how long one listing may spend inspecting containers.
  */
 @NullMarked
-public record DockerConnection(String id, DockerClient client, DockerClient events, Duration inspectionBudget) {
+public record DockerConnection(String id, DockerClient client, DockerClient events, Duration responseTimeout) {
     static final Duration MAX_INSPECTION_BUDGET = Duration.ofSeconds(2);
 
     public DockerConnection(String id, DockerClient client) {
-        this(id, client, client, MAX_INSPECTION_BUDGET);
+        this(id, client, client, Duration.ofSeconds(10));
     }
 
-    /** Short response timeouts shorten the budget, so inspecting never makes a listing miss its deadline by itself. */
-    static Duration inspectionBudget(Duration responseTimeout) {
-        Duration half = responseTimeout.dividedBy(2);
+    /**
+     * How long a listing that has already taken {@code elapsed} may spend inspecting containers: at most half of what is
+     * left of the response timeout, so inspecting never makes it miss its deadline. Not positive when nothing is left.
+     */
+    Duration inspectionBudget(Duration elapsed) {
+        Duration half = responseTimeout.minus(elapsed).dividedBy(2);
         return half.compareTo(MAX_INSPECTION_BUDGET) < 0 ? half : MAX_INSPECTION_BUDGET;
     }
 }

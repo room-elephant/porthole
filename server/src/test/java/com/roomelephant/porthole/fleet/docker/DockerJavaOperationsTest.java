@@ -9,9 +9,12 @@ import com.github.dockerjava.api.model.ContainerConfig;
 import com.github.dockerjava.api.model.ContainerPort;
 import com.roomelephant.porthole.fleet.*;
 import java.net.SocketException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 class DockerJavaOperationsTest {
     private final DockerClient client = mock(DockerClient.class);
@@ -70,6 +73,38 @@ class DockerJavaOperationsTest {
                         .withPortBindings(com.github.dockerjava.api.model.PortBinding.parse("18115:80")));
 
         assertThat(docker.listContainers("one").getFirst().publishedPorts()).containsExactly(18115);
+    }
+
+    @Test
+    @Timeout(10)
+    void aHangingInspectionAfterASlowListingStaysWithinTheResponseTimeout() {
+        var responseTimeout = Duration.ofSeconds(2);
+        var cmd = mock(ListContainersCmd.class);
+        when(client.listContainersCmd()).thenReturn(cmd);
+        when(cmd.withShowAll(true)).thenReturn(cmd);
+        var raw = mock(com.github.dockerjava.api.model.Container.class);
+        when(raw.getId()).thenReturn("id");
+        when(raw.getState()).thenReturn("dead");
+        when(cmd.exec()).thenAnswer(_ -> {
+            Thread.sleep(1200);
+            return List.of(raw);
+        });
+        var inspect = mock(InspectContainerCmd.class);
+        when(client.inspectContainerCmd("id")).thenReturn(inspect);
+        when(inspect.exec()).thenAnswer(_ -> {
+            new CountDownLatch(1).await();
+            return null;
+        });
+        var operations = new DockerJavaOperations(
+                new DockerSourceRegistry(List.of(new DockerConnection("one", client, client, responseTimeout))));
+
+        long started = System.nanoTime();
+        var listed = operations.listContainers("one");
+
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(responseTimeout);
+        assertThat(listed)
+                .singleElement()
+                .satisfies(snapshot -> assertThat(snapshot.publishedPorts()).isEmpty());
     }
 
     @Test
