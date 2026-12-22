@@ -27,7 +27,7 @@ class DockerContainerMapperTest {
         when(raw.getState()).thenReturn("running");
         when(raw.getStatus()).thenReturn("Up 2 hours");
 
-        assertThat(mapper.toSnapshot(raw))
+        assertThat(mapper.toSnapshot(raw, Set.of(9090)))
                 .isEqualTo(new ContainerSnapshot(
                         "abc",
                         "web",
@@ -46,9 +46,9 @@ class DockerContainerMapperTest {
         when(emptyNames.getNames()).thenReturn(new String[0]);
 
         for (Container raw : new Container[] {noNames, emptyNames}) {
-            ContainerSnapshot snapshot = mapper.toSnapshot(raw);
+            ContainerSnapshot snapshot = mapper.toSnapshot(raw, Set.of(9090));
             assertThat(snapshot.name()).isEqualTo("Unknown");
-            assertThat(snapshot.publishedPorts()).isEmpty();
+            assertThat(snapshot.publishedPorts()).containsExactly(9090);
             assertThat(snapshot.labels()).isEmpty();
         }
     }

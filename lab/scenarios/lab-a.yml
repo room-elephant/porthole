@@ -32,7 +32,7 @@ services:
       test: ["CMD", "true"]
       interval: 1h
 
-  # A restarting container has no published ports, so the label keeps it in the default view.
+  # Restarts forever. The label keeps it in the default view, because it has no published ports.
   restarting:
     <<: *web
     container_name: restarting
@@ -47,7 +47,7 @@ services:
     container_name: paused
     ports: ["18104:80"]
 
-  # Exits straight away. Traefik labels keep stopped containers discoverable.
+  # Exits straight away. Stop shared-name to see a stopped container keep its published port.
   stopped:
     <<: *web
     container_name: stopped
