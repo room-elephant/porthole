@@ -12,4 +12,9 @@ describe('index.css', () => {
     expect(css).toMatch(/^\.link-icon-globe \{/m);
     expect(css).not.toMatch(/\.tile--unhealthy \.link-icon-globe/);
   });
+
+  // jsdom does no hit-testing, so clicking the switch in a component test passes even when a browser swallows it.
+  it('lets clicks on a toggle switch through to the checkbox under it', () => {
+    expect(css).toMatch(/^\.toggle-slider \{[^}]*pointer-events: none;[^}]*\}/m);
+  });
 });
