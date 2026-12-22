@@ -53,10 +53,30 @@ class DockerJavaOperationsTest {
     }
 
     @Test
+    void aStoppedContainerListsItsConfiguredPorts() {
+        var cmd = mock(ListContainersCmd.class);
+        when(client.listContainersCmd()).thenReturn(cmd);
+        when(cmd.withShowAll(true)).thenReturn(cmd);
+        var raw = mock(com.github.dockerjava.api.model.Container.class);
+        when(raw.getId()).thenReturn("id");
+        when(raw.getState()).thenReturn("exited");
+        when(cmd.exec()).thenReturn(List.of(raw));
+        var inspect = mock(InspectContainerCmd.class);
+        var response = mock(InspectContainerResponse.class);
+        when(client.inspectContainerCmd("id")).thenReturn(inspect);
+        when(inspect.exec()).thenReturn(response);
+        when(response.getHostConfig())
+                .thenReturn(new com.github.dockerjava.api.model.HostConfig()
+                        .withPortBindings(com.github.dockerjava.api.model.PortBinding.parse("18115:80")));
+
+        assertThat(docker.listContainers("one").getFirst().publishedPorts()).containsExactly(18115);
+    }
+
+    @Test
     void missingListMetadataIsNormalized() {
         var mapper = new DockerContainerMapper();
         var raw = mock(com.github.dockerjava.api.model.Container.class);
-        var snapshot = mapper.toSnapshot(raw);
+        var snapshot = mapper.toSnapshot(raw, java.util.Set.of());
         assertThat(snapshot.id()).isNull();
         assertThat(snapshot.name()).isEqualTo("Unknown");
         assertThat(snapshot.publishedPorts()).isEmpty();
@@ -168,8 +188,8 @@ class DockerJavaOperationsTest {
         when(cmd.withEventTypeFilter(any(com.github.dockerjava.api.model.EventType[].class)))
                 .thenReturn(cmd);
         when(cmd.exec(any())).thenAnswer(call -> call.getArgument(0));
-        var operations = new DockerJavaOperations(
-                new DockerSourceRegistry(List.of(new DockerConnection("one", requests, events))));
+        var operations = new DockerJavaOperations(new DockerSourceRegistry(
+                List.of(new DockerConnection("one", requests, events, java.time.Duration.ofSeconds(1)))));
 
         operations.watchContainerEvents("one", mock(ContainerEventListener.class));
 

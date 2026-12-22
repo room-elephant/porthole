@@ -286,6 +286,8 @@ porthole:
 
 The first connection's environment variable is **`PORTHOLE_DOCKER_CONNECTIONS_0_PUBLISHEDHOST`**. Use the [complete connection example](#environment-variables) when configuring it through environment variables. Its value must be a bare hostname or IP address, without a scheme, port, or path. Invalid values prevent application startup. Every connection defaults to `127.0.0.1` when `published-host` is omitted. Request hostnames and forwarded headers do not affect published-port URLs. Porthole does not use the browser's client IP or a container bridge address.
 
+A stopped container keeps the URLs of the host ports it's configured with, so it stays in its section while it's down. A port Docker picks at each start (`-p 80`, or a range such as `-p 8000-8010:80`) is only known while the container runs.
+
 Direct ports are candidates, not guarantees of a web UI: a published torrent, database, or HTTPS-only port can still produce an HTTP candidate. Choose the appropriate endpoint in settings.
 
 ### Traefik Labels

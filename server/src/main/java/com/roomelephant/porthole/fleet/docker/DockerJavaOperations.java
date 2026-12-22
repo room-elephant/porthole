@@ -2,6 +2,7 @@ package com.roomelephant.porthole.fleet.docker;
 
 import com.github.dockerjava.api.async.ResultCallback;
 import com.github.dockerjava.api.command.InspectContainerResponse;
+import com.github.dockerjava.api.model.Container;
 import com.github.dockerjava.api.model.ContainerConfig;
 import com.github.dockerjava.api.model.Event;
 import com.github.dockerjava.api.model.EventType;
@@ -13,6 +14,7 @@ import org.jspecify.annotations.*;
 public final class DockerJavaOperations implements DockerOperations {
     private final DockerSourceRegistry sources;
     private final DockerContainerMapper mapper = new DockerContainerMapper();
+    private final ConfiguredPorts configuredPorts = new ConfiguredPorts();
 
     public DockerJavaOperations(DockerSourceRegistry sources) {
         this.sources = sources;
@@ -21,8 +23,12 @@ public final class DockerJavaOperations implements DockerOperations {
     @Override
     public List<ContainerSnapshot> listContainers(String id) {
         try {
-            return sources.require(id).client().listContainersCmd().withShowAll(true).exec().stream()
-                    .map(mapper::toSnapshot)
+            DockerConnection connection = sources.require(id);
+            List<Container> listed =
+                    connection.client().listContainersCmd().withShowAll(true).exec();
+            configuredPorts.refresh(connection, listed);
+            return listed.stream()
+                    .map(raw -> mapper.toSnapshot(raw, configuredPorts.of(id, raw)))
                     .toList();
         } catch (RuntimeException e) {
             throw translate(e);
