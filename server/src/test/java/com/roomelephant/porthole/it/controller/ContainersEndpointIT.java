@@ -1,17 +1,27 @@
 package com.roomelephant.porthole.it.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
+import com.github.dockerjava.api.DockerClient;
+import com.github.dockerjava.api.model.ExposedPort;
+import com.github.dockerjava.api.model.HostConfig;
+import com.github.dockerjava.api.model.PortBinding;
+import com.github.dockerjava.api.model.Ports;
 import com.roomelephant.porthole.it.infra.ContainerAwareIntegrationTestBase;
 import com.roomelephant.porthole.it.infra.DashboardView;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.DashboardView.EndpointView;
+import java.io.IOException;
+import java.net.ServerSocket;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
+import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -87,6 +97,61 @@ class ContainersEndpointIT extends ContainerAwareIntegrationTestBase {
         assertThat(container.status()).contains("Up");
         assertThat(container.project()).isNull();
         assertThat(container.hasEndpoints()).isTrue();
+    }
+
+    @Test
+    void shouldKeepPublishedPortEndpointsOfAStoppedContainer() throws Exception {
+        String name = "porthole-stops-" + UUID.randomUUID();
+        String hostNetworkName = name + "-host";
+        int port = freePort();
+        DockerClient docker = DockerClientFactory.instance().client();
+        String id = createPublishing(docker, name, port, "bridge");
+        String hostNetworkId = createPublishing(docker, hostNetworkName, port, "host");
+        try {
+            String url = "http://127.0.0.1:" + port + "/";
+            startPorthole();
+            // Never started, so only the configuration knows the port.
+            awaitEndpoints(name, "created", url);
+
+            docker.startContainerCmd(id).exec();
+            awaitEndpoints(name, "running", url);
+
+            docker.stopContainerCmd(id).withTimeout(1).exec();
+            awaitEndpoints(name, "exited", url);
+
+            // Docker keeps the binding in the configuration but never publishes it.
+            awaitEndpoints(hostNetworkName, "created");
+        } finally {
+            docker.removeContainerCmd(id).withForce(true).exec();
+            docker.removeContainerCmd(hostNetworkId).withForce(true).exec();
+        }
+    }
+
+    private static String createPublishing(DockerClient docker, String name, int port, String network) {
+        return docker.createContainerCmd(PAUSE_IMAGE)
+                .withName(name)
+                .withExposedPorts(ExposedPort.tcp(8080))
+                .withHostConfig(HostConfig.newHostConfig()
+                        .withNetworkMode(network)
+                        .withPortBindings(new PortBinding(Ports.Binding.bindPort(port), ExposedPort.tcp(8080))))
+                .exec()
+                .getId();
+    }
+
+    private static int freePort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
+    }
+
+    private void awaitEndpoints(String name, String state, String... urls) {
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            ContainerView container = fetchContainers(true, true).get(name);
+            assertThat(container).isNotNull();
+            assertThat(container.state()).isEqualTo(state);
+            assertThat(container.endpoints()).extracting(EndpointView::url).containsExactly(urls);
+            assertThat(container.hasWebUi()).isEqualTo(urls.length > 0);
+        });
     }
 
     @Test

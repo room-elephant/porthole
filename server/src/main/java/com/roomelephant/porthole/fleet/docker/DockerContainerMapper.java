@@ -9,7 +9,8 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 public final class DockerContainerMapper {
-    public ContainerSnapshot toSnapshot(Container raw) {
+    /** A container that isn't running lists no ports, so it gets the {@code configured} ones. */
+    public ContainerSnapshot toSnapshot(Container raw, Set<Integer> configured) {
         String[] names = raw.getNames();
         String name = names == null || names.length == 0 ? "Unknown" : names[0].substring(1);
         ContainerPort[] ports = raw.getPorts();
@@ -24,7 +25,7 @@ public final class DockerContainerMapper {
                 name,
                 raw.getImage(),
                 raw.getImageId(),
-                published,
+                published.isEmpty() ? configured : published,
                 raw.getLabels() == null ? Map.of() : raw.getLabels(),
                 raw.getState(),
                 raw.getStatus());

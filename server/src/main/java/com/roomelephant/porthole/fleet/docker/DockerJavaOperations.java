@@ -2,10 +2,12 @@ package com.roomelephant.porthole.fleet.docker;
 
 import com.github.dockerjava.api.async.ResultCallback;
 import com.github.dockerjava.api.command.InspectContainerResponse;
+import com.github.dockerjava.api.model.Container;
 import com.github.dockerjava.api.model.ContainerConfig;
 import com.github.dockerjava.api.model.Event;
 import com.github.dockerjava.api.model.EventType;
 import com.roomelephant.porthole.fleet.*;
+import java.time.Duration;
 import java.util.*;
 import org.jspecify.annotations.*;
 
@@ -13,6 +15,7 @@ import org.jspecify.annotations.*;
 public final class DockerJavaOperations implements DockerOperations {
     private final DockerSourceRegistry sources;
     private final DockerContainerMapper mapper = new DockerContainerMapper();
+    private final ConfiguredPorts configuredPorts = new ConfiguredPorts();
 
     public DockerJavaOperations(DockerSourceRegistry sources) {
         this.sources = sources;
@@ -21,8 +24,14 @@ public final class DockerJavaOperations implements DockerOperations {
     @Override
     public List<ContainerSnapshot> listContainers(String id) {
         try {
-            return sources.require(id).client().listContainersCmd().withShowAll(true).exec().stream()
-                    .map(mapper::toSnapshot)
+            DockerConnection connection = sources.require(id);
+            long started = System.nanoTime();
+            List<Container> listed =
+                    connection.client().listContainersCmd().withShowAll(true).exec();
+            Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
+            configuredPorts.refresh(connection, listed, connection.inspectionBudget(elapsed));
+            return listed.stream()
+                    .map(raw -> mapper.toSnapshot(raw, configuredPorts.of(id, raw)))
                     .toList();
         } catch (RuntimeException e) {
             throw translate(e);
