@@ -54,8 +54,10 @@ class MultipleDockerSourcesIT {
                 .withEnv(prefix + "NAME", id.equals("walker") ? "Walker" : "Mike")
                 .withEnv(prefix + "HOST", "tcp://host.docker.internal:" + port)
                 .withEnv(prefix + "PUBLISHEDHOST", host)
-                .withEnv(prefix + "CONNECTIONTIMEOUT", "500ms")
-                .withEnv(prefix + "RESPONSETIMEOUT", "1s");
+                // Failures here are connection resets, so no test waits this long. The first request is slow while
+                // native hints are recorded.
+                .withEnv(prefix + "CONNECTIONTIMEOUT", "5s")
+                .withEnv(prefix + "RESPONSETIMEOUT", "5s");
     }
 
     private void docker(WireMockServer docker, String source, String version, String digest) {

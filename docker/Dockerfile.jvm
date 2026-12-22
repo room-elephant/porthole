@@ -15,9 +15,10 @@ RUN mkdir /app/data && chown nonroot:nonroot /app/data
 ENV PORTHOLE_DATA_DIR=/app/data
 VOLUME /app/data
 
-# Unpacked, because the JVM can't cache classes from jars nested in a jar.
-COPY server/target/porthole-0.0.1-SNAPSHOT.jar /tmp/porthole/porthole.jar
-RUN java -Djarmode=tools -jar /tmp/porthole/porthole.jar extract --destination /app/server && rm -r /tmp/porthole
+# The app runs unpacked, because the JVM can't cache classes from jars nested in a jar. Native hint recording runs the
+# single jar instead: with the native-image agent attached, the unpacked app takes twice as long to start.
+COPY --chown=nonroot:nonroot --chmod=444 server/target/porthole-0.0.1-SNAPSHOT.jar porthole.jar
+RUN java -Djarmode=tools -jar porthole.jar extract --destination /app/server
 COPY --chown=nonroot:nonroot --chmod=444 docker/templates/ /app/config/
 COPY --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
 

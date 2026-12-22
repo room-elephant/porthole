@@ -25,6 +25,15 @@ public class PortholeContainer extends GenericContainer<PortholeContainer> {
     private static final String FIRST_CHECK_PENDING = "Waiting for first check";
     static final String IMAGE_TAG = System.getProperty("porthole.it.image", "porthole-jvm:latest");
 
+    /** The entrypoint of Dockerfile.jvm, with the single jar instead of the unpacked app. */
+    static final String[] SINGLE_JAR_ENTRYPOINT = {
+        "/app/entrypoint.sh",
+        "java",
+        "-jar",
+        "/app/porthole.jar",
+        "--spring.config.additional-location=file:/app/config/"
+    };
+
     private static final List<PortholeContainer> recordingContainers = new CopyOnWriteArrayList<>();
     private final boolean recordingNativeHints;
 
@@ -135,6 +144,8 @@ public class PortholeContainer extends GenericContainer<PortholeContainer> {
             }
             // The agent doesn't see classes that come from the image's AOT cache and would leave their hints out.
             withEnv("JDK_JAVA_OPTIONS", "");
+            // With the agent, the unpacked app that the image runs by default takes twice as long to start.
+            withCreateContainerCmdModifier(command -> command.withEntrypoint(SINGLE_JAR_ENTRYPOINT));
             withEnv(
                     "JAVA_TOOL_OPTIONS",
                     "-agentlib:native-image-agent=config-output-dir=/tmp/native-hints,config-write-period-secs=10");
