@@ -11,10 +11,13 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import org.awaitility.Awaitility;
+import org.rnorth.ducttape.ratelimits.RateLimiterBuilder;
 import org.testcontainers.containers.BindMode;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.containers.wait.strategy.WaitStrategy;
 
 public class PortholeContainer extends GenericContainer<PortholeContainer> {
 
@@ -28,7 +31,7 @@ public class PortholeContainer extends GenericContainer<PortholeContainer> {
     public PortholeContainer(int wireMockPort) {
         this(wireMockPort, "/var/run/docker.sock");
         withFileSystemBind("/var/run/docker.sock", "/var/run/docker.sock", BindMode.READ_WRITE);
-        waitingFor(Wait.forHttp("/actuator/health/liveness").forPort(PORTHOLE_PORT));
+        waitingFor(liveness());
     }
 
     private PortholeContainer(int wireMockPort, String socketPath) {
@@ -89,8 +92,18 @@ public class PortholeContainer extends GenericContainer<PortholeContainer> {
      */
     public static GenericContainer<?> withCustomSocket(String socketPath, int wireMockPort) {
         PortholeContainer container = new PortholeContainer(wireMockPort, socketPath);
-        container.waitingFor(Wait.forHttp("/actuator/health/liveness").forPort(PORTHOLE_PORT));
+        container.waitingFor(liveness());
         return container;
+    }
+
+    /** Testcontainers asks once a second by default, which would round every fast start up to the next second. */
+    private static WaitStrategy liveness() {
+        return Wait.forHttp("/actuator/health/liveness")
+                .forPort(PORTHOLE_PORT)
+                .withRateLimiter(RateLimiterBuilder.newBuilder()
+                        .withRate(20, TimeUnit.SECONDS)
+                        .withConstantThroughput()
+                        .build());
     }
 
     private static void applyRegistryEnv(GenericContainer<?> container, int wireMockPort) {
@@ -120,6 +133,8 @@ public class PortholeContainer extends GenericContainer<PortholeContainer> {
                     || !recording.toFile().setExecutable(true, false)) {
                 throw new IllegalStateException("Cannot make recording directory accessible: " + recording);
             }
+            // The agent doesn't see classes that come from the image's AOT cache and would leave their hints out.
+            withEnv("JDK_JAVA_OPTIONS", "");
             withEnv(
                     "JAVA_TOOL_OPTIONS",
                     "-agentlib:native-image-agent=config-output-dir=/tmp/native-hints,config-write-period-secs=10");

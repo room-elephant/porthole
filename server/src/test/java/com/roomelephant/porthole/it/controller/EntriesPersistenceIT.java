@@ -3,6 +3,7 @@ package com.roomelephant.porthole.it.controller;
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import com.github.dockerjava.api.model.Bind;
 import com.github.dockerjava.api.model.Volume;
@@ -22,7 +23,7 @@ import org.springframework.web.client.RestTemplate;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.output.ToStringConsumer;
-import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.images.builder.Transferable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -142,12 +143,13 @@ class EntriesPersistenceIT {
 
         ToStringConsumer logs = new ToStringConsumer();
         app = application();
+        // Fails as soon as the app exits, rather than waiting for it to become healthy.
         app.withLogConsumer(logs)
-                .waitingFor(Wait.forHttp("/actuator/health/liveness")
-                        .forPort(PortholeContainer.PORTHOLE_PORT)
-                        .withStartupTimeout(Duration.ofSeconds(20)));
+                .withStartupCheckStrategy(new OneShotStartupCheckStrategy().withTimeout(Duration.ofSeconds(20)));
 
         assertThatThrownBy(app::start).isInstanceOf(RuntimeException.class);
-        assertThat(logs.toUtf8String()).contains("schemaVersion 2");
+        await().atMost(Duration.ofSeconds(5))
+                .untilAsserted(() -> assertThat(logs.toUtf8String()).contains("schemaVersion 2"));
+        assertThat(logs.toUtf8String()).doesNotContain("Started PortholeApplication");
     }
 }
