@@ -1,12 +1,9 @@
 package com.roomelephant.porthole.it.controller;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
-import com.roomelephant.porthole.it.infra.PortholeContainer;
+import com.roomelephant.porthole.it.infra.FakeDockerPorthole;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,8 +13,9 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -25,7 +23,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
-import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -33,35 +30,30 @@ import tools.jackson.databind.json.JsonMapper;
 class LiveUpdatesIT {
     private static final String ROUTER = "{\"name\":\"Router\",\"url\":\"http://192.168.50.1/\"}";
 
-    private WireMockServer docker;
-    private GenericContainer<?> app;
+    private static FakeDockerPorthole porthole;
+
     private Thread reader;
     private final BlockingQueue<String> lines = new LinkedBlockingQueue<>();
     private final RestTemplate http = new RestTemplate(new JdkClientHttpRequestFactory());
     private final JsonMapper mapper = JsonMapper.builder().build();
 
-    @BeforeEach
-    void start() {
-        docker = new WireMockServer(WireMockConfiguration.options().dynamicPort());
-        docker.start();
-        docker.stubFor(get(urlPathMatching("/(?:v[0-9.]+/)?_ping")).willReturn(ok("OK")));
-        docker.stubFor(get(urlPathMatching("/(?:v[0-9.]+/)?containers/json")).willReturn(okJson("[]")));
-        app = PortholeContainer.withCustomSocket("/tmp/unused.sock", docker.port());
-        app.withEnv("PORTHOLE_DOCKER_CONNECTIONS_0_ID", "walker")
-                .withEnv("PORTHOLE_DOCKER_CONNECTIONS_0_NAME", "Walker")
-                .withEnv("PORTHOLE_DOCKER_CONNECTIONS_0_HOST", "tcp://host.docker.internal:" + docker.port());
-        app.start();
+    @BeforeAll
+    static void startApp() {
+        porthole = new FakeDockerPorthole("[]", "walker");
+    }
+
+    @AfterAll
+    static void stopApp() {
+        if (porthole != null) porthole.close();
     }
 
     @AfterEach
-    void stop() {
+    void stopReader() {
         if (reader != null) reader.interrupt();
-        if (app != null) app.stop();
-        if (docker != null && docker.isRunning()) docker.stop();
     }
 
     private String url(String path) {
-        return "http://localhost:" + app.getMappedPort(PortholeContainer.PORTHOLE_PORT) + path;
+        return porthole.url() + path;
     }
 
     private JsonNode dashboard() {
@@ -130,6 +122,7 @@ class LiveUpdatesIT {
         assertThat(dashboard().path("revision").asLong()).isGreaterThanOrEqualTo(changed);
     }
 
+    /** The only test here that may start a manual check: it expects that none has completed yet. */
     @Test
     void versionChecksRunInTheBackground() {
         assertThat(dashboard().path("versionChecks").path("lastCompletedAt").isNull())

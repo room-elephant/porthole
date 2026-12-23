@@ -1,15 +1,11 @@
 package com.roomelephant.porthole.it.controller;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-import com.github.dockerjava.api.model.Bind;
-import com.github.dockerjava.api.model.Volume;
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
-import com.roomelephant.porthole.it.infra.PortholeContainer;
+import com.roomelephant.porthole.it.infra.FakeDockerPorthole;
+import com.roomelephant.porthole.it.infra.NoNewHints;
 import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -17,18 +13,17 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.UUID;
+import java.util.Map;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.*;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
-import org.testcontainers.DockerClientFactory;
-import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.images.builder.Transferable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -40,66 +35,45 @@ class IconUploadIT {
             "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/coredns.webp";
     private static final MediaType MERGE_PATCH = MediaType.parseMediaType("application/merge-patch+json");
 
-    private WireMockServer docker;
-    private GenericContainer<?> app;
-    private String volume;
+    private static FakeDockerPorthole shared;
+
+    /** The shared app, unless the test starts its own. */
+    private FakeDockerPorthole porthole;
+
     private final RestTemplate http = new RestTemplate(new JdkClientHttpRequestFactory());
     private final JsonMapper mapper = JsonMapper.builder().build();
 
+    @BeforeAll
+    static void startSharedApp() {
+        shared = new FakeDockerPorthole(containers("original-id"), "walker");
+    }
+
+    @AfterAll
+    static void stopSharedApp() {
+        if (shared != null) shared.close();
+    }
+
     @BeforeEach
-    void start() {
-        docker = new WireMockServer(WireMockConfiguration.options().dynamicPort());
-        docker.start();
-        docker.stubFor(get(urlPathMatching("/(?:v[0-9.]+/)?_ping")).willReturn(ok("OK")));
-        inventoryFixture("original-id");
-        volume = "porthole-icons-it-" + UUID.randomUUID();
-        DockerClientFactory.instance()
-                .client()
-                .createVolumeCmd()
-                .withName(volume)
-                .exec();
-        startApplication("1h");
+    void useSharedApp() {
+        porthole = shared;
     }
 
     @AfterEach
-    void stop() {
-        if (app != null) app.stop();
-        if (volume != null)
-            DockerClientFactory.instance().client().removeVolumeCmd(volume).exec();
-        if (docker != null) docker.stop();
+    void resetEntry() {
+        if (porthole != shared) porthole.close();
+        porthole = shared;
+        patch("{\"icon\":null,\"endpoint\":null}");
     }
 
-    private void inventoryFixture(String id) {
-        docker.stubFor(get(urlPathMatching("/(?:v[0-9.]+/)?containers/json")).willReturn(okJson("""
-                        [{"Id":"%s","Names":["/shared-app"],"Image":"local-app:latest",
-                        "ImageID":"local-image","State":"running","Status":"Up","Labels":{},"Ports":[]}]
-                        """.formatted(id))));
-    }
-
-    private void startApplication(String unreferencedIconAge) {
-        app = PortholeContainer.withCustomSocket("/tmp/unused.sock", docker.port());
-        app.withEnv("PORTHOLE_DOCKER_CONNECTIONS_0_ID", "walker")
-                .withEnv("PORTHOLE_DOCKER_CONNECTIONS_0_NAME", "Walker")
-                .withEnv("PORTHOLE_DOCKER_CONNECTIONS_0_HOST", "tcp://host.docker.internal:" + docker.port())
-                .withEnv("PORTHOLE_DATA_UNREFERENCEDICONAGE", unreferencedIconAge);
-        app.withCreateContainerCmdModifier(cmd -> {
-            var binds = new ArrayList<Bind>();
-            if (cmd.getHostConfig().getBinds() != null)
-                binds.addAll(Arrays.asList(cmd.getHostConfig().getBinds()));
-            binds.add(new Bind(volume, new Volume("/app/data")));
-            cmd.getHostConfig().withBinds(binds);
-        });
-        app.start();
-    }
-
-    private void replaceApplication(String unreferencedIconAge) {
-        app.stop();
-        inventoryFixture("recreated-id");
-        startApplication(unreferencedIconAge);
+    private static String containers(String id) {
+        return """
+                [{"Id":"%s","Names":["/shared-app"],"Image":"local-app:latest",
+                "ImageID":"local-image","State":"running","Status":"Up","Labels":{},"Ports":[]}]
+                """.formatted(id);
     }
 
     private String appUrl() {
-        return "http://localhost:" + app.getMappedPort(PortholeContainer.PORTHOLE_PORT);
+        return porthole.url();
     }
 
     private JsonNode container() {
@@ -226,11 +200,13 @@ class IconUploadIT {
     }
 
     @Test
+    @NoNewHints
     void iconSurvivesReplacingApplicationAndRecreatingContainer() {
+        porthole = new FakeDockerPorthole(containers("original-id"), "walker");
         useUpload(upload(PNG));
         String url = iconUrl();
 
-        replaceApplication("1h");
+        porthole.restart(containers("recreated-id"), Map.of());
 
         assertThat(container().path("id").asString()).isEqualTo("container:walker:shared-app");
         assertThat(iconUrl()).isEqualTo(url);
@@ -252,17 +228,19 @@ class IconUploadIT {
     }
 
     @Test
+    @NoNewHints
     void unreferencedFilesAreSweptAtStartupAndReferencedOnesKept() {
+        porthole = new FakeDockerPorthole(containers("original-id"), "walker");
         String kept = upload(PNG);
         useUpload(kept);
         String replaced = upload(Arrays.copyOf(PNG, 20));
         String orphan = "f".repeat(64) + ".png";
-        app.copyFileToContainer(Transferable.of(PNG), "/app/data/icons/" + orphan);
+        porthole.app().copyFileToContainer(Transferable.of(PNG), "/app/data/icons/" + orphan);
         assertThat(http.getForEntity(appUrl() + "/api/icons/" + orphan, byte[].class)
                         .getStatusCode())
                 .isEqualTo(HttpStatus.OK);
 
-        replaceApplication("0s");
+        porthole.restart(containers("recreated-id"), Map.of("PORTHOLE_DATA_UNREFERENCEDICONAGE", "0s"));
 
         // The sweep starts once the application is ready, alongside the first requests.
         await().atMost(Duration.ofSeconds(10))

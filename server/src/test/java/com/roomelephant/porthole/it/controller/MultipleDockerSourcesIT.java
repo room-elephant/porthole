@@ -10,6 +10,7 @@ import com.github.tomakehurst.wiremock.http.Fault;
 import com.roomelephant.porthole.it.infra.DashboardView;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.DashboardView.SourceView;
+import com.roomelephant.porthole.it.infra.NoNewHints;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
 import java.time.Duration;
 import java.util.*;
@@ -97,6 +98,7 @@ class MultipleDockerSourcesIT {
     }
 
     @Test
+    @NoNewHints
     void oneRequestCombinesMatchingIdsAndKeepsInstalledVersionsSeparate() {
         var result = inventory();
         assertThat(result.sources()).extracting(SourceView::id).containsExactly("walker", "mike");

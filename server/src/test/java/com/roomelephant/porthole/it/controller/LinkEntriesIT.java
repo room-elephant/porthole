@@ -1,20 +1,19 @@
 package com.roomelephant.porthole.it.controller;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
-import com.roomelephant.porthole.it.infra.PortholeContainer;
+import com.roomelephant.porthole.it.infra.FakeDockerPorthole;
+import com.roomelephant.porthole.it.infra.NoNewHints;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.*;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
-import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -23,32 +22,39 @@ class LinkEntriesIT {
     private static final String ROUTER = "{\"name\":\"Router\",\"url\":\"http://192.168.50.1/\",\"stack\":\"base\"}";
     private static final MediaType MERGE_PATCH = MediaType.parseMediaType("application/merge-patch+json");
 
-    private WireMockServer docker;
-    private GenericContainer<?> app;
+    private static FakeDockerPorthole shared;
+
+    /** The shared app, unless the test starts its own. */
+    private FakeDockerPorthole porthole;
+
     private final RestTemplate http = new RestTemplate(new JdkClientHttpRequestFactory());
     private final JsonMapper mapper = JsonMapper.builder().build();
 
+    @BeforeAll
+    static void startSharedApp() {
+        shared = new FakeDockerPorthole("[]", "walker");
+    }
+
+    @AfterAll
+    static void stopSharedApp() {
+        if (shared != null) shared.close();
+    }
+
     @BeforeEach
-    void start() {
-        docker = new WireMockServer(WireMockConfiguration.options().dynamicPort());
-        docker.start();
-        docker.stubFor(get(urlPathMatching("/(?:v[0-9.]+/)?_ping")).willReturn(ok("OK")));
-        docker.stubFor(get(urlPathMatching("/(?:v[0-9.]+/)?containers/json")).willReturn(okJson("[]")));
-        app = PortholeContainer.withCustomSocket("/tmp/unused.sock", docker.port());
-        app.withEnv("PORTHOLE_DOCKER_CONNECTIONS_0_ID", "walker")
-                .withEnv("PORTHOLE_DOCKER_CONNECTIONS_0_NAME", "Walker")
-                .withEnv("PORTHOLE_DOCKER_CONNECTIONS_0_HOST", "tcp://host.docker.internal:" + docker.port());
-        app.start();
+    void useSharedApp() {
+        porthole = shared;
     }
 
     @AfterEach
-    void stop() {
-        if (app != null) app.stop();
-        if (docker != null && docker.isRunning()) docker.stop();
+    void removeLinks() {
+        if (porthole != shared) porthole.close();
+        porthole = shared;
+        for (JsonNode link : links())
+            http.delete(url("/api/entries/" + link.path("id").asString()));
     }
 
     private String url(String path) {
-        return "http://localhost:" + app.getMappedPort(PortholeContainer.PORTHOLE_PORT) + path;
+        return porthole.url() + path;
     }
 
     private static HttpEntity<Object> body(Object body, MediaType type) {
@@ -183,10 +189,12 @@ class LinkEntriesIT {
     }
 
     @Test
+    @NoNewHints
     void linksServedWhileDockerUnreachable() {
+        porthole = new FakeDockerPorthole("[]", "walker");
         String id = create();
 
-        docker.stop();
+        porthole.stopDocker();
 
         assertThat(links().get(0).path("id").asString()).isEqualTo(id);
     }

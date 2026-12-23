@@ -1,24 +1,17 @@
 package com.roomelephant.porthole.it.controller;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.awaitility.Awaitility.await;
 
-import com.github.dockerjava.api.model.Bind;
-import com.github.dockerjava.api.model.Volume;
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.roomelephant.porthole.it.infra.DashboardView;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.DashboardView.EndpointView;
-import com.roomelephant.porthole.it.infra.PortholeContainer;
+import com.roomelephant.porthole.it.infra.FakeDockerPorthole;
+import com.roomelephant.porthole.it.infra.NoNewHints;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.UUID;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -27,87 +20,50 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
-import org.testcontainers.DockerClientFactory;
-import org.testcontainers.containers.GenericContainer;
 
 class ContainerEntriesIT {
-    private static final String CONTAINER_LIST = "/(?:v[0-9.]+/)?containers/json";
-    private WireMockServer docker;
-    private GenericContainer<?> app;
-    private String volume;
+    private static FakeDockerPorthole shared;
+
+    /** The shared app, unless the test starts its own. */
+    private FakeDockerPorthole porthole;
+
     private final RestTemplate http = new RestTemplate(new JdkClientHttpRequestFactory());
 
+    @BeforeAll
+    static void startSharedApp() {
+        shared = new FakeDockerPorthole(containers("original-id"), "walker", "mike");
+    }
+
+    @AfterAll
+    static void stopSharedApp() {
+        if (shared != null) shared.close();
+    }
+
     @BeforeEach
-    void start() {
-        docker = new WireMockServer(WireMockConfiguration.options().dynamicPort());
-        docker.start();
-        docker.stubFor(get(urlPathMatching("/(?:v[0-9.]+/)?_ping")).willReturn(ok("OK")));
-        inventoryFixture("original-id");
-        volume = "porthole-entries-it-" + UUID.randomUUID();
-        DockerClientFactory.instance()
-                .client()
-                .createVolumeCmd()
-                .withName(volume)
-                .exec();
-        startReplacement();
-    }
-
-    private void inventoryFixture(String id) {
-        inventoryFixture(id, "{}", "[]");
-    }
-
-    private void inventoryFixture(String id, String labels, String ports) {
-        docker.stubFor(get(urlPathMatching(CONTAINER_LIST)).willReturn(okJson("""
-                        [{"Id":"%s","Names":["/shared-app"],"Image":"local-app:latest",
-                        "ImageID":"local-image","State":"running","Status":"Up","Labels":%s,"Ports":%s}]
-                        """.formatted(id, labels, ports))));
-        if (app != null && app.isRunning()) awaitPollsAfterFixtureChange();
-    }
-
-    // Inventory is served from background snapshots; a second list call per source after the stub change means the
-    // poll that read the new fixture has already been published.
-    private void awaitPollsAfterFixtureChange() {
-        int before = containerListCalls();
-        await().atMost(Duration.ofSeconds(5)).until(() -> containerListCalls() >= before + 4);
-    }
-
-    private int containerListCalls() {
-        return docker.countRequestsMatching(
-                        getRequestedFor(urlPathMatching(CONTAINER_LIST)).build())
-                .getCount();
-    }
-
-    private void startReplacement() {
-        app = PortholeContainer.withCustomSocket("/tmp/unused.sock", docker.port());
-        for (int index = 0; index < 2; index++) {
-            String prefix = "PORTHOLE_DOCKER_CONNECTIONS_" + index + "_";
-            app.withEnv(prefix + "ID", index == 0 ? "walker" : "mike")
-                    .withEnv(prefix + "NAME", index == 0 ? "Walker" : "Mike")
-                    .withEnv(prefix + "HOST", "tcp://host.docker.internal:" + docker.port());
-        }
-        app.withCreateContainerCmdModifier(cmd -> {
-            var binds = new ArrayList<Bind>();
-            if (cmd.getHostConfig().getBinds() != null)
-                binds.addAll(Arrays.asList(cmd.getHostConfig().getBinds()));
-            binds.add(new Bind(volume, new Volume("/app/data")));
-            cmd.getHostConfig().withBinds(binds);
-        });
-        app.start();
+    void useSharedApp() {
+        porthole = shared;
     }
 
     @AfterEach
-    void stop(TestInfo info) throws Exception {
-        try {
-            if (app != null && app.isRunning())
-                Files.writeString(
-                        Path.of("target", info.getTestMethod().orElseThrow().getName() + "-entries.log"),
-                        app.getLogs());
-        } finally {
-            if (app != null) app.stop();
-            if (volume != null)
-                DockerClientFactory.instance().client().removeVolumeCmd(volume).exec();
-            if (docker != null) docker.stop();
-        }
+    void resetEntries(TestInfo info) throws Exception {
+        Files.writeString(
+                Path.of("target", info.getTestMethod().orElseThrow().getName() + "-entries.log"),
+                porthole.app().getLogs());
+        if (porthole != shared) porthole.close();
+        porthole = shared;
+        porthole.list(containers("original-id"));
+        for (String source : List.of("walker", "mike")) patch(source, "{\"name\":null,\"endpoint\":null}");
+    }
+
+    private static String containers(String id) {
+        return containers(id, "{}", "[]");
+    }
+
+    private static String containers(String id, String labels, String ports) {
+        return """
+                [{"Id":"%s","Names":["/shared-app"],"Image":"local-app:latest",
+                "ImageID":"local-image","State":"running","Status":"Up","Labels":%s,"Ports":%s}]
+                """.formatted(id, labels, ports);
     }
 
     private void select(String source, String endpoint) {
@@ -158,7 +114,7 @@ class ContainerEntriesIT {
     }
 
     private String appUrl() {
-        return "http://localhost:" + app.getMappedPort(PortholeContainer.PORTHOLE_PORT);
+        return porthole.url();
     }
 
     private DashboardView.Filtered inventory(boolean includeWithoutEndpoints) {
@@ -169,8 +125,10 @@ class ContainerEntriesIT {
     private static final String CUSTOM = "{\"url\":\"https://shared.example.com/app\"}";
 
     @Test
+    @NoNewHints
     void emptyNamedVolumeSupportsNonrootSaveAndCustomOnlyInventoryWithoutMixingSources() throws Exception {
-        assertThat(app.execInContainer("cat", "/proc/1/status").getStdout())
+        porthole = new FakeDockerPorthole(containers("original-id"), "walker", "mike");
+        assertThat(porthole.app().execInContainer("cat", "/proc/1/status").getStdout())
                 .containsPattern("Uid:\\s+65532\\s+65532\\s+65532\\s+65532");
         assertThat(inventory(false).containers()).isEmpty();
         assertThat(inventory(true).containers())
@@ -209,19 +167,19 @@ class ContainerEntriesIT {
                     assertThat(c.endpoints()).isEmpty();
                     assertThat(c.hasEndpoints()).isFalse();
                 });
-        var file = app.execInContainer("cat", "/app/data/state.json");
+        var file = porthole.app().execInContainer("cat", "/app/data/state.json");
         assertThat(file.getExitCode()).isZero();
         assertThat(file.getStdout()).doesNotContain("https://shared.example.com/app");
     }
 
     @Test
+    @NoNewHints
     void replacingApplicationAndRecreatingContainerRetainsEntriesInReusedVolume() {
+        porthole = new FakeDockerPorthole(containers("original-id"), "walker", "mike");
         select("walker", CUSTOM);
-        String previousContainer = app.getContainerId();
-        app.stop();
-        inventoryFixture("recreated-id");
-        startReplacement();
-        assertThat(app.getContainerId()).isNotEqualTo(previousContainer);
+        String previousContainer = porthole.app().getContainerId();
+        porthole.restart(containers("recreated-id"), Map.of());
+        assertThat(porthole.app().getContainerId()).isNotEqualTo(previousContainer);
         assertThat(inventory(false).containers()).singleElement().satisfies(container -> {
             assertThat(container.endpoints())
                     .containsExactly(new EndpointView("custom", "custom", "https://shared.example.com/app", true));
@@ -235,7 +193,7 @@ class ContainerEntriesIT {
 
     @Test
     void resolvedCandidatesRetainDiscoveredChoicesAcrossCustomNoneAndAutomaticSelection() {
-        inventoryFixture("original-id", "{}", PUBLISHED_PORT);
+        porthole.list(containers("original-id", "{}", PUBLISHED_PORT));
         assertThat(inventory(false).containers()).hasSize(2).allSatisfy(container -> {
             assertThat(container.endpoints())
                     .containsExactly(
@@ -274,7 +232,7 @@ class ContainerEntriesIT {
     @ParameterizedTest
     @ValueSource(strings = {"published", "roots", "paths"})
     void unavailableSavedChoiceFallsBackWithoutRewritingEntries(String fallback) throws Exception {
-        inventoryFixture("original-id", "{}", PUBLISHED_PORT);
+        porthole.list(containers("original-id", "{}", PUBLISHED_PORT));
         select("walker", "{\"id\":\"published-port:8080\"}");
         assertThat(inventory(false).containers())
                 .filteredOn(c -> c.sourceId().equals("walker"))
@@ -284,7 +242,7 @@ class ContainerEntriesIT {
                                 "published-port:8080", "published-port", "http://127.0.0.1:8080/", true)));
         String before = stateFile();
         if (fallback.equals("published")) {
-            inventoryFixture("original-id", "{}", PUBLISHED_PORT.replace("8080", "9090"));
+            porthole.list(containers("original-id", "{}", PUBLISHED_PORT.replace("8080", "9090")));
         } else {
             String first = fallback.equals("roots") ? "" : " && PathPrefix(`/one`)";
             String second = fallback.equals("roots") ? "" : " && PathPrefix(`/two`)";
@@ -292,7 +250,7 @@ class ContainerEntriesIT {
                     {"traefik.http.routers.one.rule":"Host(`one.example.com`)%s",
                      "traefik.http.routers.two.rule":"Host(`two.example.com`)%s"}
                     """.formatted(first, second);
-            inventoryFixture("original-id", labels, "[]");
+            porthole.list(containers("original-id", labels, "[]"));
         }
         assertThat(inventory(false).containers())
                 .filteredOn(c -> c.sourceId().equals("walker"))
@@ -314,7 +272,7 @@ class ContainerEntriesIT {
     }
 
     private String stateFile() throws Exception {
-        var file = app.execInContainer("cat", "/app/data/state.json");
+        var file = porthole.app().execInContainer("cat", "/app/data/state.json");
         assertThat(file.getExitCode()).isZero();
         return file.getStdout();
     }

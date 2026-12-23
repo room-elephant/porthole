@@ -8,14 +8,15 @@ import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.HostConfig;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports;
-import com.roomelephant.porthole.it.infra.ContainerAwareIntegrationTestBase;
 import com.roomelephant.porthole.it.infra.DashboardView;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.DashboardView.EndpointView;
+import com.roomelephant.porthole.it.infra.SharedPortholeTestBase;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -26,7 +27,7 @@ import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-class ContainersEndpointIT extends ContainerAwareIntegrationTestBase {
+class ContainersEndpointIT extends SharedPortholeTestBase {
     @Test
     void shouldShortenUniqueComposeNamesAndKeepCollidingReplicaSuffixes() {
         String project = "porthole-names-" + UUID.randomUUID();
@@ -50,6 +51,10 @@ class ContainersEndpointIT extends ContainerAwareIntegrationTestBase {
             replicaOne.start();
             replicaTwo.start();
 
+            await().atMost(Duration.ofSeconds(5))
+                    .until(() -> fetchContainers(false, false)
+                            .keySet()
+                            .containsAll(Set.of(uniqueName, replicaOneName, replicaTwoName)));
             Map<String, ContainerView> containers = fetchContainers(false, false);
             assertThat(containers.get(uniqueName).displayName()).isEqualTo("sonarr");
             assertThat(containers.get(replicaOneName).displayName()).isEqualTo("web-1");

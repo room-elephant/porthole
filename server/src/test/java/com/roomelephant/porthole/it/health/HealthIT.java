@@ -2,11 +2,11 @@ package com.roomelephant.porthole.it.health;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.roomelephant.porthole.it.infra.IntegrationTestBase;
+import com.roomelephant.porthole.it.infra.SharedPortholeTestBase;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 
-class HealthIT extends IntegrationTestBase {
+class HealthIT extends SharedPortholeTestBase {
 
     @Test
     void healthIsUpWithoutDockerComponent() throws Exception {

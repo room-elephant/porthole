@@ -2,9 +2,11 @@ package com.roomelephant.porthole.it.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.roomelephant.porthole.it.infra.ContainerAwareIntegrationTestBase;
 import com.roomelephant.porthole.it.infra.DashboardView;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
+import com.roomelephant.porthole.it.infra.SharedPortholeTestBase;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -17,12 +19,25 @@ import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-class DashboardEndpointIT extends ContainerAwareIntegrationTestBase {
+class DashboardEndpointIT extends SharedPortholeTestBase {
+    private static final String TEST_APP = "container:local:" + TEST_APP_CONTAINER_NAME;
+    private static final String NOT_LISTED = "container:local:not-running-yet";
+
     private final RestTemplate http = new RestTemplate(new JdkClientHttpRequestFactory());
     private final JsonMapper mapper = JsonMapper.builder().build();
 
+    @AfterEach
+    void removeSavedEntries() {
+        for (DashboardView.LinkView link : dashboard().links()) http.delete(url("/api/entries/" + link.id()));
+        for (String id : List.of(TEST_APP, NOT_LISTED))
+            http.exchange(
+                    url("/api/entries/" + id),
+                    HttpMethod.PATCH,
+                    json("{\"name\":null}", "application/merge-patch+json"),
+                    String.class);
+    }
+
     private String url(String path) {
-        startPorthole();
         return porthole.baseUrl() + path;
     }
 
@@ -52,7 +67,6 @@ class DashboardEndpointIT extends ContainerAwareIntegrationTestBase {
             assertThat(link.url()).isEqualTo("http://192.168.50.1/");
             assertThat(link.stack()).isEqualTo("base");
         });
-        http.delete(url("/api/entries/" + dashboard.links().getFirst().id()));
     }
 
     @Test
@@ -68,12 +82,11 @@ class DashboardEndpointIT extends ContainerAwareIntegrationTestBase {
         assertThat(link.path("icon").path("url").asString()).endsWith("/synology.webp");
         assertThat(link.path("icon").path("choice").path("library").asString()).isEqualTo("synology");
         assertThat(link.path("endpoints").get(0).path("url").asString()).isEqualTo("http://nas/");
-        http.delete(url("/api/entries/" + link.path("id").asString()));
     }
 
     @Test
     void patchReturnsResolvedEntry() {
-        String id = "container:local:" + TEST_APP_CONTAINER_NAME;
+        String id = TEST_APP;
 
         ResponseEntity<String> response = http.exchange(
                 url("/api/entries/" + id),
@@ -90,32 +103,33 @@ class DashboardEndpointIT extends ContainerAwareIntegrationTestBase {
                 .filteredOn(container -> container.name().equals(TEST_APP_CONTAINER_NAME))
                 .singleElement()
                 .satisfies(container -> assertThat(container.displayName()).isEqualTo("Renamed app"));
-        http.exchange(
-                url("/api/entries/" + id),
-                HttpMethod.PATCH,
-                json("{\"name\":null}", "application/merge-patch+json"),
-                String.class);
     }
 
     @Test
     void patchOfAContainerNoSourceListsIs204() {
         ResponseEntity<String> response = http.exchange(
-                url("/api/entries/container:local:not-running-yet"),
+                url("/api/entries/" + NOT_LISTED),
                 HttpMethod.PATCH,
                 json("{\"name\":\"Later\"}", "application/merge-patch+json"),
                 String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        http.exchange(
-                url("/api/entries/container:local:not-running-yet"),
-                HttpMethod.PATCH,
-                json("{\"name\":null}", "application/merge-patch+json"),
-                String.class);
     }
 
     @Test
     void removedEndpointsAre404() {
         assertThat(fetch("/api/containers").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(fetch("/api/links").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void shouldReturn404ForRemovedVersionEndpoint() {
+        // Neither the old per-container version route nor the container list exists any more.
+        assertThat(fetch("/api/containers").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        String nonExistentId = "non-existent-id";
+
+        ResponseEntity<String> response = fetch("/api/containers/" + nonExistentId + "/version");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 }

@@ -9,6 +9,7 @@ import com.github.dockerjava.api.model.Bind;
 import com.github.dockerjava.api.model.Volume;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import com.roomelephant.porthole.it.infra.NoNewHints;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -103,6 +104,7 @@ class EntriesPersistenceIT {
     }
 
     @Test
+    @NoNewHints
     void entriesAndIconsSurviveRestart() throws Exception {
         String icon = id(http.postForEntity(url("/api/icons"), body(PNG, MediaType.IMAGE_PNG), String.class));
         String patch = "{\"icon\":{\"upload\":\"" + icon + "\"},\"endpoint\":{\"url\":\"https://app.example/\"}}";
@@ -136,6 +138,7 @@ class EntriesPersistenceIT {
         assertThat(mapper.readTree(state).path("schemaVersion").asInt()).isEqualTo(1);
     }
 
+    /** The only test whose app fails to start, so hints for reporting startup failures are recorded only here. */
     @Test
     void newerSchemaVersionFailsStartup() {
         app.copyFileToContainer(Transferable.of("{\"schemaVersion\":2,\"entries\":[]}"), "/app/data/state.json");

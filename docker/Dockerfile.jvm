@@ -22,7 +22,7 @@ RUN java -Djarmode=tools -jar porthole.jar extract --destination /app/server
 COPY --chown=nonroot:nonroot --chmod=444 docker/templates/ /app/config/
 COPY --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
 
-# Integration tests start this image about 90 times, so it favours startup over peak speed: C1 alone compiles soonest,
+# Integration tests start this image about 40 times, so it favours startup over peak speed: C1 alone compiles soonest,
 # and GraalVM's own compiler (JVMCI) would keep the JVM from using the AOT cache's preloaded modules and linked classes.
 ENV JDK_JAVA_OPTIONS="-XX:-EnableJVMCI -XX:TieredStopAtLevel=1"
 
