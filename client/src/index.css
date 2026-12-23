@@ -280,6 +280,8 @@ body {
   background-color: var(--handle);
   border-radius: var(--r-pill);
   transition: background-color 0.2s;
+  /* Painted over the transparent checkbox before it, which has to get the click. */
+  pointer-events: none;
 }
 
 .toggle-slider::before {

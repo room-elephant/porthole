@@ -34,7 +34,7 @@ public class DockerConfiguration {
                 created.add(client);
                 DockerClient events = createClient(p, null);
                 created.add(events);
-                connections.add(new DockerConnection(p.id(), client, events));
+                connections.add(new DockerConnection(p.id(), client, events, p.responseTimeout()));
             }
             return new DockerSourceRegistry(connections);
         } catch (RuntimeException e) {
