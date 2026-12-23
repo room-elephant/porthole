@@ -28,7 +28,7 @@
         <swagger-annotations.version>2.2.56</swagger-annotations.version>
         <testcontainers.version>2.0.5</testcontainers.version>
         <testcontainers-junit.version>1.21.4</testcontainers-junit.version>
-        <wiremock.version>3.13.2</wiremock.version>
+        <wiremock.version>3.13.3</wiremock.version>
     </properties>
 
     <dependencies>
