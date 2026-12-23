@@ -6,10 +6,12 @@ import com.roomelephant.porthole.it.infra.ContainerAwareIntegrationTestBase;
 import com.roomelephant.porthole.it.infra.DashboardView;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.DashboardView.EndpointView;
+import com.roomelephant.porthole.it.infra.NoNewHints;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestTemplate;
 
+@NoNewHints
 class PublishedHostOverrideIT extends ContainerAwareIntegrationTestBase {
     @Test
     void shouldUseConfiguredPublishedHost() {

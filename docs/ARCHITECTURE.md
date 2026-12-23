@@ -116,6 +116,8 @@ The integration test suite runs twice in the pipeline, each time against a diffe
 
 A feature can pass all JVM tests and still fail in native. GraalVM AOT compilation requires explicit configuration for reflection, proxies, and JNI — any class or method not registered will be missing at runtime. These failures are invisible on the JVM because the JVM resolves everything dynamically.
 
+ITs share an application where they can: tests of the local Docker engine through `SharedPortholeTestBase`, and most tests with a fake Docker server through one `FakeDockerPorthole` per class. A test gets its own application when it restarts it, needs other settings, or stubs the registry. That is still about 40 starts, so `Dockerfile.jvm` is built for fast startup: a training run during the image build records an [AOT cache](https://openjdk.org/jeps/514), and the app runs with the C1 compiler only. Both are set in the image's `JDK_JAVA_OPTIONS`. Hint recording clears that variable, because the native-image agent doesn't see classes that come from the cache, and runs the single jar instead of the unpacked app, which starts twice as fast with the agent attached.
+
 Running the same IT suite against the native binary surfaces missing reflection config, incomplete AOT hints, or `ClassNotFoundException`s before the image is pushed. Both runs are necessary; neither substitutes for the other.
 
 ## CI/CD Pipelines

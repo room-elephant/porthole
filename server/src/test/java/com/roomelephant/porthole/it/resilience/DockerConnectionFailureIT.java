@@ -12,7 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -36,8 +36,8 @@ class DockerConnectionFailureIT {
         wireMockServer.stop();
     }
 
-    private GenericContainer<?> porthole;
-    private String portholeBaseUrl;
+    private static GenericContainer<?> porthole;
+    private static String portholeBaseUrl;
     private RestTemplate restTemplate;
 
     @BeforeEach
@@ -46,27 +46,29 @@ class DockerConnectionFailureIT {
         restTemplate.setErrorHandler(response -> false);
     }
 
-    @AfterEach
-    void tearDown() {
-        if (porthole != null && porthole.isRunning()) {
-            porthole.stop();
-            porthole = null;
-        }
-        portholeBaseUrl = null;
+    private static void start(GenericContainer<?> app) {
+        porthole = app;
+        porthole.start();
+        portholeBaseUrl = "http://localhost:" + porthole.getMappedPort(PortholeContainer.PORTHOLE_PORT);
     }
 
-    private String baseUrlFor(GenericContainer<?> container) {
-        return "http://localhost:" + container.getMappedPort(PortholeContainer.PORTHOLE_PORT);
+    private static void stopPorthole() {
+        if (porthole != null) porthole.stop();
+        porthole = null;
+        portholeBaseUrl = null;
     }
 
     @Nested
     class WhenSocketMissing {
 
-        @BeforeEach
-        void startBrokenPorthole() {
-            porthole = PortholeContainer.withCustomSocket("/tmp/missing-docker.sock", wireMockServer.port());
-            porthole.start();
-            portholeBaseUrl = baseUrlFor(porthole);
+        @BeforeAll
+        static void startBrokenPorthole() {
+            start(PortholeContainer.withCustomSocket("/tmp/missing-docker.sock", wireMockServer.port()));
+        }
+
+        @AfterAll
+        static void stopBrokenPorthole() {
+            stopPorthole();
         }
 
         @Test
@@ -87,23 +89,22 @@ class DockerConnectionFailureIT {
     @Nested
     class WhenPermissionDenied {
 
-        private Path lockedSocketDir;
+        private static Path lockedSocketDir;
 
-        @BeforeEach
-        void startBrokenPorthole() throws Exception {
+        @BeforeAll
+        static void startBrokenPorthole() throws Exception {
             lockedSocketDir = Files.createTempDirectory(Path.of("/tmp"), "locked-docker");
             Path lockedFile = lockedSocketDir.resolve("locked.sock");
             Files.createFile(lockedFile);
             Files.setPosixFilePermissions(lockedFile, Set.of());
 
-            porthole = PortholeContainer.withCustomSocket("/docker-sockets/locked.sock", wireMockServer.port())
-                    .withFileSystemBind(lockedSocketDir.toString(), "/docker-sockets", BindMode.READ_WRITE);
-            porthole.start();
-            portholeBaseUrl = baseUrlFor(porthole);
+            start(PortholeContainer.withCustomSocket("/docker-sockets/locked.sock", wireMockServer.port())
+                    .withFileSystemBind(lockedSocketDir.toString(), "/docker-sockets", BindMode.READ_WRITE));
         }
 
-        @AfterEach
-        void deleteLocked() throws Exception {
+        @AfterAll
+        static void deleteLocked() throws Exception {
+            stopPorthole();
             if (lockedSocketDir != null) {
                 Files.deleteIfExists(lockedSocketDir.resolve("locked.sock"));
                 Files.deleteIfExists(lockedSocketDir);
@@ -129,27 +130,26 @@ class DockerConnectionFailureIT {
     @Nested
     class WhenConnectionRefused {
 
-        private Path socketDir;
+        private static Path socketDir;
         // Kept open intentionally: a bound-but-not-listening client socket gives ECONNREFUSED on connect.
         // Closing it would unlink the socket file, losing the scenario entirely.
-        private SocketChannel orphanChannel;
+        private static SocketChannel orphanChannel;
 
-        @BeforeEach
-        void startBrokenPorthole() throws Exception {
+        @BeforeAll
+        static void startBrokenPorthole() throws Exception {
             socketDir = Files.createTempDirectory(Path.of("/tmp"), "orphan-docker");
             Path socketPath = socketDir.resolve("orphan.sock");
 
             orphanChannel = SocketChannel.open(StandardProtocolFamily.UNIX);
             orphanChannel.bind(UnixDomainSocketAddress.of(socketPath));
 
-            porthole = PortholeContainer.withCustomSocket("/docker-sockets/orphan.sock", wireMockServer.port())
-                    .withFileSystemBind(socketDir.toString(), "/docker-sockets", BindMode.READ_WRITE);
-            porthole.start();
-            portholeBaseUrl = baseUrlFor(porthole);
+            start(PortholeContainer.withCustomSocket("/docker-sockets/orphan.sock", wireMockServer.port())
+                    .withFileSystemBind(socketDir.toString(), "/docker-sockets", BindMode.READ_WRITE));
         }
 
-        @AfterEach
-        void deleteOrphanSocket() throws Exception {
+        @AfterAll
+        static void deleteOrphanSocket() throws Exception {
+            stopPorthole();
             if (orphanChannel != null) {
                 orphanChannel.close();
                 orphanChannel = null;

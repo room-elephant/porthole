@@ -15,11 +15,27 @@ RUN mkdir /app/data && chown nonroot:nonroot /app/data
 ENV PORTHOLE_DATA_DIR=/app/data
 VOLUME /app/data
 
+# The app runs unpacked, because the JVM can't cache classes from jars nested in a jar. Native hint recording runs the
+# single jar instead: with the native-image agent attached, the unpacked app takes twice as long to start.
 COPY --chown=nonroot:nonroot --chmod=444 server/target/porthole-0.0.1-SNAPSHOT.jar porthole.jar
+RUN java -Djarmode=tools -jar porthole.jar extract --destination /app/server
 COPY --chown=nonroot:nonroot --chmod=444 docker/templates/ /app/config/
 COPY --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
+
+# Integration tests start this image about 40 times, so it favours startup over peak speed: C1 alone compiles soonest,
+# and GraalVM's own compiler (JVMCI) would keep the JVM from using the AOT cache's preloaded modules and linked classes.
+ENV JDK_JAVA_OPTIONS="-XX:-EnableJVMCI -XX:TieredStopAtLevel=1"
+
+# A training run, up to a refreshed Spring context, records the AOT cache. The JVM ignores a cache that doesn't match
+# its version, flags or jars and starts without it. Agents that watch classes load miss the cached ones, so clear
+# JDK_JAVA_OPTIONS when attaching the native-image agent.
+RUN PORTHOLE_DATA_DIR=/tmp/training java -XX:AOTCacheOutput=/app/porthole.aot -Xlog:aot*=error \
+        -Dspring.context.exit=onRefresh -jar /app/server/porthole.jar \
+        --spring.config.additional-location=file:/app/config/ && \
+    rm -rf /tmp/training
+ENV JDK_JAVA_OPTIONS="$JDK_JAVA_OPTIONS -XX:AOTCache=/app/porthole.aot"
 
 EXPOSE 9753
 EXPOSE 5005
 
-ENTRYPOINT ["/app/entrypoint.sh", "java", "-jar", "/app/porthole.jar", "--spring.config.additional-location=file:/app/config/"]
+ENTRYPOINT ["/app/entrypoint.sh", "java", "-jar", "/app/server/porthole.jar", "--spring.config.additional-location=file:/app/config/"]

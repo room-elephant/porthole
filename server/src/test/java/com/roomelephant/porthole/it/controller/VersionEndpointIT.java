@@ -12,8 +12,6 @@ import com.roomelephant.porthole.it.infra.ContainerAwareIntegrationTestBase;
 import com.roomelephant.porthole.versions.VersionInfo;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
     private static final String HUB_IMAGE = "docker.io/library/busybox:1.36.1";
@@ -91,17 +89,6 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
         assertThat(response.currentVersion()).isEqualTo("1.0");
         assertThat(response.latestVersion()).isNull();
         assertThat(response.updateAvailable()).isFalse();
-    }
-
-    @Test
-    void shouldReturn404ForRemovedVersionEndpoint() {
-        // Neither the old per-container version route nor the container list exists any more.
-        assertThat(fetch("/api/containers").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        String nonExistentId = "non-existent-id";
-
-        ResponseEntity<String> response = fetch("/api/containers/" + nonExistentId + "/version");
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     @Test

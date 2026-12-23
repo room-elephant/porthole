@@ -3,7 +3,7 @@ package com.roomelephant.porthole.it.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import com.roomelephant.porthole.it.infra.ContainerAwareIntegrationTestBase;
+import com.roomelephant.porthole.it.infra.SharedPortholeTestBase;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -11,7 +11,7 @@ import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-class SourcesEndpointIT extends ContainerAwareIntegrationTestBase {
+class SourcesEndpointIT extends SharedPortholeTestBase {
 
     @Test
     void localSourceIsUpWithLastSuccessAt() {

@@ -466,6 +466,8 @@
                             <includes>
                                 <include>**/*IT.java</include>
                             </includes>
+                            <!-- Tests annotated with @NoNewHints: recording them takes time and adds nothing. -->
+                            <excludedGroups>no-new-hints</excludedGroups>
                             <systemPropertyVariables>
                                 <native.agent.output.dir>${project.build.directory}/native-hints</native.agent.output.dir>
                             </systemPropertyVariables>

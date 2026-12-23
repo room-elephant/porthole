@@ -3,11 +3,13 @@ package com.roomelephant.porthole.it.controller;
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import com.github.dockerjava.api.model.Bind;
 import com.github.dockerjava.api.model.Volume;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import com.roomelephant.porthole.it.infra.NoNewHints;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -22,7 +24,7 @@ import org.springframework.web.client.RestTemplate;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.output.ToStringConsumer;
-import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.images.builder.Transferable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -102,6 +104,7 @@ class EntriesPersistenceIT {
     }
 
     @Test
+    @NoNewHints
     void entriesAndIconsSurviveRestart() throws Exception {
         String icon = id(http.postForEntity(url("/api/icons"), body(PNG, MediaType.IMAGE_PNG), String.class));
         String patch = "{\"icon\":{\"upload\":\"" + icon + "\"},\"endpoint\":{\"url\":\"https://app.example/\"}}";
@@ -135,6 +138,7 @@ class EntriesPersistenceIT {
         assertThat(mapper.readTree(state).path("schemaVersion").asInt()).isEqualTo(1);
     }
 
+    /** The only test whose app fails to start, so hints for reporting startup failures are recorded only here. */
     @Test
     void newerSchemaVersionFailsStartup() {
         app.copyFileToContainer(Transferable.of("{\"schemaVersion\":2,\"entries\":[]}"), "/app/data/state.json");
@@ -142,12 +146,13 @@ class EntriesPersistenceIT {
 
         ToStringConsumer logs = new ToStringConsumer();
         app = application();
+        // Fails as soon as the app exits, rather than waiting for it to become healthy.
         app.withLogConsumer(logs)
-                .waitingFor(Wait.forHttp("/actuator/health/liveness")
-                        .forPort(PortholeContainer.PORTHOLE_PORT)
-                        .withStartupTimeout(Duration.ofSeconds(20)));
+                .withStartupCheckStrategy(new OneShotStartupCheckStrategy().withTimeout(Duration.ofSeconds(20)));
 
         assertThatThrownBy(app::start).isInstanceOf(RuntimeException.class);
-        assertThat(logs.toUtf8String()).contains("schemaVersion 2");
+        await().atMost(Duration.ofSeconds(5))
+                .untilAsserted(() -> assertThat(logs.toUtf8String()).contains("schemaVersion 2"));
+        assertThat(logs.toUtf8String()).doesNotContain("Started PortholeApplication");
     }
 }

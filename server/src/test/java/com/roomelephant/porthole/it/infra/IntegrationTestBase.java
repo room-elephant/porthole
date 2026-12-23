@@ -22,35 +22,54 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestTemplate;
 import org.testcontainers.DockerClientFactory;
 
-/** Each test owns its app and registry so background checks cannot cross stub lifetimes. */
+/**
+ * Each test owns its app and registry so background checks cannot cross stub lifetimes. Tests that need neither their
+ * own settings nor registry stubs share one app through {@link SharedPortholeTestBase}.
+ */
 public abstract class IntegrationTestBase {
     private WireMockServer wireMockServer;
     protected PortholeContainer porthole;
-    private final Set<UUID> inventoryDefaults = new HashSet<>();
+    private Set<UUID> inventoryDefaults = Set.of();
     private final RestTemplate restTemplate = createRestTemplate();
 
     @BeforeEach
     protected void setUpApplication() {
         wireMockServer = new WireMockServer(registryConfiguration());
         wireMockServer.start();
-        // Docker inventory includes unrelated host containers. Explicit low-priority defaults
-        // model unavailable metadata for those repositories; test-specific stubs override them.
-        inventoryDefaults.add(wireMockServer
-                .stubFor(get(urlPathMatching("/(auth|ghcr/token)"))
-                        .atPriority(100)
-                        .willReturn(okJson("{\"token\":\"inventory-token\"}")))
-                .getId());
-        inventoryDefaults.add(wireMockServer
-                .stubFor(get(urlPathMatching("/(ghcr/)?v2/.+/tags/list"))
-                        .atPriority(100)
-                        .willReturn(aResponse().withStatus(404)))
-                .getId());
-        inventoryDefaults.add(wireMockServer
-                .stubFor(head(urlPathMatching("/(v2|ghcr/v2)/.+/manifests/.+"))
-                        .atPriority(100)
-                        .willReturn(aResponse().withStatus(404)))
-                .getId());
+        inventoryDefaults = stubInventoryDefaults(wireMockServer);
         porthole = new PortholeContainer(wireMockServer.port());
+    }
+
+    /**
+     * Docker inventory includes unrelated host containers. Explicit low-priority defaults model unavailable metadata for
+     * those repositories; test-specific stubs override them.
+     */
+    static Set<UUID> stubInventoryDefaults(WireMockServer registry) {
+        return Set.of(
+                registry.stubFor(get(urlPathMatching("/(auth|ghcr/token)"))
+                                .atPriority(100)
+                                .willReturn(okJson("{\"token\":\"inventory-token\"}")))
+                        .getId(),
+                registry.stubFor(get(urlPathMatching("/(ghcr/)?v2/.+/tags/list"))
+                                .atPriority(100)
+                                .willReturn(aResponse().withStatus(404)))
+                        .getId(),
+                registry.stubFor(head(urlPathMatching("/(v2|ghcr/v2)/.+/manifests/.+"))
+                                .atPriority(100)
+                                .willReturn(aResponse().withStatus(404)))
+                        .getId());
+    }
+
+    void useApplication(WireMockServer registry, PortholeContainer application) {
+        wireMockServer = registry;
+        porthole = application;
+    }
+
+    List<String> unmatchedRequests() {
+        return wireMockServer.getAllServeEvents().stream()
+                .filter(e -> !e.getWasMatched())
+                .map(e -> e.getRequest().getMethod() + " " + e.getRequest().getUrl())
+                .toList();
     }
 
     protected WireMockConfiguration registryConfiguration() {
@@ -76,11 +95,7 @@ public abstract class IntegrationTestBase {
         try {
             stopPorthole();
             List<ServeEvent> events = wireMockServer.getAllServeEvents();
-            List<String> unmatched = events.stream()
-                    .filter(e -> !e.getWasMatched())
-                    .map(e -> e.getRequest().getMethod() + " " + e.getRequest().getUrl())
-                    .toList();
-            assertThat(unmatched).as("Unmatched registry requests").isEmpty();
+            assertThat(unmatchedRequests()).as("Unmatched registry requests").isEmpty();
             List<StubMapping> unused = wireMockServer.listAllStubMappings().getMappings().stream()
                     .filter(stub -> !inventoryDefaults.contains(stub.getId()))
                     .filter(stub -> events.stream()

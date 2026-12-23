@@ -10,6 +10,7 @@ import com.github.tomakehurst.wiremock.extension.ServeEventListener;
 import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.IntegrationTestBase;
+import com.roomelephant.porthole.it.infra.NoNewHints;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.*;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 
+@NoNewHints
 class AsyncVersionRefreshIT extends IntegrationTestBase {
     private static final String TAGS = "/v2/library/busybox/tags/list?n=1000";
     private final CountDownLatch entered = new CountDownLatch(1);

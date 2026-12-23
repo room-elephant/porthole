@@ -34,6 +34,7 @@ class PortholeContainerTest {
             assertThat(firstDirectory).isNotEqualTo(secondDirectory);
             assertThat(Path.of(firstDirectory)).startsWith(recordings).isDirectory();
             assertThat(first.getEnvMap().get("JAVA_TOOL_OPTIONS")).contains("native-image-agent");
+            assertThat(first.getEnvMap()).as("no AOT cache").containsEntry("JDK_JAVA_OPTIONS", "");
             assertThat(Files.readString(existingLock)).isEqualTo("owned by another agent");
         } finally {
             restoreProperty(previous);
