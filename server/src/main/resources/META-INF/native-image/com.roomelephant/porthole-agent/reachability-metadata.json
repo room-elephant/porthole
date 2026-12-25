@@ -85,62 +85,6 @@
       "type": "com.fasterxml.jackson.module.paramnames.ParameterNamesModule"
     },
     {
-      "type": "com.github.benmanes.caffeine.cache.BBHeader$ReadAndWriteCounterRef",
-      "fields": [
-        {
-          "name": "writeCounter"
-        }
-      ]
-    },
-    {
-      "type": "com.github.benmanes.caffeine.cache.BBHeader$ReadCounterRef",
-      "fields": [
-        {
-          "name": "readCounter"
-        }
-      ]
-    },
-    {
-      "type": "com.github.benmanes.caffeine.cache.BLCHeader$DrainStatusRef",
-      "fields": [
-        {
-          "name": "drainStatus"
-        }
-      ]
-    },
-    {
-      "type": "com.github.benmanes.caffeine.cache.BaseMpscLinkedArrayQueueColdProducerFields",
-      "fields": [
-        {
-          "name": "producerLimit"
-        }
-      ]
-    },
-    {
-      "type": "com.github.benmanes.caffeine.cache.BaseMpscLinkedArrayQueueConsumerFields",
-      "fields": [
-        {
-          "name": "consumerIndex"
-        }
-      ]
-    },
-    {
-      "type": "com.github.benmanes.caffeine.cache.BaseMpscLinkedArrayQueueProducerFields",
-      "fields": [
-        {
-          "name": "producerIndex"
-        }
-      ]
-    },
-    {
-      "type": "com.github.benmanes.caffeine.cache.BoundedLocalCache",
-      "fields": [
-        {
-          "name": "refreshes"
-        }
-      ]
-    },
-    {
       "type": "com.github.benmanes.caffeine.cache.PS",
       "fields": [
         {
@@ -214,61 +158,16 @@
       ]
     },
     {
-      "type": "com.github.benmanes.caffeine.cache.StripedBuffer",
-      "fields": [
-        {
-          "name": "tableBusy"
-        }
-      ]
-    },
-    {
       "type": "com.github.dockerjava.api.command.GraphData"
     },
     {
       "type": "com.github.dockerjava.api.command.GraphDriver"
     },
     {
-      "type": "com.github.dockerjava.api.command.HealthState",
-      "fields": [
-        {
-          "name": "failingStreak"
-        },
-        {
-          "name": "log"
-        },
-        {
-          "name": "status"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
+      "type": "com.github.dockerjava.api.command.HealthState"
     },
     {
-      "type": "com.github.dockerjava.api.command.HealthStateLog",
-      "fields": [
-        {
-          "name": "end"
-        },
-        {
-          "name": "exitCode"
-        },
-        {
-          "name": "output"
-        },
-        {
-          "name": "start"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
+      "type": "com.github.dockerjava.api.command.HealthStateLog"
     },
     {
       "type": "com.github.dockerjava.api.command.InspectContainerResponse",
@@ -358,9 +257,6 @@
         },
         {
           "name": "finishedAt"
-        },
-        {
-          "name": "health"
         },
         {
           "name": "oomKilled"
@@ -597,9 +493,6 @@
         },
         {
           "name": "exposedPorts"
-        },
-        {
-          "name": "healthCheck"
         },
         {
           "name": "hostName"
@@ -863,27 +756,7 @@
       ]
     },
     {
-      "type": "com.github.dockerjava.api.model.HealthCheck",
-      "fields": [
-        {
-          "name": "interval"
-        },
-        {
-          "name": "retries"
-        },
-        {
-          "name": "test"
-        },
-        {
-          "name": "timeout"
-        }
-      ],
-      "methods": [
-        {
-          "name": "<init>",
-          "parameterTypes": []
-        }
-      ]
+      "type": "com.github.dockerjava.api.model.HealthCheck"
     },
     {
       "type": "com.github.dockerjava.api.model.HostConfig",
@@ -3470,12 +3343,6 @@
       "type": "java.math.BigInteger"
     },
     {
-      "type": "java.net.Socket"
-    },
-    {
-      "type": "java.net.SocksSocketImpl"
-    },
-    {
       "type": "java.net.UnixDomainSocketAddress",
       "methods": [
         {
@@ -3497,6 +3364,9 @@
     },
     {
       "type": "java.security.KeyStoreSpi"
+    },
+    {
+      "type": "java.security.SecureClassLoader"
     },
     {
       "type": "java.sql.Date"
@@ -3656,6 +3526,9 @@
     },
     {
       "type": "jdk.crac.management.CRaCMXBean"
+    },
+    {
+      "type": "jdk.internal.loader.BuiltinClassLoader"
     },
     {
       "type": "jdk.internal.loader.ClassLoaders$AppClassLoader"
@@ -4038,6 +3911,9 @@
     },
     {
       "type": "org.hibernate.validator.internal.util.logging.Messages_$bundle_en_US"
+    },
+    {
+      "type": "org.hibernate.validator.spi.bean.BeanProvider"
     },
     {
       "type": "org.jboss.logging.Logger"
@@ -4961,7 +4837,34 @@
       ]
     },
     {
+      "type": "org.springframework.boot.autoconfigure.context.MessageSourceAutoConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "resourceBasedMessageSourceConfigurer",
+          "parameterTypes": [
+            "org.springframework.boot.autoconfigure.context.MessageSourceProperties"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.springframework.boot.autoconfigure.context.MessageSourceAutoConfiguration$MessageSourceRuntimeHints"
+    },
+    {
       "type": "org.springframework.boot.autoconfigure.context.MessageSourceAutoConfiguration$ResourceBundleCondition",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.springframework.boot.autoconfigure.context.MessageSourceProperties",
       "methods": [
         {
           "name": "<init>",
@@ -4981,6 +4884,9 @@
           "parameterTypes": []
         }
       ]
+    },
+    {
+      "type": "org.springframework.boot.autoconfigure.context.ResourceBasedMessageSourceConfigurer"
     },
     {
       "type": "org.springframework.boot.autoconfigure.diagnostics.analyzer.NoSuchBeanDefinitionFailureAnalyzer",
@@ -5529,6 +5435,9 @@
       "type": "org.springframework.boot.context.properties.ConfigurationPropertiesSource"
     },
     {
+      "type": "org.springframework.boot.context.properties.DeprecatedConfigurationProperty"
+    },
+    {
       "type": "org.springframework.boot.context.properties.EnableConfigurationProperties"
     },
     {
@@ -5870,7 +5779,8 @@
         {
           "name": "availabilityProbesHealthEndpointGroupsPostProcessor",
           "parameterTypes": [
-            "org.springframework.core.env.Environment"
+            "org.springframework.core.env.Environment",
+            "org.springframework.boot.health.autoconfigure.actuate.endpoint.HealthEndpointProperties"
           ]
         },
         {
@@ -6177,14 +6087,12 @@
         {
           "name": "clientConvertersCustomizer",
           "parameterTypes": [
-            "org.springframework.beans.factory.ObjectProvider",
             "org.springframework.beans.factory.ObjectProvider"
           ]
         },
         {
           "name": "serverConvertersCustomizer",
           "parameterTypes": [
-            "org.springframework.beans.factory.ObjectProvider",
             "org.springframework.beans.factory.ObjectProvider"
           ]
         }
@@ -6472,6 +6380,15 @@
       "type": "org.springframework.boot.loader.launch.Launcher"
     },
     {
+      "type": "org.springframework.boot.loader.net.protocol.jar.JarUrlClassLoader",
+      "methods": [
+        {
+          "name": "clearCache",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.springframework.boot.logging.java.JavaLoggingSystem$Factory",
       "methods": [
         {
@@ -6668,6 +6585,10 @@
         {
           "name": "classLoaderMetrics",
           "parameterTypes": [
+            "org.springframework.boot.micrometer.observation.autoconfigure.ObservationProperties",
+            "org.springframework.beans.factory.ObjectProvider",
+            "org.springframework.beans.factory.ObjectProvider",
+            "org.springframework.beans.factory.ObjectProvider",
             "org.springframework.beans.factory.ObjectProvider"
           ]
         },
@@ -6690,12 +6611,19 @@
         {
           "name": "jvmMemoryMetrics",
           "parameterTypes": [
+            "org.springframework.boot.micrometer.observation.autoconfigure.ObservationProperties",
+            "org.springframework.beans.factory.ObjectProvider",
+            "org.springframework.beans.factory.ObjectProvider",
+            "org.springframework.beans.factory.ObjectProvider",
+            "org.springframework.beans.factory.ObjectProvider",
             "org.springframework.beans.factory.ObjectProvider"
           ]
         },
         {
           "name": "jvmThreadMetrics",
           "parameterTypes": [
+            "org.springframework.boot.micrometer.observation.autoconfigure.ObservationProperties",
+            "org.springframework.beans.factory.ObjectProvider",
             "org.springframework.beans.factory.ObjectProvider"
           ]
         }
@@ -6777,6 +6705,10 @@
         {
           "name": "processorMetrics",
           "parameterTypes": [
+            "org.springframework.boot.micrometer.observation.autoconfigure.ObservationProperties",
+            "org.springframework.beans.factory.ObjectProvider",
+            "org.springframework.beans.factory.ObjectProvider",
+            "org.springframework.beans.factory.ObjectProvider",
             "org.springframework.beans.factory.ObjectProvider"
           ]
         },
@@ -6884,6 +6816,21 @@
     },
     {
       "type": "org.springframework.boot.micrometer.observation.autoconfigure.SpelValueExpressionResolver"
+    },
+    {
+      "type": "org.springframework.boot.micrometer.observation.autoconfigure.condition.ConditionalOnSemanticConventions"
+    },
+    {
+      "type": "org.springframework.boot.micrometer.observation.autoconfigure.condition.OnSemanticConventionsCondition",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.springframework.boot.micrometer.observation.autoconfigure.condition.SemanticConventions"
     },
     {
       "type": "org.springframework.boot.origin.OriginProvider[]"
@@ -7146,6 +7093,7 @@
           "parameterTypes": [
             "org.springframework.beans.factory.ObjectProvider",
             "org.springframework.beans.factory.ObjectProvider",
+            "org.springframework.beans.factory.ObjectProvider",
             "org.springframework.beans.factory.ObjectProvider"
           ]
         },
@@ -7314,6 +7262,21 @@
       ]
     },
     {
+      "type": "org.springframework.boot.web.server.autoconfigure.ConditionalOnForwardedHeaderStrategy"
+    },
+    {
+      "type": "org.springframework.boot.web.server.autoconfigure.ForwardedHeaderStrategy"
+    },
+    {
+      "type": "org.springframework.boot.web.server.autoconfigure.OnForwardedHeaderStrategyCondition",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.springframework.boot.web.server.autoconfigure.ServerProperties",
       "methods": [
         {
@@ -7339,6 +7302,9 @@
       ]
     },
     {
+      "type": "org.springframework.boot.web.server.autoconfigure.ServerProperties$ForwardHeadersStrategy"
+    },
+    {
       "type": "org.springframework.boot.web.server.autoconfigure.servlet.ServletWebServerConfiguration",
       "methods": [
         {
@@ -7348,6 +7314,7 @@
         {
           "name": "servletWebServerFactoryCustomizer",
           "parameterTypes": [
+            "org.springframework.core.env.Environment",
             "org.springframework.boot.web.server.autoconfigure.ServerProperties",
             "org.springframework.beans.factory.ObjectProvider",
             "org.springframework.beans.factory.ObjectProvider",
@@ -7668,8 +7635,7 @@
           "name": "webMvcObservationFilter",
           "parameterTypes": [
             "io.micrometer.observation.ObservationRegistry",
-            "org.springframework.beans.factory.ObjectProvider",
-            "org.springframework.boot.micrometer.observation.autoconfigure.ObservationProperties"
+            "org.springframework.http.server.observation.ServerRequestObservationConvention"
           ]
         }
       ]
@@ -7686,6 +7652,21 @@
           "parameterTypes": [
             "org.springframework.boot.micrometer.observation.autoconfigure.ObservationProperties",
             "org.springframework.boot.micrometer.metrics.autoconfigure.MetricsProperties"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "org.springframework.boot.webmvc.autoconfigure.WebMvcObservationAutoConfiguration$ServerRequestObservationConventionConfiguration",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
+        {
+          "name": "micrometerServerRequestObservationConvention",
+          "parameterTypes": [
+            "org.springframework.boot.micrometer.observation.autoconfigure.ObservationProperties"
           ]
         }
       ]
@@ -8140,6 +8121,12 @@
       "type": "org.springframework.http.converter.json.ProblemDetailJacksonMixin"
     },
     {
+      "type": "org.springframework.http.server.observation.DefaultServerRequestObservationConvention"
+    },
+    {
+      "type": "org.springframework.http.server.observation.ServerRequestObservationConvention"
+    },
+    {
       "type": "org.springframework.jmx.export.MBeanExporter"
     },
     {
@@ -8513,9 +8500,6 @@
       "type": "org.springframework.web.servlet.handler.HandlerExceptionResolverComposite"
     },
     {
-      "type": "org.springframework.web.servlet.handler.MatchableHandlerMapping"
-    },
-    {
       "type": "org.springframework.web.servlet.handler.SimpleUrlHandlerMapping"
     },
     {
@@ -8535,6 +8519,9 @@
     },
     {
       "type": "org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping"
+    },
+    {
+      "type": "org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping$HttpHeadQueryHandler"
     },
     {
       "type": "org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping$HttpOptionsHandler"
@@ -8658,12 +8645,6 @@
           "name": "threadContentionMonitoringSupport"
         }
       ]
-    },
-    {
-      "type": "sun.nio.ch.Net"
-    },
-    {
-      "type": "sun.nio.ch.NioSocketImpl"
     },
     {
       "type": "sun.nio.ch.SocketChannelImpl"
@@ -9661,6 +9642,9 @@
       "glob": "org/apache/tomcat/util/buf/LocalStrings.properties"
     },
     {
+      "glob": "org/apache/tomcat/util/collections/LocalStrings.properties"
+    },
+    {
       "glob": "org/apache/tomcat/util/compat/LocalStrings.properties"
     },
     {
@@ -9863,6 +9847,15 @@
     },
     {
       "glob": "org/springframework/boot/autoconfigure/context/LifecycleAutoConfiguration.class"
+    },
+    {
+      "glob": "org/springframework/boot/autoconfigure/context/MessageSourceAutoConfiguration$Cache.class"
+    },
+    {
+      "glob": "org/springframework/boot/autoconfigure/context/MessageSourceAutoConfiguration$MessageSourceRuntimeHints.class"
+    },
+    {
+      "glob": "org/springframework/boot/autoconfigure/context/MessageSourceAutoConfiguration$ResourceBundleCondition.class"
     },
     {
       "glob": "org/springframework/boot/autoconfigure/context/MessageSourceAutoConfiguration.class"
@@ -10129,6 +10122,12 @@
       "glob": "org/springframework/boot/micrometer/metrics/autoconfigure/export/simple/SimpleMetricsExportAutoConfiguration.class"
     },
     {
+      "glob": "org/springframework/boot/micrometer/metrics/autoconfigure/jvm/JvmMetricsAutoConfiguration$ClassLoaderMetricsFactory.class"
+    },
+    {
+      "glob": "org/springframework/boot/micrometer/metrics/autoconfigure/jvm/JvmMetricsAutoConfiguration$JvmMemoryMetricsFactory.class"
+    },
+    {
       "glob": "org/springframework/boot/micrometer/metrics/autoconfigure/jvm/JvmMetricsAutoConfiguration$VirtualThreadMetricsConfiguration.class"
     },
     {
@@ -10148,6 +10147,9 @@
     },
     {
       "glob": "org/springframework/boot/micrometer/metrics/autoconfigure/startup/StartupTimeMetricsListenerAutoConfiguration.class"
+    },
+    {
+      "glob": "org/springframework/boot/micrometer/metrics/autoconfigure/system/SystemMetricsAutoConfiguration$ProcessorMetricsFactory.class"
     },
     {
       "glob": "org/springframework/boot/micrometer/metrics/autoconfigure/system/SystemMetricsAutoConfiguration.class"
@@ -10258,9 +10260,6 @@
       "glob": "org/springframework/boot/webmvc/autoconfigure/WebMvcAutoConfiguration$ResourceChainResourceHandlerRegistrationCustomizer.class"
     },
     {
-      "glob": "org/springframework/boot/webmvc/autoconfigure/WebMvcAutoConfiguration$ResourceHandlerRegistrationCustomizer.class"
-    },
-    {
       "glob": "org/springframework/boot/webmvc/autoconfigure/WebMvcAutoConfiguration$WebMvcAutoConfigurationAdapter.class"
     },
     {
@@ -10271,6 +10270,9 @@
     },
     {
       "glob": "org/springframework/boot/webmvc/autoconfigure/WebMvcObservationAutoConfiguration$MeterFilterConfiguration.class"
+    },
+    {
+      "glob": "org/springframework/boot/webmvc/autoconfigure/WebMvcObservationAutoConfiguration$ServerRequestObservationConventionConfiguration.class"
     },
     {
       "glob": "org/springframework/boot/webmvc/autoconfigure/WebMvcObservationAutoConfiguration.class"
@@ -10399,6 +10401,9 @@
       "glob": "public/api/links"
     },
     {
+      "glob": "public/index.html"
+    },
+    {
       "glob": "resources/api/containers"
     },
     {
@@ -10509,6 +10514,9 @@
     },
     {
       "bundle": "org.apache.tomcat.util.buf.LocalStrings"
+    },
+    {
+      "bundle": "org.apache.tomcat.util.collections.LocalStrings"
     },
     {
       "bundle": "org.apache.tomcat.util.compat.LocalStrings"
