@@ -24,7 +24,7 @@ public final class UpdatePolicy {
         if (NumericVersion.tryParse(image.lookupTag()).isEmpty()) return Evidence.INAPPLICABLE;
         if (!(catalogue instanceof RegistryLookup.Available<TagCatalogue>(TagCatalogue tags)))
             return Evidence.INCONCLUSIVE;
-        String latest = new ReleasePolicy().latest(tags);
+        String latest = new ReleasePolicy().latest(image, current, tags);
         if (latest == null) return Evidence.NEGATIVE;
         Optional<NumericVersion> installed = NumericVersion.tryParse(current);
         if (installed.isEmpty()) return Evidence.INCONCLUSIVE;

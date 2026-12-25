@@ -12,6 +12,9 @@ import org.jspecify.annotations.NullMarked;
 /**
  * Reads Docker Hub through its registry API. The hub.docker.com tag API refuses anonymous clients after 1000 tags, so
  * repositories like nginx would never get a catalogue there.
+ *
+ * <p>Also answers for LinuxServer.io's lscr.io, which only redirects to other registries. LinuxServer.io publishes the
+ * same images here, and Docker Hub lists their many thousands of tags in far fewer pages than GHCR.
  */
 @NullMarked
 public final class DockerHubClient implements RegistryClient {
@@ -31,7 +34,10 @@ public final class DockerHubClient implements RegistryClient {
 
     @Override
     public boolean supports(ImageReference image) {
-        return image.isMutable() && image.registry().equals("docker.io");
+        return image.isMutable()
+                && (image.registry().equals("docker.io")
+                        || (image.registry().equals("lscr.io")
+                                && image.repository().startsWith("linuxserver/")));
     }
 
     @Override
