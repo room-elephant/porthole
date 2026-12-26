@@ -4,6 +4,7 @@ import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -12,6 +13,8 @@ import org.jspecify.annotations.Nullable;
 @NullMarked
 public record NumericVersion(List<BigInteger> components) implements Comparable<NumericVersion> {
     private static final Pattern FORMAT = Pattern.compile("v?\\d++(?:\\.\\d++)++");
+
+    private static final BigInteger FIRST_YEAR = BigInteger.valueOf(1900);
 
     public NumericVersion {
         components = List.copyOf(components);
@@ -23,6 +26,24 @@ public record NumericVersion(List<BigInteger> components) implements Comparable<
                 new NumericVersion(Arrays.stream(value.replaceFirst("^v", "").split("\\."))
                         .map(BigInteger::new)
                         .toList()));
+    }
+
+    /** The version that text starts with, such as 12.4 in 12.4ubu2604-ls64. */
+    static Optional<NumericVersion> leading(@Nullable String value) {
+        if (value == null) return Optional.empty();
+        Matcher start = FORMAT.matcher(value);
+        return start.lookingAt() ? tryParse(start.group()) : Optional.empty();
+    }
+
+    /** Whether this version is the other one or a more precise form of it, as 1.25.3 is of 1.25. */
+    boolean refines(NumericVersion other) {
+        return components.size() >= other.components.size()
+                && components.subList(0, other.components.size()).equals(other.components);
+    }
+
+    /** Whether the version starts with a year, as in 2021.11.18. */
+    boolean isDated() {
+        return components.getFirst().compareTo(FIRST_YEAR) >= 0;
     }
 
     @Override

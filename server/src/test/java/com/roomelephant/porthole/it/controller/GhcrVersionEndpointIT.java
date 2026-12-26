@@ -20,6 +20,7 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
     private static final String REPOSITORY = "graalvm/native-image-community";
     private static final String SOURCE = "ghcr.io/" + REPOSITORY + ":25";
     private static final String TAG = "0.0." + System.currentTimeMillis();
+    private static final String INSTALLED = TAG + ".1";
     private static final String IMAGE = "ghcr.io/" + REPOSITORY + ":" + TAG;
     private static final String INDEX = "application/vnd.oci.image.index.v1+json";
     private static final String DIFFERENT = "sha256:" + "b".repeat(64);
@@ -48,7 +49,7 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
                 .withImagePullPolicy(name -> false)
                 .withCreateContainerCmdModifier(cmd -> cmd.withEntrypoint("/bin/sh"))
                 .withCommand("-c", "echo ready; sleep 3600")
-                .withEnv("NATIVE_IMAGE_COMMUNITY_VERSION", "1.0")
+                .withEnv("NATIVE_IMAGE_COMMUNITY_VERSION", INSTALLED)
                 .waitingFor(Wait.forLogMessage(".*ready.*", 1));
     }
 
@@ -63,20 +64,20 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         wireMockClient()
                 .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100"))
                         .withHeader("Authorization", equalTo("Bearer ghcr-token"))
-                        .willReturn(okJson("{\"tags\":[\"1.0\"]}")
+                        .willReturn(okJson("{\"tags\":[\"1.0.0\"]}")
                                 .withHeader(
                                         "Link",
-                                        "</ghcr/v2/" + REPOSITORY + "/tags/list?n=100&last=1.0>; rel=\"next\"")));
+                                        "</ghcr/v2/" + REPOSITORY + "/tags/list?n=100&last=1.0.0>; rel=\"next\"")));
         wireMockClient()
-                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100&last=1.0"))
+                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100&last=1.0.0"))
                         .withHeader("Authorization", equalTo("Bearer ghcr-token"))
-                        .willReturn(okJson("{\"tags\":[\"2.0\"]}")));
+                        .willReturn(okJson("{\"tags\":[\"2.0.0\"]}")));
         wireMockClient()
                 .stubFor(head(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/manifests/" + TAG))
                         .willReturn(aResponse().withStatus(404)));
         var version = fetchVersion(fixture);
-        assertThat(version.currentVersion()).isEqualTo("1.0");
-        assertThat(version.latestVersion()).isEqualTo("2.0");
+        assertThat(version.currentVersion()).isEqualTo(INSTALLED);
+        assertThat(version.latestVersion()).isEqualTo("2.0.0");
         assertThat(version.updateAvailable()).isTrue();
     }
 
@@ -86,7 +87,7 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         auth();
         wireMockClient()
                 .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100"))
-                        .willReturn(okJson("{\"tags\":[\"1.0\"]}")));
+                        .willReturn(okJson("{\"tags\":[\"" + TAG + "\"]}")));
         manifest(TAG, remote.equals("same") ? digest : DIFFERENT, INDEX);
         if (!remote.equals("same")) {
             manifest(digest, digest, compatible ? INDEX : "application/vnd.oci.image.manifest.v1+json");

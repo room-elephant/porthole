@@ -179,7 +179,7 @@ class GhcrRegistryTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"'[]',1.0", "'[\"v1.0.0\"]',v1.0.0"})
+    @CsvSource({"'[]',1.0", "'[\"v1.0\"]',v1.0"})
     void emptyFinalPagesAndEquivalentAliasesHaveADeterministicMaximum(String tags, String expected) {
         auth("token", "ghcr-token");
         server.expect(requestTo(TAGS))
@@ -213,7 +213,7 @@ class GhcrRegistryTest {
         var result = service.listTags(ref(image));
         var available = assertInstanceOf(com.roomelephant.porthole.versions.RegistryLookup.Available.class, result);
         return new com.roomelephant.porthole.versions.ReleasePolicy()
-                .latest((com.roomelephant.porthole.versions.TagCatalogue) available.value());
+                .latest(ref(image), null, (com.roomelephant.porthole.versions.TagCatalogue) available.value());
     }
 
     private boolean changed(String image, List<String> digests) {

@@ -7,6 +7,8 @@ import com.roomelephant.porthole.fleet.*;
 import com.roomelephant.porthole.shared.ImageReference;
 import java.util.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.json.JsonMapper;
 
 class VersionObservationTest {
@@ -32,6 +34,24 @@ class VersionObservationTest {
 
     private ManifestEvidence unavailable() {
         return new ManifestEvidence(new RegistryLookup.Unavailable<>("offline"), Map.of());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "lscr.io/linuxserver/transmission:4.0.5, 4.0.5, 4.0.5 4.1.5 2021.11.18, 4.1.5, true",
+        "lscr.io/linuxserver/sonarr:4.0.20, 4.0.20, 4.0.19 4.0.20 5.14, 4.0.20, false",
+        "acme/app:latest, 4.0.5, 4.1.5 5.14 2021.11.18, 4.1.5, false",
+        "nginx:1.25, 1.25.3, 1.25 1.26 1.27.1, 1.26, true",
+        "cloudflare/cloudflared:2026.12.1, 2026.12.1, 2026.12.2 9.9.9, 2026.12.2, true",
+        "acme/app:1.0.0, 1.0.0, 2.0, , false",
+        "lscr.io/linuxserver/jellyfin:version-12.4ubu2604, 12.4ubu2604-ls64, 2021.12.16, , false",
+        "acme/app:latest, 0.9.0-amd64, 0.10.0 2021.12.16, 0.10.0, false"
+    })
+    void latestReleaseIsNumberedLikeTheInstalledOne(
+            String image, String current, String tags, String latest, boolean update) {
+        var observation = new VersionObservation(
+                image, A, current, List.of(A), new TagCatalogue(List.of(tags.split(" "))), manifest(false));
+        assertEquals(new VersionInfo(current, latest, update), observation.toVersionInfo());
     }
 
     @Test

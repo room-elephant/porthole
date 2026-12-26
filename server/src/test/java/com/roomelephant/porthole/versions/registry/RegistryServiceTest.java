@@ -75,7 +75,33 @@ class RegistryServiceTest {
         TagCatalogue catalogue = (TagCatalogue)
                 assertInstanceOf(RegistryLookup.Available.class, result).value();
         assertEquals(1001, catalogue.tags().size());
-        assertEquals("2.0", new ReleasePolicy().latest(catalogue));
+        assertEquals("2.0", new ReleasePolicy().latest(IMAGE, "1.0", catalogue));
+        server.verify();
+    }
+
+    @Test
+    void linuxServerImagesAreReadFromDockerHub() {
+        ImageReference image = ImageReference.tryParse("lscr.io/linuxserver/transmission:4.0.5")
+                .orElseThrow();
+        String digest = "sha256:" + "a".repeat(64);
+        server.expect(requestTo("https://auth/linuxserver/transmission:pull"))
+                .andRespond(withSuccess("{\"token\":\"hub-token\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://registry/v2/linuxserver/transmission/tags/list?n=1000"))
+                .andRespond(withSuccess(tags(List.of("4.1.5")), MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://registry/v2/linuxserver/transmission/manifests/4.0.5"))
+                .andRespond(withSuccess("", MediaType.parseMediaType("application/vnd.oci.image.index.v1+json"))
+                        .header("Docker-Content-Digest", digest));
+        assertEquals(new RegistryLookup.Available<>(new TagCatalogue(List.of("4.1.5"))), adapter.listTags(image));
+        assertEquals(
+                new RegistryLookup.Available<>(new ManifestMetadata(digest, ManifestMetadata.Kind.INDEX)),
+                adapter.readManifests(image, List.of(digest)).tagged());
+        server.verify();
+    }
+
+    @Test
+    void otherLscrRepositoriesAreUnsupported() {
+        ImageReference image = ImageReference.tryParse("lscr.io/acme/app:1.0").orElseThrow();
+        assertInstanceOf(RegistryLookup.Unsupported.class, adapter.listTags(image));
         server.verify();
     }
 

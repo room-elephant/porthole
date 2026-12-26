@@ -62,7 +62,7 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
                 .withCommand("sh", "-c", "echo ready; sleep 3600")
                 .waitingFor(Wait.forLogMessage(".*ready.*", 1));
         fixture.start();
-        wireMockClient().stubFor(get(urlEqualTo(TAGS)).willReturn(okJson("{\"tags\":[\"2.0\"]}")));
+        wireMockClient().stubFor(get(urlEqualTo(TAGS)).willReturn(okJson("{\"tags\":[\"2.0.0\"]}")));
     }
 
     @AfterEach
@@ -76,7 +76,7 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
     void bootChecksVersionsBeforeAnyContainerRequest() throws Exception {
         startPorthole();
         assertThat(completed.await(20, TimeUnit.SECONDS)).isTrue();
-        assertThat(fetchCachedVersion(fixture.getContainerId()).latestVersion()).isEqualTo("2.0");
+        assertThat(fetchCachedVersion(fixture.getContainerId()).latestVersion()).isEqualTo("2.0.0");
     }
 
     @Test
@@ -104,25 +104,25 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
         porthole.withEnv("PORTHOLE_VERSIONS_REFRESHINTERVAL", "1h")
                 .withEnv("PORTHOLE_REGISTRY_CACHE_TTL", "1h")
                 .withEnv("PORTHOLE_REGISTRY_CACHE_VERSIONMAXSIZE", "1000");
-        assertThat(fetchCachedVersion(fixture.getContainerId()).latestVersion()).isEqualTo("2.0");
-        wireMockClient().stubFor(get(urlEqualTo(TAGS)).atPriority(1).willReturn(okJson("{\"tags\":[\"3.0\"]}")));
+        assertThat(fetchCachedVersion(fixture.getContainerId()).latestVersion()).isEqualTo("2.0.0");
+        wireMockClient().stubFor(get(urlEqualTo(TAGS)).atPriority(1).willReturn(okJson("{\"tags\":[\"3.0.0\"]}")));
         var response = new org.springframework.web.client.RestTemplate()
                 .postForEntity(porthole.baseUrl() + "/api/version-checks", null, String.class);
         assertThat(response.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.ACCEPTED);
         await().atMost(Duration.ofSeconds(10))
                 .untilAsserted(() ->
-                        assertThat(listedFixture().version().latestVersion()).isEqualTo("3.0"));
+                        assertThat(listedFixture().version().latestVersion()).isEqualTo("3.0.0"));
     }
 
     @Test
     void configuredScheduleRefreshesAndKeepsSuccessDuringRegistryOutage() {
         porthole.withEnv("PORTHOLE_VERSIONS_REFRESHINTERVAL", "250ms");
-        assertThat(fetchCachedVersion(fixture.getContainerId()).latestVersion()).isEqualTo("2.0");
+        assertThat(fetchCachedVersion(fixture.getContainerId()).latestVersion()).isEqualTo("2.0.0");
         var newer = wireMockClient()
-                .stubFor(get(urlEqualTo(TAGS)).atPriority(1).willReturn(okJson("{\"tags\":[\"3.0\"]}")));
+                .stubFor(get(urlEqualTo(TAGS)).atPriority(1).willReturn(okJson("{\"tags\":[\"3.0.0\"]}")));
         await().atMost(Duration.ofSeconds(10))
                 .untilAsserted(() ->
-                        assertThat(listedFixture().version().latestVersion()).isEqualTo("3.0"));
+                        assertThat(listedFixture().version().latestVersion()).isEqualTo("3.0.0"));
         wireMockClient().removeStub(newer);
         var failed =
                 wireMockClient().stubFor(get(urlEqualTo(TAGS)).atPriority(1).willReturn(serverError()));
@@ -131,7 +131,7 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
                                 .anyMatch(e -> e.getStubMapping() != null
                                         && e.getStubMapping().getId().equals(failed.getId())))
                         .isTrue());
-        assertThat(listedFixture().version().latestVersion()).isEqualTo("3.0");
+        assertThat(listedFixture().version().latestVersion()).isEqualTo("3.0.0");
         assertThat(listedFixture().version().updateAvailable()).isTrue();
     }
 

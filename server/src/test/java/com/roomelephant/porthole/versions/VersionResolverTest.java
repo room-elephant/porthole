@@ -121,11 +121,12 @@ class VersionResolverTest {
             "2147483648.0,2.0,false"
         })
         void onlyNewerComparableVersionsTriggerWarnings(String current, String latest, boolean expected) {
-            setupContainerWithImage("nginx:1.0");
+            String image = "nginx:" + current;
+            setupContainerWithImage(image);
             setupRemoteImage();
             when(containerConfig.getEnv()).thenReturn(new String[] {"NGINX_VERSION=" + current});
-            when(registryService.listTags(ref("nginx:1.0"))).thenReturn(catalogue(latest));
-            when(registryService.readManifests(eq(ref("nginx:1.0")), anyList())).thenReturn(evidence(false));
+            when(registryService.listTags(ref(image))).thenReturn(catalogue(latest));
+            when(registryService.readManifests(eq(ref(image)), anyList())).thenReturn(evidence(false));
             assertEquals(
                     expected,
                     versionResolver
@@ -410,7 +411,7 @@ class VersionResolverTest {
             setupRemoteImage();
             when(containerConfig.getEnv()).thenReturn(null);
             when(containerConfig.getLabels()).thenReturn(Map.of("org.opencontainers.image.version", "1.25.0"));
-            when(registryService.listTags(ref("nginx:1.25"))).thenReturn(catalogue("1.26.0"));
+            when(registryService.listTags(ref("nginx:1.25"))).thenReturn(catalogue("1.26"));
             when(registryService.readManifests(eq(ref("nginx:1.25")), anyList()))
                     .thenReturn(evidence(false));
 

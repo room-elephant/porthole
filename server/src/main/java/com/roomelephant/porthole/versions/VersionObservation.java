@@ -23,9 +23,10 @@ public record VersionObservation(
 
     public VersionInfo toVersionInfo() {
         Optional<ImageReference> reference = ImageReference.tryParse(image);
-        String latest = catalogue == null ? null : new ReleasePolicy().latest(catalogue);
         if (reference.isEmpty() || !reference.get().isMutable() || installedDigests.isEmpty())
             return new VersionInfo(currentVersion, null, false);
+        String latest =
+                catalogue == null ? null : new ReleasePolicy().latest(reference.get(), currentVersion, catalogue);
         UpdatePolicy policy = new UpdatePolicy();
         RegistryLookup<TagCatalogue> releases = catalogue == null
                 ? new RegistryLookup.Unavailable<>("No catalogue evidence")
