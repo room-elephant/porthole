@@ -6,8 +6,8 @@ import java.util.*;
 import org.jspecify.annotations.*;
 
 /**
- * Retained remote facts scoped to one installed image identity. {@code declaredNumber} is the version number the
- * installed image declares, and {@code replacement} describes the image its tag now names, when that was read.
+ * Retained remote facts scoped to one installed image identity. {@code declaredVersion} is what the
+ * installed image itself declares, and {@code replacement} describes the image its tag now names, when that was read.
  */
 @NullMarked
 public record VersionObservation(
@@ -17,7 +17,7 @@ public record VersionObservation(
         List<String> installedDigests,
         @Nullable TagCatalogue catalogue,
         @Nullable ManifestEvidence manifests,
-        @Nullable NumericVersion declaredNumber,
+        @Nullable DeclaredVersion declaredVersion,
         @Nullable ImageMetadata replacement) {
     private static final UpdatePolicy POLICY = new UpdatePolicy();
     private static final InstalledVersionDetector DETECTOR = new InstalledVersionDetector();
@@ -32,7 +32,7 @@ public record VersionObservation(
 
     VersionObservation withReplacement(ImageMetadata metadata) {
         return new VersionObservation(
-                image, imageId, currentVersion, installedDigests, catalogue, manifests, declaredNumber, metadata);
+                image, imageId, currentVersion, installedDigests, catalogue, manifests, declaredVersion, metadata);
     }
 
     /** The digest of the image that replaced the installed one, when no higher release explains the update already. */
@@ -54,14 +54,13 @@ public record VersionObservation(
         ContainerInspection replaced = replacement == null
                 ? null
                 : new ContainerInspection(image, null, replacement.environment(), replacement.labels());
-        NumericVersion number =
-                replaced == null ? null : DETECTOR.declaredNumber(replaced).orElse(null);
-        UpdateKind kind = POLICY.kind(release, manifest(), declaredNumber, number);
+        DeclaredVersion version = replaced == null ? null : replacementVersion(reference.get(), replaced);
+        UpdateKind kind = POLICY.kind(release, manifest(), declaredVersion, version);
         String latest;
         if (kind == null || release == UpdatePolicy.Evidence.POSITIVE) {
             latest = catalogue == null ? null : new ReleasePolicy().latest(reference.get(), currentVersion, catalogue);
-        } else if (kind == UpdateKind.NEWER_VERSION && replaced != null && number != null) {
-            latest = displayed(replaced, number);
+        } else if (kind == UpdateKind.NEWER_VERSION && replaced != null && version != null) {
+            latest = displayed(replaced, version);
         } else {
             latest = null;
         }
@@ -83,14 +82,24 @@ public record VersionObservation(
         return manifests == null ? UpdatePolicy.Evidence.INCONCLUSIVE : POLICY.manifest(installedDigests, manifests);
     }
 
+    // Behind a tag without a number, a version may be inherited from the base image, such as Ubuntu's 24.04. The app's
+    // own versions are among its repository's tags.
+    private @Nullable DeclaredVersion replacementVersion(ImageReference reference, ContainerInspection replaced) {
+        return DETECTOR.declared(replaced)
+                .filter(version ->
+                        NumericVersion.tryParse(reference.lookupTag()).isPresent()
+                                || (catalogue != null && catalogue.mentions(version.number())))
+                .orElse(null);
+    }
+
     // The detector may prefer a variable that names no version, such as VERSION=docker, which both images can share.
-    private static String displayed(ContainerInspection replaced, NumericVersion number) {
+    private static String displayed(ContainerInspection replaced, DeclaredVersion version) {
         String detected = DETECTOR.detect(replaced);
         return detected != null
                         && NumericVersion.leading(detected)
-                                .filter(number::equals)
+                                .filter(version.number()::equals)
                                 .isPresent()
                 ? detected
-                : number.toString();
+                : version.text();
     }
 }

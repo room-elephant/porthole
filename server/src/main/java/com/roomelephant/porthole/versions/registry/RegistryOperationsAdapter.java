@@ -22,7 +22,8 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
 
     private final Cache<String, RegistryLookup<TagCatalogue>> catalogues;
     private final Cache<ManifestKey, RegistryLookup<ManifestMetadata>> manifests;
-    private final Cache<ImageKey, RegistryLookup<ImageMetadata>> images;
+    private final Cache<ImageKey, RegistryLookup<Optional<String>>> configDigests;
+    private final Cache<ConfigKey, RegistryLookup<ImageMetadata>> configs;
 
     public RegistryOperationsAdapter(List<RegistryClient> clients, RegistryProperties.Cache cache) {
         this(clients, cache, Ticker.systemTicker());
@@ -45,14 +46,25 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
                 .maximumSize(MANIFEST_ENTRIES)
                 .expireAfterWrite(Duration.ofNanos(shared))
                 .build();
-        this.images = Caffeine.newBuilder()
+        this.configDigests = immutableCache(ticker, shared);
+        this.configs = immutableCache(ticker, shared);
+    }
+
+    // What a digest names never changes, so a successful read is kept, even when the cache is invalidated: manifest
+    // reads count towards Docker Hub's anonymous pull limit.
+    private static <K, T> Cache<K, RegistryLookup<T>> immutableCache(Ticker ticker, long failureNanos) {
+        return Caffeine.newBuilder()
                 .ticker(ticker)
                 .maximumSize(IMAGE_ENTRIES)
-                .expireAfter(Expiry.<ImageKey, RegistryLookup<ImageMetadata>>writing(
-                        (_, lookup) -> lookup instanceof RegistryLookup.Available<ImageMetadata>
+                .expireAfter(Expiry.<K, RegistryLookup<T>>writing(
+                        (_, lookup) -> lookup instanceof RegistryLookup.Available<T>
                                 ? Duration.ofNanos(Long.MAX_VALUE)
-                                : Duration.ofNanos(shared)))
+                                : Duration.ofNanos(failureNanos)))
                 .build();
+    }
+
+    private static <K, T> void dropFailures(Cache<K, RegistryLookup<T>> cache) {
+        cache.asMap().values().removeIf(lookup -> !(lookup instanceof RegistryLookup.Available<T>));
     }
 
     // A complete catalogue is kept for the cache TTL; a failed one only briefly, so concurrent checks of one
@@ -84,16 +96,27 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
         return new ManifestEvidence(tagged, installed);
     }
 
-    // What a digest names never changes, so a successful read is kept, even when the cache is invalidated: these
-    // requests count towards Docker Hub's anonymous pull limit.
+    // The two steps are cached apart, so a failing config read doesn't repeat the manifest reads.
     @Override
     public RegistryLookup<ImageMetadata> readImage(
             ImageReference image, String digest, @Nullable String os, @Nullable String architecture) {
         RegistryClient client = clientFor(image);
         if (client == null) return new RegistryLookup.Unsupported<>();
-        return images.get(
-                new ImageKey(image.canonicalRepository(), digest, os, architecture),
-                _ -> client.readImage(image, digest, os, architecture));
+        String repository = image.canonicalRepository();
+        RegistryLookup<Optional<String>> found = configDigests.get(
+                new ImageKey(repository, digest, os, architecture),
+                _ -> client.readConfigDigest(image, digest, os, architecture));
+        return switch (found) {
+            case RegistryLookup.Available<Optional<String>>(Optional<String> config)
+            when config.isPresent() ->
+                configs.get(new ConfigKey(repository, config.get()), _ -> client.readConfig(image, config.get()));
+            case RegistryLookup.Available<Optional<String>> _ ->
+                new RegistryLookup.Available<>(new ImageMetadata(List.of(), Map.of()));
+            case RegistryLookup.Missing<Optional<String>> _ -> new RegistryLookup.Missing<>();
+            case RegistryLookup.Unsupported<Optional<String>> _ -> new RegistryLookup.Unsupported<>();
+            case RegistryLookup.Unavailable<Optional<String>>(String reason) ->
+                new RegistryLookup.Unavailable<>(reason);
+        };
     }
 
     private RegistryLookup<ManifestMetadata> readManifest(
@@ -106,10 +129,13 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
     public void invalidateCache() {
         catalogues.invalidateAll();
         manifests.invalidateAll();
-        images.asMap().values().removeIf(lookup -> !(lookup instanceof RegistryLookup.Available<ImageMetadata>));
+        dropFailures(configDigests);
+        dropFailures(configs);
     }
 
     private record ManifestKey(String repository, String reference) {}
+
+    private record ConfigKey(String repository, String digest) {}
 
     private record ImageKey(
             String repository,

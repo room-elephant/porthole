@@ -44,18 +44,17 @@ public final class UpdatePolicy {
 
     /**
      * What the update is, or null when there is none. A higher release wins over a changed image. A changed image is
-     * compared by the version numbers that the running image and its replacement declare.
+     * compared by the versions that the installed image and its replacement declare.
      */
     public @Nullable UpdateKind kind(
             Evidence release,
             Evidence manifest,
-            @Nullable NumericVersion running,
-            @Nullable NumericVersion replacement) {
+            @Nullable DeclaredVersion installed,
+            @Nullable DeclaredVersion replacement) {
         if (release == Evidence.POSITIVE) return UpdateKind.NEWER_VERSION;
         if (manifest != Evidence.POSITIVE) return null;
-        if (running == null || replacement == null) return UpdateKind.CHANGED;
-        int comparison = replacement.compareTo(running);
-        if (comparison == 0) return UpdateKind.REBUILT;
-        return comparison > 0 ? UpdateKind.NEWER_VERSION : UpdateKind.CHANGED;
+        if (installed == null || replacement == null) return UpdateKind.CHANGED;
+        if (replacement.number().compareTo(installed.number()) > 0) return UpdateKind.NEWER_VERSION;
+        return replacement.sameVersionAs(installed) ? UpdateKind.REBUILT : UpdateKind.CHANGED;
     }
 }

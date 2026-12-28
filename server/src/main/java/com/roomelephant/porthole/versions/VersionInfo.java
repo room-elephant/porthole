@@ -19,6 +19,6 @@ public record VersionInfo(
 
         @Schema(
                 description = "What the available update is: a newer version, the same version rebuilt, or a changed"
-                        + " image whose version can't be compared; null when there is none")
+                        + " image whose version is unknown, lower or not comparable; null when there is none")
         @Nullable
         UpdateKind update) {}

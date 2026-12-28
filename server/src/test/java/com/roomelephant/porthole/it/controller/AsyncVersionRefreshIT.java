@@ -11,6 +11,7 @@ import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.IntegrationTestBase;
 import com.roomelephant.porthole.it.infra.NoNewHints;
+import com.roomelephant.porthole.versions.UpdateKind;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -95,7 +96,7 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
         } finally {
             release.countDown();
         }
-        assertThat(fetchCachedVersion(fixture.getContainerId()).update()).isNotNull();
+        assertThat(fetchCachedVersion(fixture.getContainerId()).update()).isEqualTo(UpdateKind.NEWER_VERSION);
     }
 
     @Test
@@ -131,7 +132,7 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
                                         && e.getStubMapping().getId().equals(failed.getId())))
                         .isTrue());
         assertThat(listedFixture().version().latestVersion()).isEqualTo("3.0.0");
-        assertThat(listedFixture().version().update()).isNotNull();
+        assertThat(listedFixture().version().update()).isEqualTo(UpdateKind.NEWER_VERSION);
     }
 
     private ContainerView listedFixture() {

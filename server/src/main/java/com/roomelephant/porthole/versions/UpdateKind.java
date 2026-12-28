@@ -9,6 +9,6 @@ public enum UpdateKind {
     NEWER_VERSION,
     /** The image behind the tag was replaced by another one of the same version. */
     REBUILT,
-    /** The image behind the tag was replaced, and the versions can't tell what changed. */
+    /** The image behind the tag was replaced, and its version is unknown, lower, or not comparable. */
     CHANGED
 }

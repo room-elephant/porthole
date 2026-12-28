@@ -63,20 +63,26 @@ class UpdatePolicyTest {
         "1.25.3, 1.25.5, NEWER_VERSION",
         "4.1.5, 4.1.5, REBUILT",
         "4.1, 4.1.0, REBUILT",
+        "4.1.5-r0-ls377, v4.1.5-r1-ls378, REBUILT",
+        "0.11.1-amd64, 0.11.1, REBUILT",
+        "2.0.0+build.5, 2.0.0+build.6, REBUILT",
+        "2.0.0-beta.1, 2.0.0-beta.2, CHANGED",
+        "2.0.0-rc1, 2.0.0, CHANGED",
+        "2.0.0-beta.1, 2.1.0-beta.1, NEWER_VERSION",
         "1.25.5, 1.25.3, CHANGED",
         "1.25.3, , CHANGED",
         ", 1.25.3, CHANGED",
         ", , CHANGED"
     })
     void aChangedImageIsClassifiedByWhatBothImagesDeclare(String running, String replacement, UpdateKind expected) {
-        assertEquals(expected, policy.kind(NEGATIVE, POSITIVE, number(running), number(replacement)));
-        assertEquals(expected, policy.kind(INAPPLICABLE, POSITIVE, number(running), number(replacement)));
-        assertEquals(UpdateKind.NEWER_VERSION, policy.kind(POSITIVE, POSITIVE, number(running), number(replacement)));
-        assertNull(policy.kind(NEGATIVE, NEGATIVE, number(running), number(replacement)));
+        assertEquals(expected, policy.kind(NEGATIVE, POSITIVE, version(running), version(replacement)));
+        assertEquals(expected, policy.kind(INAPPLICABLE, POSITIVE, version(running), version(replacement)));
+        assertEquals(UpdateKind.NEWER_VERSION, policy.kind(POSITIVE, POSITIVE, version(running), version(replacement)));
+        assertNull(policy.kind(NEGATIVE, NEGATIVE, version(running), version(replacement)));
     }
 
-    private static NumericVersion number(String value) {
-        return NumericVersion.tryParse(value).orElse(null);
+    private static DeclaredVersion version(String value) {
+        return DeclaredVersion.tryParse(value).orElse(null);
     }
 
     @Test

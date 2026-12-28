@@ -625,8 +625,8 @@ components:
           - string
           - "null"
           description: "What the available update is: a newer version, the same version\
-            \ rebuilt, or a changed image whose version can't be compared; null when\
-            \ there is none"
+            \ rebuilt, or a changed image whose version is unknown, lower or not comparable;\
+            \ null when there is none"
           enum:
           - NEWER_VERSION
           - REBUILT

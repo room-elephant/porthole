@@ -48,10 +48,7 @@ public final class DockerJavaOperations implements DockerOperations {
                     .exec();
             ContainerConfig config = raw.getConfig();
             return new ContainerInspection(
-                    config == null ? null : config.getImage(),
-                    raw.getImageId(),
-                    config == null || config.getEnv() == null ? List.of() : Arrays.asList(config.getEnv()),
-                    config == null || config.getLabels() == null ? Map.of() : config.getLabels());
+                    config == null ? null : config.getImage(), raw.getImageId(), environment(config), labels(config));
         } catch (com.github.dockerjava.api.exception.NotFoundException _) {
             throw new ContainerNotFoundException(key.containerId());
         } catch (RuntimeException e) {
@@ -65,7 +62,12 @@ public final class DockerJavaOperations implements DockerOperations {
             InspectImageResponse raw =
                     sources.require(sourceId).client().inspectImageCmd(imageId).exec();
             List<String> repoDigests = raw.getRepoDigests();
-            return new ImageInspection(repoDigests == null ? List.of() : repoDigests, raw.getOs(), raw.getArch());
+            return new ImageInspection(
+                    repoDigests == null ? List.of() : repoDigests,
+                    raw.getOs(),
+                    raw.getArch(),
+                    environment(raw.getConfig()),
+                    labels(raw.getConfig()));
         } catch (RuntimeException e) {
             throw translate(e);
         }
@@ -97,6 +99,14 @@ public final class DockerJavaOperations implements DockerOperations {
         } catch (RuntimeException e) {
             throw translate(e);
         }
+    }
+
+    private static List<String> environment(@Nullable ContainerConfig config) {
+        return config == null || config.getEnv() == null ? List.of() : Arrays.asList(config.getEnv());
+    }
+
+    private static Map<String, String> labels(@Nullable ContainerConfig config) {
+        return config == null || config.getLabels() == null ? Map.of() : config.getLabels();
     }
 
     private RuntimeException translate(RuntimeException e) {

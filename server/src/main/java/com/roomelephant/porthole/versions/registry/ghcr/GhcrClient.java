@@ -7,6 +7,7 @@ import com.roomelephant.porthole.versions.registry.RegistryProperties;
 import com.roomelephant.porthole.versions.registry.distribution.DistributionClient;
 import java.net.URI;
 import java.time.Duration;
+import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -43,8 +44,13 @@ public final class GhcrClient implements RegistryClient {
     }
 
     @Override
-    public RegistryLookup<ImageMetadata> readImage(
+    public RegistryLookup<Optional<String>> readConfigDigest(
             ImageReference image, String digest, @Nullable String os, @Nullable String architecture) {
-        return distribution.readImage(image, digest, os, architecture);
+        return distribution.readConfigDigest(image, digest, os, architecture);
+    }
+
+    @Override
+    public RegistryLookup<ImageMetadata> readConfig(ImageReference image, String configDigest) {
+        return distribution.readConfig(image, configDigest);
     }
 }

@@ -133,7 +133,8 @@ class DockerJavaOperationsTest {
         var imageResponse = mock(InspectImageResponse.class);
         when(imageResponse.getRepoDigests()).thenReturn(null);
         when(imageCmd.exec()).thenReturn(imageResponse);
-        assertThat(docker.inspectImage("one", "image")).isEqualTo(new ImageInspection(List.of(), null, null));
+        assertThat(docker.inspectImage("one", "image"))
+                .isEqualTo(new ImageInspection(List.of(), null, null, List.of(), Map.of()));
     }
 
     @Test
@@ -145,8 +146,13 @@ class DockerJavaOperationsTest {
         when(response.getRepoDigests()).thenReturn(List.of("nginx@sha256:1"));
         when(response.getOs()).thenReturn("linux");
         when(response.getArch()).thenReturn("arm64");
+        var config = mock(ContainerConfig.class);
+        when(response.getConfig()).thenReturn(config);
+        when(config.getEnv()).thenReturn(new String[] {"A=1"});
+        when(config.getLabels()).thenReturn(Map.of("version", "1.0"));
         assertThat(docker.inspectImage("one", "image"))
-                .isEqualTo(new ImageInspection(List.of("nginx@sha256:1"), "linux", "arm64"));
+                .isEqualTo(new ImageInspection(
+                        List.of("nginx@sha256:1"), "linux", "arm64", List.of("A=1"), Map.of("version", "1.0")));
     }
 
     @Test

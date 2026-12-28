@@ -78,20 +78,24 @@ public final class DistributionClient {
         });
     }
 
-    /** Reads the image's config, through the index entry of the given platform when the digest names an index. */
-    public RegistryLookup<ImageMetadata> readImage(
+    /** Finds the image config, through the index entry of the given platform when the digest names an index. */
+    public RegistryLookup<Optional<String>> readConfigDigest(
             ImageReference image, String digest, @Nullable String os, @Nullable String architecture) {
-        String repository = image.registry() + "/" + image.repository();
-        return RegistryRequests.read(repository + " image " + digest, () -> {
+        return RegistryRequests.read(image.registry() + "/" + image.repository() + " image " + digest, () -> {
             JsonNode manifest = readManifestBody(image, digest);
             if (manifest.path("manifests").isArray()) {
                 String entry = platformEntry(manifest.path("manifests"), os, architecture);
-                if (entry == null) return new ImageMetadata(List.of(), Map.of());
+                if (entry == null) return Optional.empty();
                 manifest = readManifestBody(image, entry);
             }
-            String config = requireDigest(manifest.path("config").path("digest"));
-            return metadata(decodeUtf8(readBlob(image, config)).path("config"));
+            return Optional.of(requireDigest(manifest.path("config").path("digest")));
         });
+    }
+
+    public RegistryLookup<ImageMetadata> readConfig(ImageReference image, String configDigest) {
+        return RegistryRequests.read(
+                image.registry() + "/" + image.repository() + " config " + configDigest,
+                () -> metadata(decodeUtf8(readBlob(image, configDigest)).path("config")));
     }
 
     private JsonNode readManifestBody(ImageReference image, String digest) {

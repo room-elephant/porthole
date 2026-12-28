@@ -12,6 +12,8 @@ import org.jspecify.annotations.*;
 public final class InstalledVersionDetector {
     private static final String LABEL_OCI_IMAGE_VERSION = "org.opencontainers.image.version";
     private static final String LABEL_IMAGE_VERSION = "version";
+    /** A tag of this many numbers, such as 1.25, moves from patch to patch. */
+    private static final int SHORT_TAG = 2;
 
     /**
      * Prefers what the image says about itself, unless its tag is a version and the image says something else: images
@@ -34,28 +36,32 @@ public final class InstalledVersionDetector {
         if (labelVersion != null && agrees(labelVersion, tag)) return labelVersion;
 
         Optional<NumericVersion> tagged = NumericVersion.tryParse(tag);
-        return declaredNumber(inspection)
-                .filter(number -> !tagged.equals(Optional.of(number)))
-                .map(NumericVersion::toString)
+        return declared(inspection)
+                .filter(version -> !tagged.equals(Optional.of(version.number())))
+                .map(DeclaredVersion::text)
                 .orElse(tag);
     }
 
     /**
-     * The version number the image states about itself, without suffixes such as a build number. Empty when it states
-     * none, since a tag does not say which version is behind it.
+     * The version the image states about itself, which may carry a suffix. Empty when it states none, or only repeats a
+     * tag such as 1.25: neither says which patch is behind the tag.
      */
-    public Optional<NumericVersion> declaredNumber(ContainerInspection inspection) {
+    public Optional<DeclaredVersion> declared(ContainerInspection inspection) {
         Optional<ImageReference> reference = ImageReference.tryParse(inspection.image());
         if (reference.isEmpty()) return Optional.empty();
         Optional<NumericVersion> tagged =
                 NumericVersion.tryParse(reference.get().tag());
         return Stream.of(
-                        NumericVersion.leading(getVersionFromEnvVars(
+                        DeclaredVersion.tryParse(getVersionFromEnvVars(
                                 inspection.environment(), reference.get().leafName())),
-                        NumericVersion.leading(getVersionFromLabels(inspection.labels())))
+                        DeclaredVersion.tryParse(getVersionFromLabels(inspection.labels())))
                 .flatMap(Optional::stream)
-                .filter(number -> tagged.isEmpty() || number.refines(tagged.get()))
+                .filter(version -> tagged.isEmpty() || says(version.number(), tagged.get()))
                 .findFirst();
+    }
+
+    private static boolean says(NumericVersion version, NumericVersion tagged) {
+        return version.refines(tagged) && (tagged.components().size() > SHORT_TAG || !version.equals(tagged));
     }
 
     private static boolean agrees(String version, @Nullable String tag) {

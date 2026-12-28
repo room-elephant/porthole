@@ -25,7 +25,8 @@ class InstalledVersionDetectorTest {
         "nginx:1.25, 1.250.1-r1, 1.25",
         // The label is a build of a more precise version than the tag.
         "nginx:1.25, 1.25.3-r1, 1.25.3",
-        "nginx:v1.25, v1.25.3-r1, 1.25.3",
+        "nginx:v1.25, v1.25.3-r1, v1.25.3",
+        "acme/app:2024.01, 2024.01.05-r1, 2024.01.05",
         "nginx:v1.25.3, 1.25.3-r1, v1.25.3",
         "nginx:1.25.3, 1.25, 1.25.3",
         // The label says more than the tag.
@@ -56,6 +57,9 @@ class InstalledVersionDetectorTest {
         "lscr.io/linuxserver/transmission:4.1.5, 4.1.5-r0-ls377, 4.1.5",
         "lscr.io/linuxserver/jellyfin:version-12.4ubu2604, 12.4ubu2604-ls66, 12.4",
         "nginx:1.25, 1.25.5, 1.25.5",
+        // Repeating a short tag does not say which patch it is.
+        "nginx:1.25, 1.25, ",
+        "nginx:1.25, 1.25-r1, ",
         "acme/app:latest, v2.0.1, 2.0.1",
         // The label describes the Ubuntu base image.
         "acme/app:4.1.5, 26.04, ",
@@ -85,7 +89,8 @@ class InstalledVersionDetectorTest {
     }
 
     private Optional<NumericVersion> declared(String image, List<String> environment, Map<String, String> labels) {
-        return detector.declaredNumber(new ContainerInspection(image, "id", environment, labels));
+        return detector.declared(new ContainerInspection(image, "id", environment, labels))
+                .map(DeclaredVersion::number);
     }
 
     private String detect(String image, List<String> environment, Map<String, String> labels) {

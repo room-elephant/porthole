@@ -56,7 +56,10 @@ public class VersionResolver {
                 matching,
                 catalogue,
                 conclusive,
-                detector.declaredNumber(inspection).orElse(null),
+                // Not the container's own settings: the replacement is read without them.
+                detector.declared(new ContainerInspection(
+                                image, inspection.imageId(), installed.environment(), installed.labels()))
+                        .orElse(null),
                 null);
         Optional<String> replacement = observation.undescribedReplacement();
         if (replacement.isPresent()

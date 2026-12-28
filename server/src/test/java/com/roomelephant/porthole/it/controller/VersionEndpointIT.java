@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.dockerjava.api.command.InspectImageResponse;
 import com.roomelephant.porthole.it.infra.ContainerAwareIntegrationTestBase;
+import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionInfo;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
 
         assertThat(response.currentVersion()).isEqualTo("1.36.1");
         assertThat(response.latestVersion()).isEqualTo("1.37.0");
-        assertThat(response.update()).isNotNull();
+        assertThat(response.update()).isEqualTo(UpdateKind.NEWER_VERSION);
     }
 
     @Test
@@ -119,7 +120,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
 
         assertThat(response.currentVersion()).isEqualTo(MUTABLE_TAG);
         assertThat(response.latestVersion()).isNull();
-        assertThat(response.update()).isNotNull();
+        assertThat(response.update()).isEqualTo(UpdateKind.CHANGED);
     }
 
     @Test
@@ -133,7 +134,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
 
         VersionInfo response = fetchVersion(containerId);
 
-        assertThat(response.update()).isNotNull();
+        assertThat(response.update()).isEqualTo(UpdateKind.CHANGED);
     }
 
     private String getLocalDigest(String imageName) {

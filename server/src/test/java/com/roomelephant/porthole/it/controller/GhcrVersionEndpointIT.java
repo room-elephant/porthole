@@ -79,12 +79,12 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         var version = fetchVersion(fixture);
         assertThat(version.currentVersion()).isEqualTo(INSTALLED);
         assertThat(version.latestVersion()).isEqualTo("2.0.0");
-        assertThat(version.update()).isNotNull();
+        assertThat(version.update()).isEqualTo(UpdateKind.NEWER_VERSION);
     }
 
     @ParameterizedTest
-    @CsvSource({"same,true,false", "different,true,true", "different,false,false"})
-    void ghcrWarningsRequireComparableManifestEvidence(String remote, boolean compatible, boolean expected) {
+    @CsvSource({"same,true,", "different,true,CHANGED", "different,false,"})
+    void ghcrWarningsRequireComparableManifestEvidence(String remote, boolean compatible, UpdateKind expected) {
         auth();
         wireMockClient()
                 .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100"))
@@ -93,47 +93,7 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         if (!remote.equals("same")) {
             manifest(digest, digest, compatible ? INDEX : "application/vnd.oci.image.manifest.v1+json");
         }
-        assertThat(fetchVersion(fixture).update() != null).isEqualTo(expected);
-    }
-
-    @ParameterizedTest
-    @CsvSource({"1, REBUILT", "2, NEWER_VERSION", ", CHANGED"})
-    void aMovedTagSaysWhatIsBehindIt(String patch, UpdateKind expected) {
-        String child = "sha256:" + "c".repeat(64);
-        String config = "sha256:" + "d".repeat(64);
-        String version = TAG + "." + patch;
-        var installed =
-                DockerClientFactory.instance().client().inspectImageCmd(SOURCE).exec();
-        auth();
-        wireMockClient()
-                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100"))
-                        .willReturn(okJson("{\"tags\":[\"" + TAG + "\"]}")));
-        manifest(TAG, DIFFERENT, INDEX);
-        manifest(digest, digest, INDEX);
-        body(
-                "manifests/" + DIFFERENT,
-                okJson("{\"manifests\":[{\"digest\":\"%s\",\"platform\":{\"os\":\"%s\",\"architecture\":\"%s\"}}]}"
-                        .formatted(child, installed.getOs(), installed.getArch())));
-        body("manifests/" + child, okJson("{\"config\":{\"digest\":\"" + config + "\"}}"));
-        if (patch == null) {
-            body("blobs/" + config, aResponse().withStatus(500));
-        } else {
-            body("blobs/" + config, temporaryRedirect("/storage/config"));
-            wireMockClient()
-                    .stubFor(get(urlEqualTo("/storage/config"))
-                            .willReturn(okJson(
-                                    "{\"config\":{\"Env\":[\"NATIVE_IMAGE_COMMUNITY_VERSION=" + version + "\"]}}")));
-        }
-
-        assertThat(fetchVersion(fixture))
-                .isEqualTo(new VersionInfo(INSTALLED, expected == UpdateKind.NEWER_VERSION ? version : null, expected));
-    }
-
-    private void body(String resource, com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder response) {
-        wireMockClient()
-                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/" + resource))
-                        .withHeader("Authorization", equalTo("Bearer ghcr-token"))
-                        .willReturn(response));
+        assertThat(fetchVersion(fixture).update()).isEqualTo(expected);
     }
 
     @Test

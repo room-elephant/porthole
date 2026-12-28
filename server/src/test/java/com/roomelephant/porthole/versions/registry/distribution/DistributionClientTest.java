@@ -10,6 +10,7 @@ import java.net.URI;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -131,7 +132,11 @@ class DistributionClientTest {
     }
 
     private RegistryLookup<ImageMetadata> readImage() {
-        return client.readImage(IMAGE, DIGEST, "linux", "arm64");
+        return switch (client.readConfigDigest(IMAGE, DIGEST, "linux", "arm64")) {
+            case RegistryLookup.Available<Optional<String>>(Optional<String> config) ->
+                client.readConfig(IMAGE, config.orElseThrow());
+            default -> new RegistryLookup.Unavailable<>("no config digest");
+        };
     }
 
     @Test
@@ -159,10 +164,12 @@ class DistributionClientTest {
     }
 
     @Test
-    void anImageWithoutTheInstalledPlatformStatesNothing() {
+    void anIndexWithoutTheInstalledPlatformHasNoConfig() {
         auth();
         manifest(DIGEST, index(entry(CHILD, "linux", "amd64"), "{\"digest\":\"" + CHILD + "\"}"));
-        assertEquals(new RegistryLookup.Available<>(new ImageMetadata(List.of(), Map.of())), readImage());
+        assertEquals(
+                new RegistryLookup.Available<>(Optional.empty()),
+                client.readConfigDigest(IMAGE, DIGEST, "linux", "arm64"));
         server.verify();
     }
 
