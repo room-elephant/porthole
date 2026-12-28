@@ -68,6 +68,28 @@ describe('session', () => {
     expect(reload).toHaveBeenCalledTimes(2);
   });
 
+  it('never reloads or throws when the browser blocks storage', async () => {
+    answer(REDIRECT);
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => { throw new DOMException('blocked', 'SecurityError'); },
+      setItem: () => { throw new DOMException('blocked', 'SecurityError'); },
+      removeItem: () => { throw new DOMException('blocked', 'SecurityError'); },
+    });
+    expect(() => session.sessionWorks()).not.toThrow();
+    expect(await session.reloadIfSessionExpired()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('does not reload when the reload cannot be remembered', async () => {
+    answer(REDIRECT);
+    vi.stubGlobal('sessionStorage', {
+      getItem: () => null,
+      setItem: () => { throw new DOMException('full', 'QuotaExceededError'); },
+    });
+    expect(await session.reloadIfSessionExpired()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('waits for a hidden tab to be shown', async () => {
     answer(REDIRECT);
     visibility.mockReturnValue('hidden');

@@ -12,7 +12,7 @@ api.interceptors.response.use(
     if (error.code !== 'ERR_CANCELED') {
       console.error('API Error:', error.message);
     }
-    if (error.code === 'ERR_NETWORK') reloadIfSessionExpired();
+    if (error.code === 'ERR_NETWORK') void reloadIfSessionExpired();
     return Promise.reject(error);
   }
 );

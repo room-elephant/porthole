@@ -38,7 +38,7 @@ export const useDashboardEvents = () => {
         if (source.readyState !== EventSource.CLOSED) return;
         source.close();
         reopen = setTimeout(open, REOPEN_DELAY);
-        reloadIfSessionExpired().then((expired) => { if (expired) clearTimeout(reopen); });
+        void reloadIfSessionExpired().then((expired) => { if (expired) clearTimeout(reopen); });
       };
     };
     open();

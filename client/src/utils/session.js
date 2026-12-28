@@ -5,6 +5,24 @@ const RELOADED_KEY = 'porthole_sessionReload';
 
 let reloading = false;
 
+/** Without storage a reload loop can't be ruled out, so the page is then never reloaded. */
+const hasReloaded = () => {
+  try {
+    return sessionStorage.getItem(RELOADED_KEY) !== null;
+  } catch {
+    return true;
+  }
+};
+
+const rememberReload = () => {
+  try {
+    sessionStorage.setItem(RELOADED_KEY, 'true');
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const reloadWhenVisible = () => {
   if (document.visibilityState !== 'visible') return;
   document.removeEventListener('visibilitychange', reloadWhenVisible);
@@ -27,16 +45,20 @@ const isSessionExpired = async () => {
  */
 export const reloadIfSessionExpired = async () => {
   if (reloading) return true;
-  if (sessionStorage.getItem(RELOADED_KEY)) return false;
+  if (hasReloaded()) return false;
   if (!await isSessionExpired()) return false;
-  if (!reloading) {
-    reloading = true;
-    sessionStorage.setItem(RELOADED_KEY, 'true');
-    document.addEventListener('visibilitychange', reloadWhenVisible);
-    reloadWhenVisible();
-  }
+  // Another failed request may have got here while this one was waiting.
+  if (reloading) return true;
+  if (!rememberReload()) return false;
+  reloading = true;
+  document.addEventListener('visibilitychange', reloadWhenVisible);
+  reloadWhenVisible();
   return true;
 };
 
 /** Call when the dashboard loads: the next expired session may reload the page again. */
-export const sessionWorks = () => sessionStorage.removeItem(RELOADED_KEY);
+export const sessionWorks = () => {
+  try {
+    sessionStorage.removeItem(RELOADED_KEY);
+  } catch { /* Storage is unavailable, so there is nothing to remove. */ }
+};

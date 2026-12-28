@@ -143,7 +143,7 @@ start_job server make -C "$ROOT/server" dev
 server_pid=$job_pid
 start_job client npm --prefix "$ROOT/client" run dev -- --strictPort
 client_pid=$job_pid
-start_job login node "$LAB/login-proxy.mjs"
+start_job login npm --prefix "$ROOT/client" run dev -- --config "$LAB/login.vite.config.mjs"
 login_pid=$job_pid
 
 wait_for_url "http://localhost:9753/api/dashboard" "$server_pid" "back end"
