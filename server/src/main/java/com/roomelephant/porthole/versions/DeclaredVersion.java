@@ -24,6 +24,11 @@ public record DeclaredVersion(NumericVersion number, String text, String suffix)
         return NumericVersion.tryParse(text).map(number -> new DeclaredVersion(number, text, suffix));
     }
 
+    /** The version to show: as written, without what only names a build. */
+    String display() {
+        return text + suffix;
+    }
+
     /** Whether both name one version, so only the build can differ. 2.0.0-beta.1 and 2.0.0 are different versions. */
     boolean sameVersionAs(DeclaredVersion other) {
         return number.compareTo(other.number) == 0 && suffix.equals(other.suffix);

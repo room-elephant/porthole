@@ -66,7 +66,7 @@ class VersionObservationTest {
     @CsvSource({
         // image, running label, new label, tags, shown as running, latest, kind
         "lscr.io/linuxserver/transmission:4.1.5, 4.1.5-r0-ls377, 4.1.5-r0-ls378, 4.1.5, 4.1.5, , REBUILT",
-        "acme/app:latest, 1.25.3, 1.26.0, 1.26.0 1.27.0, 1.25.3, 1.26.0, NEWER_VERSION",
+        "acme/app:latest, 1.25.3, 1.26.0, 1.25.3 1.26.0 1.27.0, 1.25.3, 1.26.0, NEWER_VERSION",
         "acme/app:latest, 0.11.1-amd64, 0.11.1, 0.11.1, 0.11.1-amd64, , REBUILT",
         "nginx:1.25, 1.25.3, 1.25.5, 1.25, 1.25.3, 1.25.5, NEWER_VERSION",
         "nginx:1.25, 1.25.3-r1, 1.25.5-r0, 1.25, 1.25.3, 1.25.5, NEWER_VERSION",
@@ -80,6 +80,11 @@ class VersionObservationTest {
         // A label that only repeats a short tag doesn't say which patch it is.
         "nginx:1.25, 1.25, 1.25, 1.25, 1.25, , CHANGED",
         "nginx:1.25, 1.25-ls1, 1.25-ls2, 1.25, 1.25, , CHANGED",
+        "nginx:1.25-alpine, 1.25, 1.25, 1.25, 1.25, , CHANGED",
+        "nginx:1.25-alpine, 1.25.3, 1.25.5, 1.25.3 1.25.5, 1.25.3, 1.25.5, NEWER_VERSION",
+        "acme/app:2.0, 2.0.1-rc1, 2.0.2-rc1, 2.0, 2.0.1-rc1, 2.0.2-rc1, NEWER_VERSION",
+        // The installed image states Alpine's version and its replacement the app's own.
+        "acme/app:latest, 3.21.3, 4.1.0, 4.0.0 4.1.0, 3.21.3, , CHANGED",
         "acme/app:latest, 2024.01.05-r1, 2024.02.06-r1, 2024.01.05 2024.02.06, 2024.01.05-r1, 2024.02.06-r1, NEWER_VERSION",
         "acme/app:2024.01, 2024.01.05-r1, 2024.01.07-r1, 2024.01, 2024.01.05, 2024.01.07, NEWER_VERSION",
         "nginx:1.25, 1.25.3, , 1.25, 1.25.3, , CHANGED",
@@ -127,7 +132,8 @@ class VersionObservationTest {
                         "arm64",
                         List.of("VERSION=docker"),
                         labels("1.42.1-ls1")));
-        when(registry.listTags(image)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("1.42.2"))));
+        when(registry.listTags(image))
+                .thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("1.42.1", "1.42.2"))));
         when(registry.readManifests(image, List.of(A))).thenReturn(manifest(true));
         when(registry.readImage(image, B, "linux", "arm64"))
                 .thenReturn(new RegistryLookup.Available<>(

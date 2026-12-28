@@ -218,8 +218,8 @@ When a tag's digest changed and no higher release tag exists, Porthole reads the
 
 - Both images must state a version in their own variables or labels. What a container sets itself does not count.
 - A higher number is a newer version. The same number is a rebuild when the suffixes also match, ignoring build numbers (`-r1`, `-ls377`), the architecture and `+` metadata. `2.0.0-beta.1` and `2.0.0` are therefore not a rebuild.
-- With a tag that isn't numeric, such as `latest`, the new version must also appear among the repository's tags. Otherwise it may come from the base image, such as Ubuntu's `24.04`.
-- A version that only repeats a two-number tag, such as `1.25`, doesn't say which patch is behind it.
+- With a tag that isn't numeric, such as `latest`, both versions must also appear among the repository's tags. Otherwise one may come from the base image, such as Ubuntu's `24.04`.
+- A version that only repeats a two-number tag, such as `1.25` or `1.25-alpine`, doesn't say which patch is behind it.
 
 In every other case the update is `CHANGED`.
 

@@ -54,8 +54,10 @@ public record VersionObservation(
         ContainerInspection replaced = replacement == null
                 ? null
                 : new ContainerInspection(image, null, replacement.environment(), replacement.labels());
-        DeclaredVersion version = replaced == null ? null : replacementVersion(reference.get(), replaced);
-        UpdateKind kind = POLICY.kind(release, manifest(), declaredVersion, version);
+        DeclaredVersion version = replaced == null
+                ? null
+                : confirmed(reference.get(), DETECTOR.declared(replaced).orElse(null));
+        UpdateKind kind = POLICY.kind(release, manifest(), confirmed(reference.get(), declaredVersion), version);
         String latest;
         if (kind == null || release == UpdatePolicy.Evidence.POSITIVE) {
             latest = catalogue == null ? null : new ReleasePolicy().latest(reference.get(), currentVersion, catalogue);
@@ -84,12 +86,9 @@ public record VersionObservation(
 
     // Behind a tag without a number, a version may be inherited from the base image, such as Ubuntu's 24.04. The app's
     // own versions are among its repository's tags.
-    private @Nullable DeclaredVersion replacementVersion(ImageReference reference, ContainerInspection replaced) {
-        return DETECTOR.declared(replaced)
-                .filter(version ->
-                        NumericVersion.tryParse(reference.lookupTag()).isPresent()
-                                || (catalogue != null && catalogue.mentions(version.number())))
-                .orElse(null);
+    private @Nullable DeclaredVersion confirmed(ImageReference reference, @Nullable DeclaredVersion version) {
+        if (version == null || NumericVersion.tryParse(reference.lookupTag()).isPresent()) return version;
+        return catalogue != null && catalogue.mentions(version.number()) ? version : null;
     }
 
     // The detector may prefer a variable that names no version, such as VERSION=docker, which both images can share.
@@ -100,6 +99,6 @@ public record VersionObservation(
                                 .filter(version.number()::equals)
                                 .isPresent()
                 ? detected
-                : version.text();
+                : version.display();
     }
 }

@@ -38,7 +38,7 @@ public final class InstalledVersionDetector {
         Optional<NumericVersion> tagged = NumericVersion.tryParse(tag);
         return declared(inspection)
                 .filter(version -> !tagged.equals(Optional.of(version.number())))
-                .map(DeclaredVersion::text)
+                .map(DeclaredVersion::display)
                 .orElse(tag);
     }
 
@@ -51,17 +51,21 @@ public final class InstalledVersionDetector {
         if (reference.isEmpty()) return Optional.empty();
         Optional<NumericVersion> tagged =
                 NumericVersion.tryParse(reference.get().tag());
+        // A tag such as 1.25-alpine is as short as 1.25.
+        Optional<NumericVersion> started =
+                NumericVersion.leading(reference.get().tag());
         return Stream.of(
                         DeclaredVersion.tryParse(getVersionFromEnvVars(
                                 inspection.environment(), reference.get().leafName())),
                         DeclaredVersion.tryParse(getVersionFromLabels(inspection.labels())))
                 .flatMap(Optional::stream)
-                .filter(version -> tagged.isEmpty() || says(version.number(), tagged.get()))
+                .filter(version -> tagged.isEmpty() || version.number().refines(tagged.get()))
+                .filter(version -> started.isEmpty() || !repeatsShortTag(version.number(), started.get()))
                 .findFirst();
     }
 
-    private static boolean says(NumericVersion version, NumericVersion tagged) {
-        return version.refines(tagged) && (tagged.components().size() > SHORT_TAG || !version.equals(tagged));
+    private static boolean repeatsShortTag(NumericVersion version, NumericVersion tagged) {
+        return tagged.components().size() <= SHORT_TAG && version.equals(tagged);
     }
 
     private static boolean agrees(String version, @Nullable String tag) {

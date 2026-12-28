@@ -25,6 +25,9 @@ class InstalledVersionDetectorTest {
         "nginx:1.25, 1.250.1-r1, 1.25",
         // The label is a build of a more precise version than the tag.
         "nginx:1.25, 1.25.3-r1, 1.25.3",
+        // A pre-release is not the finished release.
+        "acme/app:2.0, 2.0.1-rc1, 2.0.1-rc1",
+        "acme/app:2.0, 2.0.1-rc1-r3, 2.0.1-rc1",
         "nginx:v1.25, v1.25.3-r1, v1.25.3",
         "acme/app:2024.01, 2024.01.05-r1, 2024.01.05",
         "nginx:v1.25.3, 1.25.3-r1, v1.25.3",
