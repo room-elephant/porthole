@@ -6,11 +6,13 @@ set -m # Each background job gets its own process group, so it can be stopped as
 LAB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$LAB")"
 URL="http://localhost:5173"
+LOGIN_URL="http://localhost:5180" # The same front end behind a fake login.
 READY_TIMEOUT_SECONDS=300
 STOP_TIMEOUT_SECONDS=25
 
 server_pid=""
 client_pid=""
+login_pid=""
 
 log() { printf '[lab] %s\n' "$*"; }
 fail() {
@@ -78,6 +80,7 @@ cleanup() {
   log "Stopping the app and removing the fake containers..."
   stop_job "$server_pid"
   stop_job "$client_pid"
+  stop_job "$login_pid"
   remove_containers
   daemons down --timeout 5 >/dev/null 2>&1 || true
   log "Stopped."
@@ -108,7 +111,7 @@ wait_for_docker_api() {
 docker info >/dev/null 2>&1 || fail "Docker isn't running. Start it and run make lab again."
 
 # Checked before the cleanup below, so a second make lab can't take down one that's already running.
-require_free 9753 5173
+require_free 9753 5173 5180 5181
 
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -140,13 +143,16 @@ start_job server make -C "$ROOT/server" dev
 server_pid=$job_pid
 start_job client npm --prefix "$ROOT/client" run dev -- --strictPort
 client_pid=$job_pid
+start_job login npm --prefix "$ROOT/client" run dev -- --config "$LAB/login.vite.config.mjs"
+login_pid=$job_pid
 
 wait_for_url "http://localhost:9753/api/dashboard" "$server_pid" "back end"
 wait_for_url "$URL" "$client_pid" "front end"
+wait_for_url "$LOGIN_URL" "$login_pid" "fake login"
 
-printf '\n[lab] Ready: %s\n[lab] Press Ctrl-C to stop. Settings and links save to lab/data/.\n[lab] Change containers from another terminal with lab/container.sh (try: lab/container.sh list).\n\n' "$URL"
+printf '\n[lab] Ready: %s\n[lab] Press Ctrl-C to stop. Settings and links save to lab/data/.\n[lab] Change containers from another terminal with lab/container.sh (try: lab/container.sh list).\n[lab] Behind a fake login: %s. Expire it with lab/session.sh expire.\n\n' "$URL" "$LOGIN_URL"
 
-while is_running "$server_pid" && is_running "$client_pid"; do
+while is_running "$server_pid" && is_running "$client_pid" && is_running "$login_pid"; do
   sleep 1
 done
-fail "the back or front end stopped unexpectedly. See the log above."
+fail "the back end, front end or fake login stopped unexpectedly. See the log above."

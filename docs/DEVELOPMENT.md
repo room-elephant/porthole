@@ -29,6 +29,17 @@ lab/container.sh play healthy             # resumes a paused container or starts
 lab/container.sh stop shared-name lab-b   # name the host when both have the container
 ```
 
+To see what happens when a login in front of Porthole expires, open [http://localhost:5180](http://localhost:5180) instead. It is the same app behind a fake login that redirects like Authentik. Change the login from another terminal:
+
+```bash
+lab/session.sh expire     # Porthole's session ends: the page reloads once and is logged in again
+lab/session.sh logout     # the main login ends too: the page reloads to the login page
+lab/session.sh break      # API requests always redirect: the page reloads once, then shows an error
+lab/session.sh restore    # everything works again; refresh the page after break
+```
+
+The page reacts within a few seconds, or when its tab is next shown.
+
 The lab only needs Docker, Java, Maven and Node. It never connects to your real Docker, so your own containers stay out of it. Everything it uses lives in [`lab/`](../lab):
 
 | Path | Purpose |
@@ -38,6 +49,8 @@ The lab only needs Docker, Java, Maven and Node. It never connects to your real 
 | `scenarios/lab-b.yml` | Endpoints, names and versions: published ports, no ports, Traefik labels, colliding replicas, an outdated image. |
 | `application.yml` | Porthole's sources: `lab-a`, `lab-b`, and `lab-down`, which is unreachable and always shows as `DOWN`. |
 | `container.sh` | Pauses, plays, stops, starts or restarts a lab container while the lab runs, to watch the dashboard follow. |
+| `login.vite.config.mjs` | The fake login: a second Vite server on port 5180 for Porthole, and the login page on 5181. |
+| `session.sh` | Expires, logs out, breaks or restores the fake login while the lab runs. |
 | `data/state.json` | Saved container settings and links, tracked in git: `Router` and `NAS` in the `stack-a` stack, and `google` with none. The app writes here directly, as it does for uploaded icons in `data/icons/`, so use `git restore` to undo changes you don't want to keep. |
 | `data/icons/` | Uploaded icons, tracked in git. Each is named by the SHA-256 of its content and must be used by an entry in `state.json`; otherwise the app removes it after an hour, so uploading through the UI is easier. |
 
