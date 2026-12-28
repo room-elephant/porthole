@@ -68,8 +68,7 @@ class VersionObservationTest {
         "acme/app:latest, 1.25.3, 1.26.0, 1.26.0 1.27.0, 1.25.3, 1.26.0, NEWER_VERSION",
         "acme/app:latest, 0.11.1-amd64, 0.11.1, 0.11.1, 0.11.1-amd64, , REBUILT",
         "nginx:1.25, 1.25.3, 1.25.5, 1.25, 1.25.3, 1.25.5, NEWER_VERSION",
-        // The tag stands in for a version the label can't be compared by, but must not be shown as the newer one.
-        "nginx:1.25, 1.25.3-r1, 1.25.5-r0, 1.25, 1.25, 1.25.5, NEWER_VERSION",
+        "nginx:1.25, 1.25.3-r1, 1.25.5-r0, 1.25, 1.25.3, 1.25.5, NEWER_VERSION",
         "nginx:1.25, , , 1.25, 1.25, , CHANGED",
         "nginx:1.25, 1.25.3, , 1.25, 1.25.3, , CHANGED",
         "acme/app:latest, 1.26.0, 1.25.3, 1.26.0, 1.26.0, , CHANGED",
@@ -95,6 +94,24 @@ class VersionObservationTest {
                 .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), labels(replacement))));
         assertEquals(
                 new VersionInfo(current, latest, kind),
+                service.resolve(KEY, null).toVersionInfo());
+    }
+
+    @Test
+    void aVersionlessVariableIsNotShownAsTheNewerVersion() {
+        var image = ImageReference.tryParse("linuxserver/plex:latest").orElseThrow();
+        when(docker.inspectContainer(KEY))
+                .thenReturn(new ContainerInspection(
+                        "linuxserver/plex:latest", A, List.of("VERSION=docker"), labels("1.42.1-ls1")));
+        when(docker.inspectImage("local", A))
+                .thenReturn(new ImageInspection(List.of("linuxserver/plex@" + A), "linux", "arm64"));
+        when(registry.listTags(image)).thenReturn(new RegistryLookup.Unavailable<>("offline"));
+        when(registry.readManifests(image, List.of(A))).thenReturn(manifest(true));
+        when(registry.readImage(image, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(
+                        new ImageMetadata(List.of("VERSION=docker"), labels("1.42.2-ls2"))));
+        assertEquals(
+                new VersionInfo("docker", "1.42.2", UpdateKind.NEWER_VERSION),
                 service.resolve(KEY, null).toVersionInfo());
     }
 

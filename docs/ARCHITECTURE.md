@@ -186,6 +186,8 @@ Porthole attempts to detect the current version of each container using multiple
 3. **OCI labels**: Checks `org.opencontainers.image.version` or `version` labels
 4. **Image tag**: Uses the tag from the image name (e.g., `7.0` from `mongo:7.0`)
 
+When the tag is a dotted number, a variable or label must agree with it, because images inherit metadata from their base image. A build of a more precise version than the tag gives that version without the build: `nginx:1.25` labelled `1.25.3-r1` shows `1.25.3`.
+
 The image-specific check (step 1) takes priority because containers often have multiple `*_VERSION` env vars (like `GOSU_VERSION`, `PYTHON_VERSION`) that aren't the application version.
 The complete environment is scanned before choosing the generic fallback. Blank values are skipped and surrounding whitespace is stripped at every metadata level.
 

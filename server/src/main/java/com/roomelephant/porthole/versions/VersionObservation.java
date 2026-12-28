@@ -83,7 +83,7 @@ public record VersionObservation(
         return manifests == null ? UpdatePolicy.Evidence.INCONCLUSIVE : POLICY.manifest(installedDigests, manifests);
     }
 
-    // The detector may fall back to the tag, which would show the version that is already running.
+    // The detector may prefer a variable that names no version, such as VERSION=docker, which both images can share.
     private static String displayed(ContainerInspection replaced, NumericVersion number) {
         String detected = DETECTOR.detect(replaced);
         return detected != null

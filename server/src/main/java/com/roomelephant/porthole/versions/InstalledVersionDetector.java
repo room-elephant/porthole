@@ -15,7 +15,8 @@ public final class InstalledVersionDetector {
 
     /**
      * Prefers what the image says about itself, unless its tag is a version and the image says something else: images
-     * inherit version metadata from their base image.
+     * inherit version metadata from their base image. A build of a more precise version than the tag, such as 1.25.3-r1
+     * for 1.25, gives that version without the build.
      */
     public @Nullable String detect(ContainerInspection inspection) {
         String imageFull = inspection.image();
@@ -32,7 +33,11 @@ public final class InstalledVersionDetector {
         String labelVersion = getVersionFromLabels(inspection.labels());
         if (labelVersion != null && agrees(labelVersion, tag)) return labelVersion;
 
-        return tag;
+        Optional<NumericVersion> tagged = NumericVersion.tryParse(tag);
+        return declaredNumber(inspection)
+                .filter(number -> !tagged.equals(Optional.of(number)))
+                .map(NumericVersion::toString)
+                .orElse(tag);
     }
 
     /**

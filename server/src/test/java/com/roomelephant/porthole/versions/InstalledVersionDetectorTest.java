@@ -22,6 +22,11 @@ class InstalledVersionDetectorTest {
         // The label is a build of the tag, which can't be compared.
         "lscr.io/linuxserver/transmission:4.0.5, 4.0.5-r3-ls240, 4.0.5",
         "nginx:1.25, 1.250.1, 1.25",
+        "nginx:1.25, 1.250.1-r1, 1.25",
+        // The label is a build of a more precise version than the tag.
+        "nginx:1.25, 1.25.3-r1, 1.25.3",
+        "nginx:v1.25, v1.25.3-r1, 1.25.3",
+        "nginx:v1.25.3, 1.25.3-r1, v1.25.3",
         "nginx:1.25.3, 1.25, 1.25.3",
         // The label says more than the tag.
         "nginx:1.25, 1.25.3, 1.25.3",
@@ -38,6 +43,7 @@ class InstalledVersionDetectorTest {
     void environmentMustAgreeWithNumericTag() {
         assertEquals("v0.5.0", detect("tecnativa/docker-socket-proxy:v0.5.0", List.of("VERSION=1"), Map.of()));
         assertEquals("1.2.3", detect("acme/app:1.2", List.of("APP_VERSION=1.2.3"), Map.of()));
+        assertEquals("1.2.3", detect("acme/app:1.2", List.of("APP_VERSION=1.2.3-r1"), Map.of()));
     }
 
     @Test
