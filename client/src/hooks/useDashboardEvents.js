@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { API } from '../constants';
 import { DASHBOARD_KEY } from '../utils/dashboard';
+import { reloadIfSessionExpired } from '../utils/session';
 
 /** How long to wait before reopening a stream the browser gave up on, for example after a 503. */
 export const REOPEN_DELAY = 30 * 1000;
@@ -37,6 +38,7 @@ export const useDashboardEvents = () => {
         if (source.readyState !== EventSource.CLOSED) return;
         source.close();
         reopen = setTimeout(open, REOPEN_DELAY);
+        reloadIfSessionExpired().then((expired) => { if (expired) clearTimeout(reopen); });
       };
     };
     open();

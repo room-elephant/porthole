@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { API, ICON_LIBRARY } from './constants';
+import { reloadIfSessionExpired, sessionWorks } from './utils/session';
 
 const api = axios.create({
   timeout: 10000,
@@ -11,6 +12,7 @@ api.interceptors.response.use(
     if (error.code !== 'ERR_CANCELED') {
       console.error('API Error:', error.message);
     }
+    if (error.code === 'ERR_NETWORK') reloadIfSessionExpired();
     return Promise.reject(error);
   }
 );
@@ -18,6 +20,7 @@ api.interceptors.response.use(
 /** Every source and every entry, unfiltered; the browser decides what to show. */
 export const fetchDashboard = async ({ signal }) => {
   const { data } = await api.get(API.DASHBOARD, { timeout: 0, signal });
+  sessionWorks();
   return data;
 };
 

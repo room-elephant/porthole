@@ -3,6 +3,9 @@ import { renderHook, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useDashboardEvents, REOPEN_DELAY } from '../../hooks/useDashboardEvents';
 import { DASHBOARD_KEY } from '../../utils/dashboard';
+import { reloadIfSessionExpired } from '../../utils/session';
+
+vi.mock('../../utils/session', () => ({ reloadIfSessionExpired: vi.fn() }));
 
 /** Stands in for the browser's EventSource; tests drive its events by hand. */
 class FakeEventSource {
@@ -45,6 +48,7 @@ const setup = (revision = 5) => {
 describe('useDashboardEvents', () => {
   beforeEach(() => {
     FakeEventSource.instances = [];
+    vi.mocked(reloadIfSessionExpired).mockReset().mockResolvedValue(false);
     vi.stubGlobal('EventSource', FakeEventSource);
   });
 
@@ -93,6 +97,15 @@ describe('useDashboardEvents', () => {
     act(() => vi.advanceTimersByTime(REOPEN_DELAY));
     expect(first.close).toHaveBeenCalled();
     expect(FakeEventSource.instances).toHaveLength(2);
+  });
+
+  it('stops reopening when the session has expired', async () => {
+    vi.useFakeTimers();
+    vi.mocked(reloadIfSessionExpired).mockResolvedValue(true);
+    const { source } = setup();
+    await act(async () => source().fail(FakeEventSource.CLOSED));
+    act(() => vi.advanceTimersByTime(REOPEN_DELAY));
+    expect(FakeEventSource.instances).toHaveLength(1);
   });
 
   it('closes the stream and any pending reopen on unmount', () => {

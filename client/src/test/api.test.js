@@ -25,14 +25,29 @@ vi.mock('axios', () => ({
   },
 }));
 
+const mockReloadIfSessionExpired = vi.fn();
+const mockSessionWorks = vi.fn();
+vi.mock('../utils/session', () => ({
+  reloadIfSessionExpired: () => mockReloadIfSessionExpired(),
+  sessionWorks: () => mockSessionWorks(),
+}));
+
 // Import after mocking
 const { fetchDashboard, fetchIconLibrary, startVersionCheck, patchEntry, toEndpointPatch, selectContainerEndpoint, uploadIcon, selectEntryIcon, uploadEntryIcon, renameEntry, createLink, updateLink, deleteEntry } = await import('../api');
+const [, onResponseError] = mockAxiosInstance.interceptors.response.use.mock.calls[0];
 
 const MERGE_PATCH = { headers: { 'Content-Type': 'application/merge-patch+json' } };
 
 describe('api', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each([['ERR_NETWORK', 1], ['ERR_BAD_RESPONSE', 0], ['ERR_CANCELED', 0]])('on %s checks the session %i times', async (code, times) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = Object.assign(new Error('failed'), { code });
+    await expect(onResponseError(error)).rejects.toBe(error);
+    expect(mockReloadIfSessionExpired).toHaveBeenCalledTimes(times);
   });
 
   it('starts a version check', async () => {
@@ -120,6 +135,7 @@ describe('api', () => {
       mockGet.mockResolvedValue({ data: dashboard });
 
       expect(await fetchDashboard({ signal: controller.signal })).toEqual(dashboard);
+      expect(mockSessionWorks).toHaveBeenCalledTimes(1);
       expect(mockGet).toHaveBeenCalledWith('/api/dashboard', { timeout: 0, signal: controller.signal });
     });
 
@@ -127,6 +143,7 @@ describe('api', () => {
       mockGet.mockRejectedValue(new Error('Network error'));
 
       await expect(fetchDashboard({})).rejects.toThrow('Network error');
+      expect(mockSessionWorks).not.toHaveBeenCalled();
     });
   });
 });
