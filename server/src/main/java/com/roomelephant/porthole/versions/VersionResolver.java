@@ -30,9 +30,8 @@ public class VersionResolver {
         Optional<ImageReference> reference = ImageReference.tryParse(image).filter(ImageReference::isMutable);
         if (reference.isEmpty())
             return new VersionObservation(image, inspection.imageId(), current, List.of(), null, null);
-        List<String> repoDigests = docker.getRepoDigests(key.sourceId(), inspection.imageId());
-        List<String> matching =
-                repoDigests == null ? List.of() : reference.get().matchingDigests(repoDigests);
+        ImageInspection installed = docker.inspectImage(key.sourceId(), inspection.imageId());
+        List<String> matching = reference.get().matchingDigests(installed.repoDigests());
         if (matching.isEmpty())
             return new VersionObservation(image, inspection.imageId(), current, matching, null, null);
         TagCatalogue catalogue = null;

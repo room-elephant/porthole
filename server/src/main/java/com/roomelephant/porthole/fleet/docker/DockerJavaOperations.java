@@ -2,6 +2,7 @@ package com.roomelephant.porthole.fleet.docker;
 
 import com.github.dockerjava.api.async.ResultCallback;
 import com.github.dockerjava.api.command.InspectContainerResponse;
+import com.github.dockerjava.api.command.InspectImageResponse;
 import com.github.dockerjava.api.model.Container;
 import com.github.dockerjava.api.model.ContainerConfig;
 import com.github.dockerjava.api.model.Event;
@@ -59,13 +60,12 @@ public final class DockerJavaOperations implements DockerOperations {
     }
 
     @Override
-    public @Nullable List<String> getRepoDigests(String sourceId, @Nullable String imageId) {
+    public ImageInspection inspectImage(String sourceId, @Nullable String imageId) {
         try {
-            return sources.require(sourceId)
-                    .client()
-                    .inspectImageCmd(imageId)
-                    .exec()
-                    .getRepoDigests();
+            InspectImageResponse raw =
+                    sources.require(sourceId).client().inspectImageCmd(imageId).exec();
+            List<String> repoDigests = raw.getRepoDigests();
+            return new ImageInspection(repoDigests == null ? List.of() : repoDigests, raw.getOs(), raw.getArch());
         } catch (RuntimeException e) {
             throw translate(e);
         }

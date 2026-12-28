@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.roomelephant.porthole.fleet.ContainerInspection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -42,6 +43,43 @@ class InstalledVersionDetectorTest {
     @Test
     void disagreeingEnvironmentDoesNotHideAgreeingLabel() {
         assertEquals("1.2.3", detect("acme/app:1.2", List.of("VERSION=9.9"), Map.of(OCI_VERSION, "1.2.3")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "lscr.io/linuxserver/transmission:4.1.5, 4.1.5-r0-ls377, 4.1.5",
+        "lscr.io/linuxserver/jellyfin:version-12.4ubu2604, 12.4ubu2604-ls66, 12.4",
+        "nginx:1.25, 1.25.5, 1.25.5",
+        "acme/app:latest, v2.0.1, 2.0.1",
+        // The label describes the Ubuntu base image.
+        "acme/app:4.1.5, 26.04, ",
+        "acme/app:latest, nightly, "
+    })
+    void declaredNumberIgnoresSuffixesButMustAgreeWithNumericTag(String image, String label, String expected) {
+        assertEquals(NumericVersion.tryParse(expected), declared(image, List.of(), Map.of(OCI_VERSION, label)));
+    }
+
+    @Test
+    void environmentNumberWinsOverLabelUnlessItHasNone() {
+        assertEquals(
+                NumericVersion.tryParse("9.0.9"),
+                declared("mongo:latest", List.of("MONGO_VERSION=9.0.9"), Map.of(OCI_VERSION, "26.04")));
+        assertEquals(
+                NumericVersion.tryParse("13.1.2"),
+                declared(
+                        "mariadb:latest",
+                        List.of("MARIADB_VERSION=1:13.1.2+maria~ubu2604"),
+                        Map.of(OCI_VERSION, "13.1.2")));
+    }
+
+    @Test
+    void theTagIsNeverADeclaredNumber() {
+        assertEquals(Optional.empty(), declared("nginx:1.25", List.of(), Map.of()));
+        assertEquals(Optional.empty(), declared("nginx:1.25.3", List.of(), Map.of()));
+    }
+
+    private Optional<NumericVersion> declared(String image, List<String> environment, Map<String, String> labels) {
+        return detector.declaredNumber(new ContainerInspection(image, "id", environment, labels));
     }
 
     private String detect(String image, List<String> environment, Map<String, String> labels) {

@@ -5,6 +5,7 @@ import com.roomelephant.porthole.shared.ImageReference;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.jspecify.annotations.*;
 
 @NullMarked
@@ -32,6 +33,24 @@ public final class InstalledVersionDetector {
         if (labelVersion != null && agrees(labelVersion, tag)) return labelVersion;
 
         return tag;
+    }
+
+    /**
+     * The version number the image states about itself, without suffixes such as a build number. Empty when it states
+     * none, since a tag does not say which version is behind it.
+     */
+    public Optional<NumericVersion> declaredNumber(ContainerInspection inspection) {
+        Optional<ImageReference> reference = ImageReference.tryParse(inspection.image());
+        if (reference.isEmpty()) return Optional.empty();
+        Optional<NumericVersion> tagged =
+                NumericVersion.tryParse(reference.get().tag());
+        return Stream.of(
+                        NumericVersion.leading(getVersionFromEnvVars(
+                                inspection.environment(), reference.get().leafName())),
+                        NumericVersion.leading(getVersionFromLabels(inspection.labels())))
+                .flatMap(Optional::stream)
+                .filter(number -> tagged.isEmpty() || number.refines(tagged.get()))
+                .findFirst();
     }
 
     private static boolean agrees(String version, @Nullable String tag) {

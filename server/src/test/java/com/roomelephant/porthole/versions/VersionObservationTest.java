@@ -23,7 +23,7 @@ class VersionObservationTest {
     @BeforeEach
     void setUp() {
         when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection("nginx:1.0", A, List.of(), Map.of()));
-        when(docker.getRepoDigests("local", A)).thenReturn(List.of("nginx@" + A));
+        when(docker.inspectImage("local", A)).thenReturn(new ImageInspection(List.of("nginx@" + A), "linux", "arm64"));
     }
 
     private ManifestEvidence manifest(boolean changed) {
@@ -104,7 +104,7 @@ class VersionObservationTest {
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true), unavailable());
         var first = service.resolve(KEY, null);
         when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection("nginx:1.0", B, List.of(), Map.of()));
-        when(docker.getRepoDigests("local", B)).thenReturn(List.of("nginx@" + A));
+        when(docker.inspectImage("local", B)).thenReturn(new ImageInspection(List.of("nginx@" + A), "linux", "arm64"));
         assertEquals(
                 new VersionInfo("1.0", null, false), service.resolve(KEY, first).toVersionInfo());
     }
@@ -118,7 +118,8 @@ class VersionObservationTest {
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true), unavailable());
         var first = service.resolve(KEY, null);
         when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection("nginx:1.0", null, List.of(), Map.of()));
-        when(docker.getRepoDigests("local", null)).thenReturn(List.of("nginx@" + A));
+        when(docker.inspectImage("local", null))
+                .thenReturn(new ImageInspection(List.of("nginx@" + A), "linux", "arm64"));
         assertFalse(service.resolve(KEY, first).toVersionInfo().updateAvailable());
     }
 
