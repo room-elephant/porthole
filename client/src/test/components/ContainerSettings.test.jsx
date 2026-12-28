@@ -188,7 +188,7 @@ describe('ContainerSettings', () => {
   });
 
   it('shows Up to date with the running version', () => {
-    const version = { currentVersion: '1.2', latestVersion: '1.2', updateAvailable: false };
+    const version = { currentVersion: '1.2', latestVersion: '1.2', update: null };
     render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, version }} />);
 
     expect(screen.getByText('Up to date')).toBeInTheDocument();
@@ -197,13 +197,33 @@ describe('ContainerSettings', () => {
   });
 
   it('shows Running and Latest when an update exists', () => {
-    const version = { currentVersion: '4.0.5', latestVersion: '4.0.6', updateAvailable: true };
+    const version = { currentVersion: '4.0.5', latestVersion: '4.0.6', update: 'NEWER_VERSION' };
     render(<ContainerSettings {...defaultProps} showUpdate container={{ ...defaultProps.container, version }} />);
 
     expect(screen.getByText('Update available')).toBeInTheDocument();
     expect(screen.getByText('4.0.5')).toBeInTheDocument();
     expect(screen.getByText('4.0.6')).toBeInTheDocument();
     expect(screen.getByText('Latest')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['REBUILT', 'Same version, rebuilt image'],
+    ['CHANGED', 'The image behind this tag was updated'],
+  ])('explains a %s image instead of naming a latest version', (update, note) => {
+    const version = { currentVersion: '4.1.5', latestVersion: null, update };
+    render(<ContainerSettings {...defaultProps} showUpdate container={{ ...defaultProps.container, version }} />);
+
+    expect(screen.getByText('Update available')).toBeInTheDocument();
+    expect(screen.getByText('4.1.5')).toBeInTheDocument();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.queryByText('Latest')).not.toBeInTheDocument();
+  });
+
+  it('shows no note for a newer version', () => {
+    const version = { currentVersion: '4.0.5', latestVersion: '4.0.6', update: 'NEWER_VERSION' };
+    const { container: root } = render(<ContainerSettings {...defaultProps} showUpdate container={{ ...defaultProps.container, version }} />);
+
+    expect(root.ownerDocument.querySelector('.version-note')).toBeNull();
   });
 
   it('says Version unknown without version info', () => {
@@ -214,7 +234,7 @@ describe('ContainerSettings', () => {
   });
 
   it('says Version unknown when the latest version cannot be resolved', () => {
-    const version = { currentVersion: '1.2', latestVersion: null, updateAvailable: false };
+    const version = { currentVersion: '1.2', latestVersion: null, update: null };
     render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, version }} />);
 
     expect(screen.getByText('Version unknown')).toBeInTheDocument();

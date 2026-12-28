@@ -1088,6 +1088,12 @@ input:checked + .toggle-slider::before {
   font-weight: 500;
 }
 
+.version-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 .update-toggle {
   position: relative;
   display: flex;
