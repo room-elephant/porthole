@@ -11,8 +11,7 @@ public interface DockerOperations {
 
     ContainerInspection inspectContainer(ContainerKey key);
 
-    @Nullable
-    List<String> getRepoDigests(String sourceId, @Nullable String imageId);
+    ImageInspection inspectImage(String sourceId, @Nullable String imageId);
 
     /** Streams the source's container events until the returned handle is closed or the stream ends. */
     AutoCloseable watchContainerEvents(String sourceId, ContainerEventListener listener);

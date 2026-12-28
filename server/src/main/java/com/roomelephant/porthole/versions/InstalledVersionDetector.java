@@ -5,16 +5,20 @@ import com.roomelephant.porthole.shared.ImageReference;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.jspecify.annotations.*;
 
 @NullMarked
 public final class InstalledVersionDetector {
     private static final String LABEL_OCI_IMAGE_VERSION = "org.opencontainers.image.version";
     private static final String LABEL_IMAGE_VERSION = "version";
+    /** A tag of this many numbers, such as 1.25, moves from patch to patch. */
+    private static final int SHORT_TAG = 2;
 
     /**
      * Prefers what the image says about itself, unless its tag is a version and the image says something else: images
-     * inherit version metadata from their base image.
+     * inherit version metadata from their base image. A build of a more precise version than the tag, such as 1.25.3-r1
+     * for 1.25, gives that version without the build.
      */
     public @Nullable String detect(ContainerInspection inspection) {
         String imageFull = inspection.image();
@@ -31,7 +35,37 @@ public final class InstalledVersionDetector {
         String labelVersion = getVersionFromLabels(inspection.labels());
         if (labelVersion != null && agrees(labelVersion, tag)) return labelVersion;
 
-        return tag;
+        Optional<NumericVersion> tagged = NumericVersion.tryParse(tag);
+        return declared(inspection)
+                .filter(version -> !tagged.equals(Optional.of(version.number())))
+                .map(DeclaredVersion::display)
+                .orElse(tag);
+    }
+
+    /**
+     * The version the image states about itself, which may carry a suffix. Empty when it states none, or only repeats a
+     * tag such as 1.25: neither says which patch is behind the tag.
+     */
+    public Optional<DeclaredVersion> declared(ContainerInspection inspection) {
+        Optional<ImageReference> reference = ImageReference.tryParse(inspection.image());
+        if (reference.isEmpty()) return Optional.empty();
+        Optional<NumericVersion> tagged =
+                NumericVersion.tryParse(reference.get().tag());
+        // A tag such as 1.25-alpine is as short as 1.25.
+        Optional<NumericVersion> started =
+                NumericVersion.leading(reference.get().tag());
+        return Stream.of(
+                        DeclaredVersion.tryParse(getVersionFromEnvVars(
+                                inspection.environment(), reference.get().leafName())),
+                        DeclaredVersion.tryParse(getVersionFromLabels(inspection.labels())))
+                .flatMap(Optional::stream)
+                .filter(version -> tagged.isEmpty() || version.number().refines(tagged.get()))
+                .filter(version -> started.isEmpty() || !repeatsShortTag(version.number(), started.get()))
+                .findFirst();
+    }
+
+    private static boolean repeatsShortTag(NumericVersion version, NumericVersion tagged) {
+        return tagged.components().size() <= SHORT_TAG && version.equals(tagged);
     }
 
     private static boolean agrees(String version, @Nullable String tag) {

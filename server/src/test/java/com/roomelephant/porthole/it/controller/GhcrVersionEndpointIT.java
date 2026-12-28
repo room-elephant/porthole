@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roomelephant.porthole.it.infra.IntegrationTestBase;
 import com.roomelephant.porthole.shared.ImageReference;
+import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionInfo;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
@@ -78,12 +79,12 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         var version = fetchVersion(fixture);
         assertThat(version.currentVersion()).isEqualTo(INSTALLED);
         assertThat(version.latestVersion()).isEqualTo("2.0.0");
-        assertThat(version.updateAvailable()).isTrue();
+        assertThat(version.update()).isEqualTo(UpdateKind.NEWER_VERSION);
     }
 
     @ParameterizedTest
-    @CsvSource({"same,true,false", "different,true,true", "different,false,false"})
-    void ghcrWarningsRequireComparableManifestEvidence(String remote, boolean compatible, boolean expected) {
+    @CsvSource({"same,true,", "different,true,CHANGED", "different,false,"})
+    void ghcrWarningsRequireComparableManifestEvidence(String remote, boolean compatible, UpdateKind expected) {
         auth();
         wireMockClient()
                 .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100"))
@@ -92,12 +93,12 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         if (!remote.equals("same")) {
             manifest(digest, digest, compatible ? INDEX : "application/vnd.oci.image.manifest.v1+json");
         }
-        assertThat(fetchVersion(fixture).updateAvailable()).isEqualTo(expected);
+        assertThat(fetchVersion(fixture).update()).isEqualTo(expected);
     }
 
     @Test
     void pinnedGhcrImageNeverContactsAnyRegistry() {
-        assertThat(fetchVersion(pinned).updateAvailable()).isFalse();
+        assertThat(fetchVersion(pinned).update()).isNull();
         assertThat(wireMockClient().getAllServeEvents().stream()
                         .filter(event -> event.getRequest().getUrl().contains(REPOSITORY)))
                 .isEmpty();

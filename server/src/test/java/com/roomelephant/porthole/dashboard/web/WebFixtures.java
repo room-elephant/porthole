@@ -8,6 +8,7 @@ import com.roomelephant.porthole.dashboard.ResolvedEndpoint;
 import com.roomelephant.porthole.entries.EntryRef.ContainerRef;
 import com.roomelephant.porthole.entries.EntryRef.LinkRef;
 import com.roomelephant.porthole.entries.Icon;
+import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionInfo;
 import java.util.List;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -39,7 +40,7 @@ final class WebFixtures {
                         "running",
                         "Up 2 hours",
                         false,
-                        new VersionInfo("4.0.1", "4.0.2", true)));
+                        new VersionInfo("4.0.1", "4.0.2", UpdateKind.NEWER_VERSION)));
     }
 
     static DashboardEntry router() {

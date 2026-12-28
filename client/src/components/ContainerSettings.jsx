@@ -187,9 +187,16 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
     );
 }
 
+const UPDATE_NOTES = {
+    REBUILT: 'Same version, rebuilt image',
+    CHANGED: 'The image behind this tag was updated',
+};
+
 function ImageCard({ container }) {
     const { version } = container;
-    const updateAvailable = Boolean(version?.updateAvailable);
+    const updateAvailable = Boolean(version?.update);
+    const newerVersion = version?.update === 'NEWER_VERSION';
+    const note = UPDATE_NOTES[version?.update];
     const versionKnown = Boolean(version) && version.latestVersion != null;
 
     return (
@@ -206,12 +213,12 @@ function ImageCard({ container }) {
             </div>
             <div className="image-card-body">
                 <span className="image-name">{container.image}</span>
-                <div className={`version-row ${updateAvailable ? 'version-row--update' : ''}`}>
+                <div className={`version-row ${newerVersion ? 'version-row--update' : ''}`}>
                     <div className="version-box">
                         <span className="version-label">Running</span>
                         <span className="version-value">{version?.currentVersion || 'unknown'}</span>
                     </div>
-                    {updateAvailable && (
+                    {newerVersion && (
                         <>
                             <ArrowRight size={18} className="version-arrow" aria-hidden="true" />
                             <div className="version-box version-box--latest">
@@ -221,6 +228,7 @@ function ImageCard({ container }) {
                         </>
                     )}
                 </div>
+                {note && <p className="version-note">{note}</p>}
             </div>
         </div>
     );

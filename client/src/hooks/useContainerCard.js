@@ -28,7 +28,7 @@ export const useContainerCard = (container, { sourceOnline = true, sourceName, o
   // Lives in the card, not the dialog, so a save continues after the dialog closes.
   const icon = useContainerIcon(container);
   const name = useContainerName(container);
-  const showUpdate = Boolean(prefs.checkUpdates && container.version?.updateAvailable);
+  const showUpdate = Boolean(prefs.checkUpdates && container.version?.update);
   const status = containerStatus(container, { sourceOnline, showUpdate });
 
   const openSettings = useCallback(() => {

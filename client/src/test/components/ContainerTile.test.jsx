@@ -24,7 +24,7 @@ const renderWithQuery = (ui) => {
 
 const settingsName = 'Test Container settings';
 const openSettings = () => fireEvent.click(screen.getByRole('button', { name: settingsName }));
-const update = { currentVersion: '1.0', latestVersion: '2.0', updateAvailable: true };
+const update = { currentVersion: '1.0', latestVersion: '2.0', update: 'NEWER_VERSION' };
 const dot = () => document.querySelector('.status-dot');
 const tile = () => document.querySelector('.tile');
 
@@ -304,10 +304,25 @@ describe('ContainerTile', () => {
       expect(dot()).toHaveAttribute('title', 'Running');
     });
 
-    it.each([null, { currentVersion: '1.0', latestVersion: '1.0', updateAvailable: false }])('shows no badge for version %s', version => {
+    it.each([null, { currentVersion: '1.0', latestVersion: '1.0', update: null }])('shows no badge for version %s', version => {
       renderWithQuery(<ContainerTile container={createMockContainer({ version })} />);
       expect(screen.queryByTitle('Update available')).not.toBeInTheDocument();
       expect(screen.queryByText('Update')).not.toBeInTheDocument();
+    });
+
+    it.each(['NEWER_VERSION', 'REBUILT', 'CHANGED'])('shows the same badge for a %s update', kind => {
+      renderWithQuery(<ContainerTile container={createMockContainer({ version: { ...update, update: kind } })} />);
+      expect(screen.getByTitle('Update available')).toHaveClass('update-badge');
+    });
+
+    it('refreshes open settings when only the kind of update changes', () => {
+      const version = { currentVersion: '1.0', latestVersion: null, update: 'CHANGED' };
+      const container = createMockContainer({ version });
+      const view = renderWithQuery(<ContainerTile container={container} />);
+      openSettings();
+      expect(screen.getByText('The image behind this tag was updated')).toBeInTheDocument();
+      view.rerender(<ContainerTile container={{ ...container, version: { ...version, update: 'REBUILT' } }} />);
+      expect(screen.getByText('Same version, rebuilt image')).toBeInTheDocument();
     });
 
     it('rerenders new embedded results when other container metadata is unchanged', () => {
@@ -317,7 +332,7 @@ describe('ContainerTile', () => {
       const updated = { ...container, version: update };
       view.rerender(<ContainerTile container={updated} />);
       expect(screen.getByTitle('Update available')).toBeInTheDocument();
-      view.rerender(<ContainerTile container={{ ...updated, version: { ...update, updateAvailable: false } }} />);
+      view.rerender(<ContainerTile container={{ ...updated, version: { ...update, update: null } }} />);
       expect(screen.queryByTitle('Update available')).not.toBeInTheDocument();
     });
 

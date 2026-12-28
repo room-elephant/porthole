@@ -79,8 +79,7 @@ class DashboardControllerTest {
                         .value("4.0.1"))
                 .andExpect(
                         jsonPath("$.entries[0].container.version.latestVersion").value("4.0.2"))
-                .andExpect(jsonPath("$.entries[0].container.version.updateAvailable")
-                        .value(true))
+                .andExpect(jsonPath("$.entries[0].container.version.update").value("NEWER_VERSION"))
                 .andExpect(jsonPath("$.entries[1].id").value(WebFixtures.ROUTER.id()))
                 .andExpect(jsonPath("$.entries[1].kind").value("link"))
                 .andExpect(jsonPath("$.entries[1].icon.url").value("/api/icons/" + UPLOAD))

@@ -36,7 +36,7 @@ describe('ContainerChip', () => {
   });
 
   describe('update badge', () => {
-    const version = { currentVersion: '1.0', latestVersion: '2.0', updateAvailable: true };
+    const version = { currentVersion: '1.0', latestVersion: '2.0', update: 'NEWER_VERSION' };
 
     it('shows a badge after the name instead of a word and announces it', () => {
       renderWithQuery(<ContainerChip container={headless({ version })} />);

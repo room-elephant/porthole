@@ -618,5 +618,16 @@ components:
           type:
           - string
           - "null"
-        updateAvailable:
-          type: boolean
+          description: "Version to update to, or the highest known one when there\
+            \ is no update; null when unknown, and for an update other than NEWER_VERSION"
+        update:
+          type:
+          - string
+          - "null"
+          description: "What the available update is: a newer version, the same version\
+            \ rebuilt, or a changed image whose version is unknown, lower or not comparable;\
+            \ null when there is none"
+          enum:
+          - NEWER_VERSION
+          - REBUILT
+          - CHANGED

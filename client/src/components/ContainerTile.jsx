@@ -82,7 +82,7 @@ export default memo(ContainerTile, (prevProps, nextProps) => {
         prev.hasWebUi === next.hasWebUi &&
         prev.version?.currentVersion === next.version?.currentVersion &&
         prev.version?.latestVersion === next.version?.latestVersion &&
-        prev.version?.updateAvailable === next.version?.updateAvailable &&
+        prev.version?.update === next.version?.update &&
         arraysEqual(prev.endpoints, next.endpoints)
     );
 });

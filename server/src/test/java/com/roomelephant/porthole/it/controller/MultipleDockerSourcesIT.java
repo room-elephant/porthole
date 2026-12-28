@@ -12,9 +12,13 @@ import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.DashboardView.SourceView;
 import com.roomelephant.porthole.it.infra.NoNewHints;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
+import com.roomelephant.porthole.versions.UpdateKind;
+import com.roomelephant.porthole.versions.VersionInfo;
 import java.time.Duration;
 import java.util.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.web.client.RestTemplate;
 
 class MultipleDockerSourcesIT {
@@ -74,7 +78,10 @@ class MultipleDockerSourcesIT {
                 .willReturn(okJson("{\"Id\":\"same-id\",\"Image\":\"image-" + source
                         + "\",\"Config\":{\"Image\":\"nginx:latest\",\"Env\":[\"NGINX_VERSION=" + version + "\"]}}")));
         docker.stubFor(get(urlPathMatching("/(?:v[0-9.]+/)?images/image-" + source + "/json"))
-                .willReturn(okJson("{\"Id\":\"image-" + source + "\",\"RepoDigests\":[\"nginx@" + digest + "\"]}")));
+                .willReturn(okJson("{\"Id\":\"image-" + source + "\",\"RepoDigests\":[\"nginx@" + digest
+                        + "\"],\"Os\":\"linux\",\"Architecture\":\"arm64\",\"Config\":{\"Env\":[\"NGINX_VERSION="
+                        + version
+                        + "\"]}}")));
     }
 
     private DashboardView inventory() {
@@ -110,13 +117,41 @@ class MultipleDockerSourcesIT {
             var containers = inventory().containers();
             assertThat(containers).allSatisfy(c -> assertThat(c.version()).isNotNull());
             assertThat(containers.get(0).version().currentVersion()).isEqualTo("1.0");
-            assertThat(containers.get(0).version().updateAvailable()).isTrue();
+            assertThat(containers.get(0).version().update()).isEqualTo(UpdateKind.CHANGED);
             assertThat(containers.get(1).version().currentVersion()).isEqualTo("2.0");
-            assertThat(containers.get(1).version().updateAvailable()).isFalse();
+            assertThat(containers.get(1).version().update()).isNull();
         });
         walker.verify(getRequestedFor(urlPathMatching("/(?:v[0-9.]+/)?images/image-walker/json")));
         mike.verify(getRequestedFor(urlPathMatching("/(?:v[0-9.]+/)?images/image-mike/json")));
         registry.verify(1, getRequestedFor(urlPathEqualTo("/v2/library/nginx/tags/list")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1.0, , REBUILT", "2.0, 2.0, NEWER_VERSION", ", , CHANGED"})
+    @NoNewHints
+    void aMovedTagSaysWhatIsBehindIt(String replacement, String latest, UpdateKind expected) {
+        String child = "sha256:" + "c".repeat(64);
+        String config = "sha256:" + "d".repeat(64);
+        registry.stubFor(
+                get(urlPathEqualTo("/v2/library/nginx/tags/list")).willReturn(okJson("{\"tags\":[\"1.0\",\"2.0\"]}")));
+        registry.stubFor(get(urlEqualTo("/v2/library/nginx/manifests/" + B))
+                .withHeader("Authorization", equalTo("Bearer test"))
+                .willReturn(okJson("{\"manifests\":[{\"digest\":\"" + child
+                        + "\",\"platform\":{\"os\":\"linux\",\"architecture\":\"arm64\"}}]}")));
+        registry.stubFor(get(urlEqualTo("/v2/library/nginx/manifests/" + child))
+                .willReturn(okJson("{\"config\":{\"digest\":\"" + config + "\"}}")));
+        registry.stubFor(get(urlEqualTo("/v2/library/nginx/blobs/" + config))
+                .willReturn(replacement == null ? serverError() : temporaryRedirect("/storage/config")));
+        registry.stubFor(get(urlEqualTo("/storage/config"))
+                .willReturn(okJson("{\"config\":{\"Env\":[\"NGINX_VERSION=" + replacement + "\"]}}")));
+
+        http.postForEntity(app.baseUrl() + "/api/version-checks", null, String.class);
+
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            registry.verify(moreThanOrExactly(1), getRequestedFor(urlEqualTo("/v2/library/nginx/blobs/" + config)));
+            assertThat(inventory().containers().getFirst().version())
+                    .isEqualTo(new VersionInfo("1.0", latest, expected));
+        });
     }
 
     @Test

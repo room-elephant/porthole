@@ -6,11 +6,16 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.roomelephant.porthole.shared.ImageReference;
 import com.roomelephant.porthole.versions.*;
+import java.net.URI;
 import java.time.Clock;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.*;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -94,6 +99,156 @@ class DistributionClientTest {
                         .header("Content-Type", "not-a-media-type")
                         .header("Docker-Content-Digest", DIGEST));
         assertInstanceOf(RegistryLookup.Unavailable.class, client.readManifest(IMAGE, "latest"));
+        server.verify();
+    }
+
+    private static final String CHILD = "sha256:" + "c".repeat(64);
+    private static final String CONFIG = "sha256:" + "d".repeat(64);
+    private static final String MANIFEST = "{\"config\":{\"digest\":\"" + CONFIG + "\"}}";
+    private static final String IMAGE_CONFIG =
+            "{\"config\":{\"Env\":[\"APP_VERSION=2.0\"],\"Labels\":{\"version\":\"2.0\"}}}";
+    private static final RegistryLookup<ImageMetadata> METADATA =
+            new RegistryLookup.Available<>(new ImageMetadata(List.of("APP_VERSION=2.0"), Map.of("version", "2.0")));
+
+    private static String index(String... entries) {
+        return "{\"manifests\":[" + String.join(",", entries) + "]}";
+    }
+
+    private static String entry(String digest, String os, String architecture) {
+        return "{\"digest\":\"%s\",\"platform\":{\"os\":\"%s\",\"architecture\":\"%s\"}}"
+                .formatted(digest, os, architecture);
+    }
+
+    private void manifest(String digest, String body) {
+        server.expect(requestTo("https://registry/acme/app/manifests/" + digest))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer test"))
+                .andRespond(withSuccess(body, MediaType.parseMediaType("application/vnd.oci.image.index.v1+json")));
+    }
+
+    private org.springframework.test.web.client.ResponseActions blob() {
+        return server.expect(requestTo("https://registry/acme/app/blobs/" + CONFIG))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer test"));
+    }
+
+    private RegistryLookup<ImageMetadata> readImage() {
+        return switch (client.readConfigDigest(IMAGE, DIGEST, "linux", "arm64")) {
+            case RegistryLookup.Available<Optional<String>>(Optional<String> config) ->
+                client.readConfig(IMAGE, config.orElseThrow());
+            default -> new RegistryLookup.Unavailable<>("no config digest");
+        };
+    }
+
+    @Test
+    void readsTheConfigOfTheMatchingPlatform() {
+        auth();
+        manifest(
+                DIGEST,
+                index(
+                        entry("sha256:" + "e".repeat(64), "linux", "amd64"),
+                        entry(CHILD, "linux", "arm64"),
+                        entry("sha256:" + "f".repeat(64), "unknown", "unknown")));
+        manifest(CHILD, MANIFEST);
+        blob().andRespond(withSuccess(IMAGE_CONFIG, MediaType.APPLICATION_OCTET_STREAM));
+        assertEquals(METADATA, readImage());
+        server.verify();
+    }
+
+    @Test
+    void readsTheConfigOfASingleImage() {
+        auth();
+        manifest(DIGEST, MANIFEST);
+        blob().andRespond(withSuccess(IMAGE_CONFIG, MediaType.APPLICATION_OCTET_STREAM));
+        assertEquals(METADATA, readImage());
+        server.verify();
+    }
+
+    @Test
+    void anIndexWithoutTheInstalledPlatformHasNoConfig() {
+        auth();
+        manifest(DIGEST, index(entry(CHILD, "linux", "amd64"), "{\"digest\":\"" + CHILD + "\"}"));
+        assertEquals(
+                new RegistryLookup.Available<>(Optional.empty()),
+                client.readConfigDigest(IMAGE, DIGEST, "linux", "arm64"));
+        server.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{}",
+                "{\"config\":null}",
+                "{\"config\":{\"Env\":null,\"Labels\":null}}",
+                "{\"config\":{\"Env\":[1],\"Labels\":{\"version\":2}}}"
+            })
+    void aConfigWithoutMetadataStatesNothing(String config) {
+        auth();
+        manifest(DIGEST, MANIFEST);
+        blob().andRespond(withSuccess(config, MediaType.APPLICATION_OCTET_STREAM));
+        assertEquals(new RegistryLookup.Available<>(new ImageMetadata(List.of(), Map.of())), readImage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not json", "{}", "[]", "{\"config\":{\"digest\":\"../../secret\"}}"})
+    void aMalformedManifestIsUnavailable(String body) {
+        auth();
+        manifest(DIGEST, body);
+        assertInstanceOf(RegistryLookup.Unavailable.class, readImage());
+    }
+
+    @Test
+    void aMalformedConfigIsUnavailable() {
+        auth();
+        manifest(DIGEST, MANIFEST);
+        blob().andRespond(withSuccess("not json", MediaType.APPLICATION_OCTET_STREAM));
+        assertInstanceOf(RegistryLookup.Unavailable.class, readImage());
+    }
+
+    @Test
+    void aRedirectToAnotherHostDoesNotCarryTheToken() {
+        auth();
+        manifest(DIGEST, MANIFEST);
+        blob().andRespond(withStatus(HttpStatus.TEMPORARY_REDIRECT)
+                .location(URI.create("https://storage/blob?signature=a%2Fb")));
+        server.expect(requestTo("https://storage/blob?signature=a%2Fb"))
+                .andExpect(headerDoesNotExist(HttpHeaders.AUTHORIZATION))
+                .andRespond(withSuccess(IMAGE_CONFIG, MediaType.APPLICATION_OCTET_STREAM));
+        assertEquals(METADATA, readImage());
+        server.verify();
+    }
+
+    @Test
+    void aRedirectWithinTheRegistryKeepsTheToken() {
+        auth();
+        manifest(DIGEST, MANIFEST);
+        blob().andRespond(withStatus(HttpStatus.TEMPORARY_REDIRECT).location(URI.create("/moved")));
+        server.expect(requestTo("https://registry/moved"))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer test"))
+                .andRespond(withSuccess(IMAGE_CONFIG, MediaType.APPLICATION_OCTET_STREAM));
+        assertEquals(METADATA, readImage());
+        server.verify();
+    }
+
+    @Test
+    void anInsecureOrMissingRedirectTargetIsUnavailable() {
+        auth();
+        manifest(DIGEST, MANIFEST);
+        blob().andRespond(withStatus(HttpStatus.TEMPORARY_REDIRECT).location(URI.create("http://storage/blob")));
+        manifest(DIGEST, MANIFEST);
+        blob().andRespond(withStatus(HttpStatus.TEMPORARY_REDIRECT));
+        assertInstanceOf(RegistryLookup.Unavailable.class, readImage());
+        assertInstanceOf(RegistryLookup.Unavailable.class, readImage());
+        server.verify();
+    }
+
+    @Test
+    void aSecondRedirectIsUnavailable() {
+        auth();
+        manifest(DIGEST, MANIFEST);
+        blob().andRespond(withStatus(HttpStatus.TEMPORARY_REDIRECT).location(URI.create("https://storage/blob")));
+        server.expect(requestTo("https://storage/blob"))
+                .andRespond(withStatus(HttpStatus.TEMPORARY_REDIRECT).location(URI.create("https://other/blob")));
+        assertInstanceOf(RegistryLookup.Unavailable.class, readImage());
         server.verify();
     }
 }

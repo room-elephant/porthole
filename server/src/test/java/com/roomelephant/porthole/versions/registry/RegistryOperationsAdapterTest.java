@@ -7,6 +7,7 @@ import com.roomelephant.porthole.versions.*;
 import java.time.Duration;
 import java.util.*;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class RegistryOperationsAdapterTest {
@@ -118,6 +119,66 @@ class RegistryOperationsAdapterTest {
     }
 
     @Test
+    void anImageIsReadOncePerDigestAndPlatform() {
+        var hub = new Provider("docker.io", List.of());
+        var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE, clock::get);
+        adapter.readImage(ref("nginx"), B, "linux", "arm64");
+        clock.addAndGet(Duration.ofDays(30).toNanos());
+        adapter.invalidateCache();
+        assertEquals(hub.image, adapter.readImage(ref("nginx:1.25"), B, "linux", "arm64"));
+        assertEquals(1, hub.images);
+        adapter.readImage(ref("nginx"), B, "linux", "amd64");
+        adapter.readImage(ref("nginx"), A, "linux", "arm64");
+        assertEquals(3, hub.images);
+    }
+
+    @Test
+    void aFailedImageReadIsSharedForAMinuteUnlessInvalidated() {
+        var hub = new Provider("docker.io", List.of());
+        hub.configDigest = new RegistryLookup.Unavailable<>("offline");
+        var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE, clock::get);
+        adapter.readImage(ref("nginx"), B, "linux", "arm64");
+        clock.addAndGet(Duration.ofSeconds(59).toNanos());
+        adapter.readImage(ref("nginx"), B, "linux", "arm64");
+        assertEquals(1, hub.images);
+        clock.addAndGet(Duration.ofSeconds(2).toNanos());
+        adapter.readImage(ref("nginx"), B, "linux", "arm64");
+        assertEquals(2, hub.images);
+        adapter.invalidateCache();
+        adapter.readImage(ref("nginx"), B, "linux", "arm64");
+        assertEquals(3, hub.images);
+        assertInstanceOf(
+                RegistryLookup.Unsupported.class, adapter.readImage(ref("quay.io/acme/app"), B, "linux", "arm64"));
+    }
+
+    @Test
+    void aFailingConfigReadDoesNotRepeatTheManifestReads() {
+        var hub = new Provider("docker.io", List.of());
+        var read = hub.image;
+        hub.image = new RegistryLookup.Unavailable<>("offline");
+        var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE, clock::get);
+        assertEquals(hub.image, adapter.readImage(ref("nginx"), B, "linux", "arm64"));
+        clock.addAndGet(Duration.ofHours(1).toNanos());
+        hub.image = read;
+        assertEquals(read, adapter.readImage(ref("nginx"), B, "linux", "arm64"));
+        assertEquals(1, hub.images);
+        assertEquals(2, hub.configs);
+    }
+
+    @Test
+    void anImageWithoutTheInstalledPlatformStatesNothing() {
+        var hub = new Provider("docker.io", List.of());
+        hub.configDigest = new RegistryLookup.Available<>(Optional.empty());
+        var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE);
+        assertEquals(
+                new RegistryLookup.Available<>(new ImageMetadata(List.of(), Map.of())),
+                adapter.readImage(ref("nginx"), B, "linux", "arm64"));
+        hub.configDigest = new RegistryLookup.Missing<>();
+        assertInstanceOf(RegistryLookup.Missing.class, adapter.readImage(ref("nginx"), A, "linux", "arm64"));
+        assertEquals(0, hub.configs);
+    }
+
+    @Test
     void unsupportedPinsAndAmbiguousProvidersAreExplicit() {
         var hub = new Provider("docker.io", List.of());
         var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE);
@@ -144,6 +205,11 @@ class RegistryOperationsAdapterTest {
         private RegistryLookup<TagCatalogue> result;
         private int catalogues;
         private int manifests;
+        private int images;
+        private int configs;
+        private RegistryLookup<Optional<String>> configDigest = new RegistryLookup.Available<>(Optional.of(A));
+        private RegistryLookup<ImageMetadata> image =
+                new RegistryLookup.Available<>(new ImageMetadata(List.of(), Map.of("version", "2.0")));
         private String remote = B;
 
         Provider(String registry, List<String> tags) {
@@ -168,6 +234,19 @@ class RegistryOperationsAdapterTest {
             return reference.equals("latest")
                     ? new RegistryLookup.Available<>(new ManifestMetadata(remote, ManifestMetadata.Kind.INDEX))
                     : new RegistryLookup.Missing<>();
+        }
+
+        @Override
+        public RegistryLookup<Optional<String>> readConfigDigest(
+                ImageReference reference, String digest, @Nullable String os, @Nullable String architecture) {
+            images++;
+            return configDigest;
+        }
+
+        @Override
+        public RegistryLookup<ImageMetadata> readConfig(ImageReference reference, String digest) {
+            configs++;
+            return image;
         }
     }
 }

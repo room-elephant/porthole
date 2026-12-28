@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 /** Porthole's numeric dotted tags, including short versions; not full Semantic Versioning. */
 @NullMarked
 public record NumericVersion(List<BigInteger> components) implements Comparable<NumericVersion> {
-    private static final Pattern FORMAT = Pattern.compile("v?\\d++(?:\\.\\d++)++");
+    static final Pattern FORMAT = Pattern.compile("v?\\d++(?:\\.\\d++)++");
 
     private static final BigInteger FIRST_YEAR = BigInteger.valueOf(1900);
 

@@ -1,13 +1,13 @@
 package com.roomelephant.porthole.versions;
 
-import static com.roomelephant.porthole.versions.UpdatePolicy.Decision.NO_UPDATE;
-import static com.roomelephant.porthole.versions.UpdatePolicy.Decision.UPDATE_AVAILABLE;
 import static com.roomelephant.porthole.versions.UpdatePolicy.Evidence.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.roomelephant.porthole.shared.ImageReference;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class UpdatePolicyTest {
     private final UpdatePolicy policy = new UpdatePolicy();
@@ -52,10 +52,37 @@ class UpdatePolicyTest {
 
     @Test
     void independentPositiveEvidenceWins() {
-        assertEquals(UPDATE_AVAILABLE, policy.combine(POSITIVE, INCONCLUSIVE));
-        assertEquals(UPDATE_AVAILABLE, policy.combine(INCONCLUSIVE, POSITIVE));
-        assertEquals(UpdatePolicy.Decision.INCONCLUSIVE, policy.combine(NEGATIVE, INCONCLUSIVE));
-        assertEquals(NO_UPDATE, policy.combine(INAPPLICABLE, NEGATIVE));
+        assertEquals(UpdateKind.NEWER_VERSION, policy.kind(POSITIVE, INCONCLUSIVE, null, null));
+        assertEquals(UpdateKind.CHANGED, policy.kind(INCONCLUSIVE, POSITIVE, null, null));
+        assertNull(policy.kind(NEGATIVE, INCONCLUSIVE, null, null));
+        assertNull(policy.kind(INAPPLICABLE, NEGATIVE, null, null));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "1.25.3, 1.25.5, NEWER_VERSION",
+        "4.1.5, 4.1.5, REBUILT",
+        "4.1, 4.1.0, REBUILT",
+        "4.1.5-r0-ls377, v4.1.5-r1-ls378, REBUILT",
+        "0.11.1-amd64, 0.11.1, REBUILT",
+        "2.0.0+build.5, 2.0.0+build.6, REBUILT",
+        "2.0.0-beta.1, 2.0.0-beta.2, CHANGED",
+        "2.0.0-rc1, 2.0.0, CHANGED",
+        "2.0.0-beta.1, 2.1.0-beta.1, NEWER_VERSION",
+        "1.25.5, 1.25.3, CHANGED",
+        "1.25.3, , CHANGED",
+        ", 1.25.3, CHANGED",
+        ", , CHANGED"
+    })
+    void aChangedImageIsClassifiedByWhatBothImagesDeclare(String running, String replacement, UpdateKind expected) {
+        assertEquals(expected, policy.kind(NEGATIVE, POSITIVE, version(running), version(replacement)));
+        assertEquals(expected, policy.kind(INAPPLICABLE, POSITIVE, version(running), version(replacement)));
+        assertEquals(UpdateKind.NEWER_VERSION, policy.kind(POSITIVE, POSITIVE, version(running), version(replacement)));
+        assertNull(policy.kind(NEGATIVE, NEGATIVE, version(running), version(replacement)));
+    }
+
+    private static DeclaredVersion version(String value) {
+        return DeclaredVersion.tryParse(value).orElse(null);
     }
 
     @Test

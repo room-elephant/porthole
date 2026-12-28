@@ -28,7 +28,7 @@ final class FakeDocker implements DockerOperations {
     }
 
     @Override
-    public @Nullable List<String> getRepoDigests(String sourceId, @Nullable String imageId) {
+    public ImageInspection inspectImage(String sourceId, @Nullable String imageId) {
         throw new UnsupportedOperationException();
     }
 
