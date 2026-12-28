@@ -8,6 +8,8 @@
 
 Porthole serves as the ultimate shortcut page for your self-hosted Docker environment, automatically detecting running applications, their published ports, and Traefik URLs. It centralizes all your services into one beautiful dashboard, ensuring you never have to memorize a port number again.
 
+For a short overview, see the [Porthole page](https://roomelephant.com/projects/porthole/) on roomelephant.com.
+
 It resolves container icons automatically 
 
 ## Features
