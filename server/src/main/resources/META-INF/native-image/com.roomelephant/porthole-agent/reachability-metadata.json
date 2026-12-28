@@ -2130,6 +2130,9 @@
       "type": "com.roomelephant.porthole.versions.RegistryOperations"
     },
     {
+      "type": "com.roomelephant.porthole.versions.UpdateKind"
+    },
+    {
       "type": "com.roomelephant.porthole.versions.VersionInfo",
       "methods": [
         {
@@ -2141,7 +2144,7 @@
           "parameterTypes": []
         },
         {
-          "name": "updateAvailable",
+          "name": "update",
           "parameterTypes": []
         }
       ]
