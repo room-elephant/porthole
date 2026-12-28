@@ -1,6 +1,6 @@
 # Porthole ⚓️
 
-[![Release](https://img.shields.io/github/v/release/room-elephant/porthole)](https://github.com/room-elephant/porthole/releases) [![Docker pulls](https://haul.roomelephant.com/porthole.svg)](https://roomelephant.com/projects/porthole/) [![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-porthole-2496ED?logo=github)](https://github.com/room-elephant/porthole/pkgs/container/porthole) [![License](https://img.shields.io/github/license/room-elephant/porthole)](LICENSE) [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=Room-Elephant_porthole&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Room-Elephant_porthole)
+[![Release](https://img.shields.io/github/v/release/room-elephant/porthole)](https://github.com/room-elephant/porthole/releases) [![Docker pulls](https://haul.roomelephant.com/porthole.svg)](https://github.com/room-elephant/porthole/pkgs/container/porthole) [![License](https://img.shields.io/github/license/room-elephant/porthole)](LICENSE) [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=Room-Elephant_porthole&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=Room-Elephant_porthole)
 
 ![Porthole](docs/images/porthole-full.webp)
 
