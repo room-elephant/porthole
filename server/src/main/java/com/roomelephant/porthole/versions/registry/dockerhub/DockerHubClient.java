@@ -8,6 +8,7 @@ import com.roomelephant.porthole.versions.registry.distribution.DistributionClie
 import java.net.URI;
 import java.time.Duration;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Reads Docker Hub through its registry API. The hub.docker.com tag API refuses anonymous clients after 1000 tags, so
@@ -51,5 +52,11 @@ public final class DockerHubClient implements RegistryClient {
     @Override
     public RegistryLookup<ManifestMetadata> readManifest(ImageReference image, String reference) {
         return distribution.readManifest(image, reference);
+    }
+
+    @Override
+    public RegistryLookup<ImageMetadata> readImage(
+            ImageReference image, String digest, @Nullable String os, @Nullable String architecture) {
+        return distribution.readImage(image, digest, os, architecture);
     }
 }

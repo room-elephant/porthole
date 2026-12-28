@@ -11,16 +11,18 @@ import org.jspecify.annotations.*;
 @NullMarked
 public final class RegistryOperationsAdapter implements RegistryOperations {
     private static final int MANIFEST_ENTRIES = 1_000;
+    private static final int IMAGE_ENTRIES = 1_000;
 
     private final List<RegistryClient> clients;
     /**
-     * How long a failed catalogue and manifest reads are shared. Long enough that containers checked in one run
+     * How long failed catalogue and image reads, and all manifest reads, are shared. Long enough that containers checked in one run
      * (often replicas of one image) share a lookup; short enough that a failure is retried on the next run.
      */
     static final Duration SHARED_LOOKUP = Duration.ofMinutes(1);
 
     private final Cache<String, RegistryLookup<TagCatalogue>> catalogues;
     private final Cache<ManifestKey, RegistryLookup<ManifestMetadata>> manifests;
+    private final Cache<ImageKey, RegistryLookup<ImageMetadata>> images;
 
     public RegistryOperationsAdapter(List<RegistryClient> clients, RegistryProperties.Cache cache) {
         this(clients, cache, Ticker.systemTicker());
@@ -42,6 +44,14 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
                 .ticker(ticker)
                 .maximumSize(MANIFEST_ENTRIES)
                 .expireAfterWrite(Duration.ofNanos(shared))
+                .build();
+        this.images = Caffeine.newBuilder()
+                .ticker(ticker)
+                .maximumSize(IMAGE_ENTRIES)
+                .expireAfter(Expiry.<ImageKey, RegistryLookup<ImageMetadata>>writing(
+                        (_, lookup) -> lookup instanceof RegistryLookup.Available<ImageMetadata>
+                                ? Duration.ofNanos(Long.MAX_VALUE)
+                                : Duration.ofNanos(shared)))
                 .build();
     }
 
@@ -74,6 +84,18 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
         return new ManifestEvidence(tagged, installed);
     }
 
+    // What a digest names never changes, so a successful read is kept, even when the cache is invalidated: these
+    // requests count towards Docker Hub's anonymous pull limit.
+    @Override
+    public RegistryLookup<ImageMetadata> readImage(
+            ImageReference image, String digest, @Nullable String os, @Nullable String architecture) {
+        RegistryClient client = clientFor(image);
+        if (client == null) return new RegistryLookup.Unsupported<>();
+        return images.get(
+                new ImageKey(image.canonicalRepository(), digest, os, architecture),
+                _ -> client.readImage(image, digest, os, architecture));
+    }
+
     private RegistryLookup<ManifestMetadata> readManifest(
             RegistryClient client, ImageReference image, String reference) {
         return manifests.get(
@@ -84,9 +106,16 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
     public void invalidateCache() {
         catalogues.invalidateAll();
         manifests.invalidateAll();
+        images.asMap().values().removeIf(lookup -> !(lookup instanceof RegistryLookup.Available<ImageMetadata>));
     }
 
     private record ManifestKey(String repository, String reference) {}
+
+    private record ImageKey(
+            String repository,
+            String digest,
+            @Nullable String os,
+            @Nullable String architecture) {}
 
     private @Nullable RegistryClient clientFor(ImageReference image) {
         if (!image.isMutable()) return null;
