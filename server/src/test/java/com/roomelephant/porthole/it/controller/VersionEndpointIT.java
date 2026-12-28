@@ -43,8 +43,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
 
     @Test
     void foreignRegistryNeverContactsDockerHub() {
-        assertThat(fetchVersion(testAppContainer.getContainerId()).updateAvailable())
-                .isFalse();
+        assertThat(fetchVersion(testAppContainer.getContainerId()).update()).isNull();
         assertThat(wireMockClient().getAllServeEvents().stream()
                         .filter(event -> event.getRequest().getUrl().contains("/library/pause/")))
                 .isEmpty();
@@ -60,7 +59,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
 
         assertThat(response.currentVersion()).isEqualTo("1.36.1");
         assertThat(response.latestVersion()).isEqualTo("1.37.0");
-        assertThat(response.updateAvailable()).isTrue();
+        assertThat(response.update()).isNotNull();
     }
 
     @Test
@@ -88,7 +87,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
                     .isEmpty();
         assertThat(response.currentVersion()).isEqualTo("1.0");
         assertThat(response.latestVersion()).isNull();
-        assertThat(response.updateAvailable()).isFalse();
+        assertThat(response.update()).isNull();
     }
 
     @Test
@@ -104,7 +103,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
 
         assertThat(response.currentVersion()).isEqualTo(MUTABLE_TAG);
         assertThat(response.latestVersion()).isNull();
-        assertThat(response.updateAvailable()).isFalse();
+        assertThat(response.update()).isNull();
     }
 
     @Test
@@ -120,7 +119,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
 
         assertThat(response.currentVersion()).isEqualTo(MUTABLE_TAG);
         assertThat(response.latestVersion()).isNull();
-        assertThat(response.updateAvailable()).isTrue();
+        assertThat(response.update()).isNotNull();
     }
 
     @Test
@@ -134,7 +133,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
 
         VersionInfo response = fetchVersion(containerId);
 
-        assertThat(response.updateAvailable()).isTrue();
+        assertThat(response.update()).isNotNull();
     }
 
     private String getLocalDigest(String imageName) {

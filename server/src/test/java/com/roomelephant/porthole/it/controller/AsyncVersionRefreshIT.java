@@ -95,8 +95,7 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
         } finally {
             release.countDown();
         }
-        assertThat(fetchCachedVersion(fixture.getContainerId()).updateAvailable())
-                .isTrue();
+        assertThat(fetchCachedVersion(fixture.getContainerId()).update()).isNotNull();
     }
 
     @Test
@@ -132,7 +131,7 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
                                         && e.getStubMapping().getId().equals(failed.getId())))
                         .isTrue());
         assertThat(listedFixture().version().latestVersion()).isEqualTo("3.0.0");
-        assertThat(listedFixture().version().updateAvailable()).isTrue();
+        assertThat(listedFixture().version().update()).isNotNull();
     }
 
     private ContainerView listedFixture() {

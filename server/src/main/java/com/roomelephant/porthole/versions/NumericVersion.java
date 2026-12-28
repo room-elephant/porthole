@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -44,6 +45,11 @@ public record NumericVersion(List<BigInteger> components) implements Comparable<
     /** Whether the version starts with a year, as in 2021.11.18. */
     boolean isDated() {
         return components.getFirst().compareTo(FIRST_YEAR) >= 0;
+    }
+
+    @Override
+    public String toString() {
+        return components.stream().map(BigInteger::toString).collect(Collectors.joining("."));
     }
 
     @Override

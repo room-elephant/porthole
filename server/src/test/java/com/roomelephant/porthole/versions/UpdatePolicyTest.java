@@ -1,13 +1,13 @@
 package com.roomelephant.porthole.versions;
 
-import static com.roomelephant.porthole.versions.UpdatePolicy.Decision.NO_UPDATE;
-import static com.roomelephant.porthole.versions.UpdatePolicy.Decision.UPDATE_AVAILABLE;
 import static com.roomelephant.porthole.versions.UpdatePolicy.Evidence.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.roomelephant.porthole.shared.ImageReference;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class UpdatePolicyTest {
     private final UpdatePolicy policy = new UpdatePolicy();
@@ -52,10 +52,31 @@ class UpdatePolicyTest {
 
     @Test
     void independentPositiveEvidenceWins() {
-        assertEquals(UPDATE_AVAILABLE, policy.combine(POSITIVE, INCONCLUSIVE));
-        assertEquals(UPDATE_AVAILABLE, policy.combine(INCONCLUSIVE, POSITIVE));
-        assertEquals(UpdatePolicy.Decision.INCONCLUSIVE, policy.combine(NEGATIVE, INCONCLUSIVE));
-        assertEquals(NO_UPDATE, policy.combine(INAPPLICABLE, NEGATIVE));
+        assertEquals(UpdateKind.NEWER_VERSION, policy.kind(POSITIVE, INCONCLUSIVE, null, null));
+        assertEquals(UpdateKind.CHANGED, policy.kind(INCONCLUSIVE, POSITIVE, null, null));
+        assertNull(policy.kind(NEGATIVE, INCONCLUSIVE, null, null));
+        assertNull(policy.kind(INAPPLICABLE, NEGATIVE, null, null));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "1.25.3, 1.25.5, NEWER_VERSION",
+        "4.1.5, 4.1.5, REBUILT",
+        "4.1, 4.1.0, REBUILT",
+        "1.25.5, 1.25.3, CHANGED",
+        "1.25.3, , CHANGED",
+        ", 1.25.3, CHANGED",
+        ", , CHANGED"
+    })
+    void aChangedImageIsClassifiedByWhatBothImagesDeclare(String running, String replacement, UpdateKind expected) {
+        assertEquals(expected, policy.kind(NEGATIVE, POSITIVE, number(running), number(replacement)));
+        assertEquals(expected, policy.kind(INAPPLICABLE, POSITIVE, number(running), number(replacement)));
+        assertEquals(UpdateKind.NEWER_VERSION, policy.kind(POSITIVE, POSITIVE, number(running), number(replacement)));
+        assertNull(policy.kind(NEGATIVE, NEGATIVE, number(running), number(replacement)));
+    }
+
+    private static NumericVersion number(String value) {
+        return NumericVersion.tryParse(value).orElse(null);
     }
 
     @Test

@@ -18,6 +18,7 @@ import com.roomelephant.porthole.fleet.ContainerSnapshot;
 import com.roomelephant.porthole.fleet.SelfContainer;
 import com.roomelephant.porthole.fleet.Source;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
+import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionChecks;
 import com.roomelephant.porthole.versions.VersionInfo;
 import java.time.Duration;
@@ -304,7 +305,7 @@ class DashboardProjectorTest {
 
     @Test
     void versionLookedUpBySourceAndContainerId() {
-        VersionInfo version = new VersionInfo("1.0", "1.1", true);
+        VersionInfo version = new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION);
 
         Dashboard dashboard = projector.project(
                 7,

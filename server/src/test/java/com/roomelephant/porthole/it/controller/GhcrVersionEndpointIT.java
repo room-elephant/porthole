@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roomelephant.porthole.it.infra.IntegrationTestBase;
 import com.roomelephant.porthole.shared.ImageReference;
+import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionInfo;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
@@ -78,7 +79,7 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         var version = fetchVersion(fixture);
         assertThat(version.currentVersion()).isEqualTo(INSTALLED);
         assertThat(version.latestVersion()).isEqualTo("2.0.0");
-        assertThat(version.updateAvailable()).isTrue();
+        assertThat(version.update()).isNotNull();
     }
 
     @ParameterizedTest
@@ -92,12 +93,52 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         if (!remote.equals("same")) {
             manifest(digest, digest, compatible ? INDEX : "application/vnd.oci.image.manifest.v1+json");
         }
-        assertThat(fetchVersion(fixture).updateAvailable()).isEqualTo(expected);
+        assertThat(fetchVersion(fixture).update() != null).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, REBUILT", "2, NEWER_VERSION", ", CHANGED"})
+    void aMovedTagSaysWhatIsBehindIt(String patch, UpdateKind expected) {
+        String child = "sha256:" + "c".repeat(64);
+        String config = "sha256:" + "d".repeat(64);
+        String version = TAG + "." + patch;
+        var installed =
+                DockerClientFactory.instance().client().inspectImageCmd(SOURCE).exec();
+        auth();
+        wireMockClient()
+                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100"))
+                        .willReturn(okJson("{\"tags\":[\"" + TAG + "\"]}")));
+        manifest(TAG, DIFFERENT, INDEX);
+        manifest(digest, digest, INDEX);
+        body(
+                "manifests/" + DIFFERENT,
+                okJson("{\"manifests\":[{\"digest\":\"%s\",\"platform\":{\"os\":\"%s\",\"architecture\":\"%s\"}}]}"
+                        .formatted(child, installed.getOs(), installed.getArch())));
+        body("manifests/" + child, okJson("{\"config\":{\"digest\":\"" + config + "\"}}"));
+        if (patch == null) {
+            body("blobs/" + config, aResponse().withStatus(500));
+        } else {
+            body("blobs/" + config, temporaryRedirect("/storage/config"));
+            wireMockClient()
+                    .stubFor(get(urlEqualTo("/storage/config"))
+                            .willReturn(okJson(
+                                    "{\"config\":{\"Env\":[\"NATIVE_IMAGE_COMMUNITY_VERSION=" + version + "\"]}}")));
+        }
+
+        assertThat(fetchVersion(fixture))
+                .isEqualTo(new VersionInfo(INSTALLED, expected == UpdateKind.NEWER_VERSION ? version : null, expected));
+    }
+
+    private void body(String resource, com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder response) {
+        wireMockClient()
+                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/" + resource))
+                        .withHeader("Authorization", equalTo("Bearer ghcr-token"))
+                        .willReturn(response));
     }
 
     @Test
     void pinnedGhcrImageNeverContactsAnyRegistry() {
-        assertThat(fetchVersion(pinned).updateAvailable()).isFalse();
+        assertThat(fetchVersion(pinned).update()).isNull();
         assertThat(wireMockClient().getAllServeEvents().stream()
                         .filter(event -> event.getRequest().getUrl().contains(REPOSITORY)))
                 .isEmpty();

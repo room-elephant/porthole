@@ -29,11 +29,11 @@ public class VersionResolver {
         String current = detector.detect(inspection);
         Optional<ImageReference> reference = ImageReference.tryParse(image).filter(ImageReference::isMutable);
         if (reference.isEmpty())
-            return new VersionObservation(image, inspection.imageId(), current, List.of(), null, null);
+            return new VersionObservation(image, inspection.imageId(), current, List.of(), null, null, null, null);
         ImageInspection installed = docker.inspectImage(key.sourceId(), inspection.imageId());
         List<String> matching = reference.get().matchingDigests(installed.repoDigests());
         if (matching.isEmpty())
-            return new VersionObservation(image, inspection.imageId(), current, matching, null, null);
+            return new VersionObservation(image, inspection.imageId(), current, matching, null, null, null, null);
         TagCatalogue catalogue = null;
         ManifestEvidence conclusive = null;
         if (previous != null && previous.belongsTo(image, inspection.imageId())) {
@@ -49,6 +49,20 @@ public class VersionResolver {
         if (change == UpdatePolicy.Evidence.POSITIVE || change == UpdatePolicy.Evidence.NEGATIVE) {
             conclusive = manifest;
         }
-        return new VersionObservation(image, inspection.imageId(), current, matching, catalogue, conclusive);
+        VersionObservation observation = new VersionObservation(
+                image,
+                inspection.imageId(),
+                current,
+                matching,
+                catalogue,
+                conclusive,
+                detector.declaredNumber(inspection).orElse(null),
+                null);
+        Optional<String> replacement = observation.undescribedReplacement();
+        if (replacement.isPresent()
+                && registry.readImage(reference.get(), replacement.get(), installed.os(), installed.architecture())
+                        instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata))
+            return observation.withReplacement(metadata);
+        return observation;
     }
 }

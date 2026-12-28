@@ -1,10 +1,14 @@
 package com.roomelephant.porthole.versions;
 
+import com.roomelephant.porthole.fleet.ContainerInspection;
 import com.roomelephant.porthole.shared.ImageReference;
 import java.util.*;
 import org.jspecify.annotations.*;
 
-/** Retained remote facts scoped to one installed image identity. */
+/**
+ * Retained remote facts scoped to one installed image identity. {@code declaredNumber} is the version number the
+ * installed image declares, and {@code replacement} describes the image its tag now names, when that was read.
+ */
 @NullMarked
 public record VersionObservation(
         @Nullable String image,
@@ -12,7 +16,12 @@ public record VersionObservation(
         @Nullable String currentVersion,
         List<String> installedDigests,
         @Nullable TagCatalogue catalogue,
-        @Nullable ManifestEvidence manifests) {
+        @Nullable ManifestEvidence manifests,
+        @Nullable NumericVersion declaredNumber,
+        @Nullable ImageMetadata replacement) {
+    private static final UpdatePolicy POLICY = new UpdatePolicy();
+    private static final InstalledVersionDetector DETECTOR = new InstalledVersionDetector();
+
     public VersionObservation {
         installedDigests = List.copyOf(installedDigests);
     }
@@ -21,22 +30,67 @@ public record VersionObservation(
         return id != null && !id.isBlank() && id.equals(imageId) && Objects.equals(reference, image);
     }
 
+    VersionObservation withReplacement(ImageMetadata metadata) {
+        return new VersionObservation(
+                image, imageId, currentVersion, installedDigests, catalogue, manifests, declaredNumber, metadata);
+    }
+
+    /** The digest of the image that replaced the installed one, when no higher release explains the update already. */
+    Optional<String> undescribedReplacement() {
+        Optional<ImageReference> reference = checkedReference();
+        if (reference.isEmpty()
+                || manifests == null
+                || release(reference.get()) == UpdatePolicy.Evidence.POSITIVE
+                || manifest() != UpdatePolicy.Evidence.POSITIVE
+                || !(manifests.tagged() instanceof RegistryLookup.Available<ManifestMetadata>(ManifestMetadata tagged)))
+            return Optional.empty();
+        return Optional.of(tagged.digest());
+    }
+
     public VersionInfo toVersionInfo() {
-        Optional<ImageReference> reference = ImageReference.tryParse(image);
-        if (reference.isEmpty() || !reference.get().isMutable() || installedDigests.isEmpty())
-            return new VersionInfo(currentVersion, null, false);
-        String latest =
-                catalogue == null ? null : new ReleasePolicy().latest(reference.get(), currentVersion, catalogue);
-        UpdatePolicy policy = new UpdatePolicy();
+        Optional<ImageReference> reference = checkedReference();
+        if (reference.isEmpty()) return new VersionInfo(currentVersion, null, null);
+        UpdatePolicy.Evidence release = release(reference.get());
+        ContainerInspection replaced = replacement == null
+                ? null
+                : new ContainerInspection(image, null, replacement.environment(), replacement.labels());
+        NumericVersion number =
+                replaced == null ? null : DETECTOR.declaredNumber(replaced).orElse(null);
+        UpdateKind kind = POLICY.kind(release, manifest(), declaredNumber, number);
+        String latest;
+        if (kind == null || release == UpdatePolicy.Evidence.POSITIVE) {
+            latest = catalogue == null ? null : new ReleasePolicy().latest(reference.get(), currentVersion, catalogue);
+        } else if (kind == UpdateKind.NEWER_VERSION && replaced != null && number != null) {
+            latest = displayed(replaced, number);
+        } else {
+            latest = null;
+        }
+        return new VersionInfo(currentVersion, latest, kind);
+    }
+
+    private Optional<ImageReference> checkedReference() {
+        return ImageReference.tryParse(image).filter(reference -> reference.isMutable() && !installedDigests.isEmpty());
+    }
+
+    private UpdatePolicy.Evidence release(ImageReference reference) {
         RegistryLookup<TagCatalogue> releases = catalogue == null
                 ? new RegistryLookup.Unavailable<>("No catalogue evidence")
                 : new RegistryLookup.Available<>(catalogue);
-        UpdatePolicy.Evidence manifest =
-                manifests == null ? UpdatePolicy.Evidence.INCONCLUSIVE : policy.manifest(installedDigests, manifests);
-        return new VersionInfo(
-                currentVersion,
-                latest,
-                policy.combine(policy.release(reference.get(), currentVersion, releases), manifest)
-                        == UpdatePolicy.Decision.UPDATE_AVAILABLE);
+        return POLICY.release(reference, currentVersion, releases);
+    }
+
+    private UpdatePolicy.Evidence manifest() {
+        return manifests == null ? UpdatePolicy.Evidence.INCONCLUSIVE : POLICY.manifest(installedDigests, manifests);
+    }
+
+    // The detector may fall back to the tag, which would show the version that is already running.
+    private static String displayed(ContainerInspection replaced, NumericVersion number) {
+        String detected = DETECTOR.detect(replaced);
+        return detected != null
+                        && NumericVersion.leading(detected)
+                                .filter(number::equals)
+                                .isPresent()
+                ? detected
+                : number.toString();
     }
 }

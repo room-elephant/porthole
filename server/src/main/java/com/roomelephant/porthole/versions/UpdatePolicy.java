@@ -14,12 +14,6 @@ public final class UpdatePolicy {
         INAPPLICABLE
     }
 
-    public enum Decision {
-        UPDATE_AVAILABLE,
-        NO_UPDATE,
-        INCONCLUSIVE
-    }
-
     public Evidence release(ImageReference image, @Nullable String current, RegistryLookup<TagCatalogue> catalogue) {
         if (NumericVersion.tryParse(image.lookupTag()).isEmpty()) return Evidence.INAPPLICABLE;
         if (!(catalogue instanceof RegistryLookup.Available<TagCatalogue>(TagCatalogue tags)))
@@ -48,9 +42,20 @@ public final class UpdatePolicy {
         return Evidence.INCONCLUSIVE;
     }
 
-    public Decision combine(Evidence release, Evidence manifest) {
-        if (release == Evidence.POSITIVE || manifest == Evidence.POSITIVE) return Decision.UPDATE_AVAILABLE;
-        if (release == Evidence.INCONCLUSIVE || manifest == Evidence.INCONCLUSIVE) return Decision.INCONCLUSIVE;
-        return Decision.NO_UPDATE;
+    /**
+     * What the update is, or null when there is none. A higher release wins over a changed image. A changed image is
+     * compared by the version numbers that the running image and its replacement declare.
+     */
+    public @Nullable UpdateKind kind(
+            Evidence release,
+            Evidence manifest,
+            @Nullable NumericVersion running,
+            @Nullable NumericVersion replacement) {
+        if (release == Evidence.POSITIVE) return UpdateKind.NEWER_VERSION;
+        if (manifest != Evidence.POSITIVE) return null;
+        if (running == null || replacement == null) return UpdateKind.CHANGED;
+        int comparison = replacement.compareTo(running);
+        if (comparison == 0) return UpdateKind.REBUILT;
+        return comparison > 0 ? UpdateKind.NEWER_VERSION : UpdateKind.CHANGED;
     }
 }

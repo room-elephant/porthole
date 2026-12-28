@@ -15,6 +15,7 @@ import com.roomelephant.porthole.fleet.Fleet;
 import com.roomelephant.porthole.fleet.SelfContainer;
 import com.roomelephant.porthole.fleet.Source;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
+import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionChecks;
 import com.roomelephant.porthole.versions.VersionInfo;
 import com.roomelephant.porthole.versions.VersionTracker;
@@ -39,7 +40,7 @@ class DashboardServiceTest {
                 .thenReturn(List.of(SourceSnapshot.initial(WALKER).succeeded(List.of(app), Instant.EPOCH)));
         ContainerRef ref = new ContainerRef("walker", "app");
         when(entries.state()).thenReturn(EntryState.EMPTY.with(new EntryRecord(ref, "App", null, null, null)));
-        VersionInfo version = new VersionInfo("1", "2", true);
+        VersionInfo version = new VersionInfo("1", "2", UpdateKind.NEWER_VERSION);
         when(versions.cachedVersion(new ContainerKey("walker", "app-id"))).thenReturn(version);
         DashboardChanges changes = mock(DashboardChanges.class);
         when(changes.revision()).thenReturn(5L);

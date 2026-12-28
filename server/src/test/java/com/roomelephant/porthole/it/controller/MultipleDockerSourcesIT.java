@@ -110,9 +110,9 @@ class MultipleDockerSourcesIT {
             var containers = inventory().containers();
             assertThat(containers).allSatisfy(c -> assertThat(c.version()).isNotNull());
             assertThat(containers.get(0).version().currentVersion()).isEqualTo("1.0");
-            assertThat(containers.get(0).version().updateAvailable()).isTrue();
+            assertThat(containers.get(0).version().update()).isNotNull();
             assertThat(containers.get(1).version().currentVersion()).isEqualTo("2.0");
-            assertThat(containers.get(1).version().updateAvailable()).isFalse();
+            assertThat(containers.get(1).version().update()).isNull();
         });
         walker.verify(getRequestedFor(urlPathMatching("/(?:v[0-9.]+/)?images/image-walker/json")));
         mike.verify(getRequestedFor(urlPathMatching("/(?:v[0-9.]+/)?images/image-mike/json")));
