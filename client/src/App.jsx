@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import Header from './components/Header';
 import NoResults from './components/NoResults';
 import SkeletonTile from './components/SkeletonTile';
@@ -7,6 +8,7 @@ import AppSettings from './components/AppSettings';
 import LinkSettings from './components/LinkSettings';
 import ContainerSettingsHost from './components/ContainerSettingsHost';
 import HiddenNotice from './components/HiddenNotice';
+import { hiddenMutationKey } from './hooks/useContainerHidden';
 import { useDashboard } from './hooks/useDashboard';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useSettingsFocus } from './hooks/useSettingsFocus';
@@ -67,6 +69,7 @@ function Inventory({ isLoading, failed, query, sections, sectionList, sources, h
 }
 
 function App() {
+  const queryClient = useQueryClient();
   const [showSettings, setShowSettings] = useState(false);
   const [hiddenOpen, setHiddenOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -76,7 +79,7 @@ function App() {
   const [settings, setSettings] = useState(null);
   // Every container whose settings were opened: its dialog stays mounted, so a save and its error outlive closing it.
   const [visited, setVisited] = useState([]);
-  // The container whose settings just closed, in case that hid it.
+  // The container last hidden from its tile's settings, or being hidden, once those closed.
   const [undoEntryId, setUndoEntryId] = useState(null);
   const forgetUndo = useCallback(() => setUndoEntryId(null), []);
   const followContainer = useSettingsFocus(settings?.entryId ?? null);
@@ -125,7 +128,9 @@ function App() {
     setHiddenOpen(false);
   };
   const closeContainerSettings = () => {
-    setUndoEntryId(settings.offerUndo ? settings.entryId : null);
+    const container = data.containers.find(candidate => candidate.entryId === settings.entryId);
+    const hiding = container.hidden || queryClient.isMutating({ mutationKey: hiddenMutationKey(container), exact: true }) > 0;
+    if (settings.offerUndo && hiding) setUndoEntryId(settings.entryId);
     setSettings(null);
   };
   const undoable = data.containers.find(container => container.entryId === undoEntryId);

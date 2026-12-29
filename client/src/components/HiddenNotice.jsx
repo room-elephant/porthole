@@ -12,7 +12,8 @@ export default function HiddenNotice({ container, onUndo, onDone }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const { hidden } = container;
-  const held = hovered || focused || isSaving;
+  // Removing the notice reports neither the pointer nor the focus leaving, so they only count while it shows.
+  const held = isSaving || (hidden && (hovered || focused));
   useEffect(() => {
     if (held) return undefined;
     const timer = setTimeout(onDone, hidden ? NOTICE_MS : 0);

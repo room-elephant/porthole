@@ -166,6 +166,79 @@ describe('Hiding a container', () => {
   });
 });
 
+describe('Undo more than once', () => {
+  const wait = ms => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const hideNow = async (name) => {
+    fireEvent.click(card(name));
+    fireEvent.click(toggle());
+    await flush();
+  };
+  const undoWithTheMouse = async () => {
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    fireEvent.mouseEnter(notice());
+    act(() => undo.focus());
+    fireEvent.click(undo);
+    await flush();
+    await flush();
+    expect(notice()).toBeNull();
+  };
+  const start = async () => {
+    vi.useFakeTimers();
+    serve(web, db);
+    const view = renderWithQuery(<App />);
+    await flush();
+    return view;
+  };
+
+  it('times out again after hiding the same container again, and waits for the dialog to close', async () => {
+    await start();
+    await hideNow('Postgres');
+    close();
+    await undoWithTheMouse();
+    await hideNow('Postgres');
+    expect(notice()).toBeNull();
+    close();
+    expect(notice()).toHaveTextContent('Postgres hidden');
+    await wait(8100);
+    expect(notice()).toBeNull();
+  });
+
+  it('offers nothing when someone else hides the container after an Undo', async () => {
+    const { queryClient } = await start();
+    await hideNow('Postgres');
+    close();
+    await undoWithTheMouse();
+    serve(web, hide(db));
+    await act(async () => { queryClient.refetchQueries({ queryKey: ['dashboard'] }); await vi.advanceTimersByTimeAsync(20); });
+    expect(card('Postgres')).toBeNull();
+    expect(notice()).toBeNull();
+  });
+
+  it('survives a look at another container, from its tile or the hidden list', async () => {
+    await start();
+    await hideNow('Postgres');
+    close();
+    fireEvent.click(card('Web'));
+    close();
+    expect(notice()).toHaveTextContent('Postgres hidden');
+    fireEvent.click(settingsButton());
+    fireEvent.click(screen.getByRole('button', { name: /^Hidden containers/ }));
+    fireEvent.click(card('Postgres'));
+    close();
+    close();
+    expect(notice()).toHaveTextContent('Postgres hidden');
+  });
+
+  it('is replaced when another container is hidden', async () => {
+    await start();
+    await hideNow('Postgres');
+    close();
+    await hideNow('Web');
+    close();
+    expect(notice()).toHaveTextContent('Web hidden');
+  });
+});
+
 describe('The hidden list in the app settings', () => {
   const list = () => screen.queryByRole('button', { name: /^Hidden containers/ });
   const openList = async () => {
