@@ -33,6 +33,10 @@ jobs:
         working-directory: server
         run: make format-check
 
+      - name: Test the native hints script
+        working-directory: server
+        run: make test-runner-native-hints
+
       - name: Build
         working-directory: server
         run: make build

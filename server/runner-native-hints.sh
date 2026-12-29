@@ -15,14 +15,17 @@ cd "$(dirname "$0")/.."
 
 BRANCH=$(git symbolic-ref --quiet --short HEAD) || die "Check out a branch first: the runner records a branch."
 
+# Everything that shapes the recording. Keep in step with the paths in ci-native-hints.yml.
 CHANGES=$(git status --porcelain --untracked-files=all -- \
-    server docker/Dockerfile.jvm docker/entrypoint.sh docker/templates ":(exclude)$HINTS")
-[ -z "$CHANGES" ] || die "The runner only sees what's on GitHub. First commit and push these changes:
+    server docker/Dockerfile.jvm docker/entrypoint.sh docker/templates docker/Makefile Makefile .dockerignore \
+    .github/workflows/ci-native-hints.yml .github/workflows/reusable-native-hints.yml ":(exclude)$HINTS")
+[[ -z "$CHANGES" ]] || die "The runner only sees what's on GitHub. First commit and push these changes:
 $CHANGES"
 
 git fetch --quiet origin "refs/heads/$BRANCH" 2> /dev/null ||
     die "Could not fetch $BRANCH from origin. If it isn't there yet, push it first."
-[ "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)" ] ||
+COMMIT=$(git rev-parse HEAD)
+[[ "$COMMIT" == "$(git rev-parse FETCH_HEAD)" ]] ||
     die "$BRANCH is not the same here and on origin: push or pull first."
 
 RUN_URL=$(gh workflow run "$WORKFLOW" --ref "$BRANCH" | grep -Eo 'https://[^ ]+/actions/runs/[0-9]+' | head -1) ||
@@ -33,8 +36,9 @@ echo "Recording on $BRANCH, about 6 minutes: $RUN_URL"
 gh run watch "$RUN_ID" --exit-status --interval 15 > /dev/null ||
     die "The recording failed, or gh lost the connection to it. The hints here are unchanged. See $RUN_URL"
 
-[ "$(git symbolic-ref --quiet --short HEAD)" = "$BRANCH" ] ||
-    die "You left $BRANCH while it was recording, so the hints here are unchanged. The new file is in $RUN_URL"
+[[ "$(git symbolic-ref --quiet --short HEAD)" == "$BRANCH" && "$(git rev-parse HEAD)" == "$COMMIT" ]] ||
+    die "You left $BRANCH or changed its last commit while it was recording, so the hints here are unchanged.
+The recording of ${COMMIT:0:7} is in $RUN_URL"
 
 DOWNLOAD=$(mktemp -d)
 trap 'rm -rf "$DOWNLOAD"' EXIT

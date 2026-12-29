@@ -132,7 +132,7 @@ Four separate workflows run, each triggered by path filters. The first three run
 - **ci-server.yml**: Builds and tests the backend — triggered by `server/**` changes. Runs integration tests against the JVM JAR (`Dockerfile.jvm`) for fast feedback on business logic and API correctness.
 - **ci-client.yml**: Builds and tests the frontend — triggered by `client/**` changes.
 - **ci-docker.yml**: Verifies the Docker image build — triggered by `docker/**` changes.
-- **ci-native-hints.yml**: Records the native hints again and fails when the committed file is out of date — triggered by changes to `server/**` and to what the JVM test image is built from (`docker/Dockerfile.jvm`, `docker/entrypoint.sh`, `docker/templates/**`), only on push to `main`, because it runs the integration suite with the recording agent attached. Started by hand, it generates the file for `make runner-server-native-hints` and doesn't fail on a difference.
+- **ci-native-hints.yml**: Records the native hints again and fails when the committed file is out of date — triggered by changes to `server/**` and to whatever else shapes the recording, such as the JVM test image, only on push to `main`, because it runs the integration suite with the recording agent attached. Started by hand, it generates the file for `make runner-server-native-hints` and doesn't fail on a difference.
 
 ### Release Workflow
 

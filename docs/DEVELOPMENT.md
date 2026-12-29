@@ -138,7 +138,7 @@ Run this after adding features that use reflection, proxies, or JNI, and for dep
 make runner-server-native-hints
 ```
 
-It starts the `CI - Native Hints` workflow on your current branch, waits about 6 minutes, and puts the generated file in your source tree. The runner records what's on GitHub, so commit and push your changes first. Requires a recent `gh`, signed in.
+It starts the `CI - Native Hints` workflow on your current branch, waits about 6 minutes, and puts the generated file in your source tree. The runner records what's on GitHub, so commit and push your changes first. Requires a recent `gh`, signed in. Stay on the same commit while it runs. `make -C server test-runner-native-hints` tests the script behind it.
 
 The hints are recorded on a runner because Docker's version decides which API fields the application reads, so another machine can record a different file. CI fails on `main`, and in the release, when the committed file differs from the runner's. It doesn't check pull requests.
 

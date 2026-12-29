@@ -8,17 +8,21 @@ RUN_URL=https://github.com/o/r/actions/runs/42
 ROOT=$(mktemp -d)
 trap 'rm -rf "$ROOT"' EXIT
 FAILURES=0
+CASES=0
 
 fail() {
-    echo "FAILURE: $CASE: $1"
+    local message=$1
+    echo "FAILURE: $CASE: $message"
     FAILURES=$((FAILURES + 1))
 }
 
 # Creates a repository whose branch "feature" is pushed, and moves into it.
 setup() {
     CASE=$1
+    CASES=$((CASES + 1))
     WATCH_STATUS=0
     SWITCH_TO=
+    COMMIT_WHILE_WAITING=
     local dir
     dir=$(mktemp -d "$ROOT/case-XXXXXX")
     export GH_LOG="$dir/gh.log"
@@ -30,7 +34,8 @@ echo "$*" >> "$GH_LOG"
 case "$1 $2" in
     "workflow run") echo "https://github.com/o/r/actions/runs/42" ;;
     "run watch")
-        [ -z "$SWITCH_TO" ] || git checkout -q -b "$SWITCH_TO"
+        [[ -z "$SWITCH_TO" ]] || git checkout -q -b "$SWITCH_TO"
+        [[ -z "$COMMIT_WHILE_WAITING" ]] || git commit -q --allow-empty -m "while waiting"
         exit "$WATCH_STATUS"
         ;;
     "run download")
@@ -52,33 +57,58 @@ GH
     git config commit.gpgsign false
     git remote add origin "$dir/origin.git"
     git checkout -q -b feature
-    mkdir -p "$(dirname "$HINTS")" docker/templates lab
+    mkdir -p "$(dirname "$HINTS")" docker/templates .github/workflows lab
     echo old > "$HINTS"
     echo a > server/App.java
     echo a > docker/Dockerfile.jvm
     echo a > docker/entrypoint.sh
     echo a > docker/templates/application.yml
+    echo a > docker/Makefile
+    echo a > Makefile
+    echo a > .dockerignore
+    echo a > .github/workflows/reusable-native-hints.yml
     echo a > lab/x
     cp "$SCRIPT" server/ 2> /dev/null
     git add . && git commit -q -m first && git push -q -u origin feature
 }
 
 run() {
-    OUTPUT=$(PATH="$FAKE_PATH" WATCH_STATUS="$WATCH_STATUS" SWITCH_TO="$SWITCH_TO" ./server/runner-native-hints.sh 2>&1)
+    OUTPUT=$(PATH="$FAKE_PATH" WATCH_STATUS="$WATCH_STATUS" SWITCH_TO="$SWITCH_TO" \
+        COMMIT_WHILE_WAITING="$COMMIT_WHILE_WAITING" ./server/runner-native-hints.sh 2>&1)
     STATUS=$?
 }
 
-expect_status() { [ "$STATUS" = "$1" ] || fail "expected exit $1, got $STATUS: $OUTPUT"; }
-expect_hints() { [ "$(cat "$HINTS")" = "$1" ] || fail "expected hints '$1', got '$(cat "$HINTS")'"; }
-expect_output() { echo "$OUTPUT" | grep -qF -- "$1" || fail "output lacks '$1': $OUTPUT"; }
-expect_gh() { grep -qF -- "$1" "$GH_LOG" || fail "gh wasn't called with '$1': $(cat "$GH_LOG")"; }
-expect_no_gh() { [ ! -s "$GH_LOG" ] || fail "gh was called: $(cat "$GH_LOG")"; }
+expect_status() {
+    local expected=$1
+    [[ "$STATUS" == "$expected" ]] || fail "expected exit $expected, got $STATUS: $OUTPUT"
+}
+
+expect_hints() {
+    local expected=$1 actual
+    actual=$(cat "$HINTS")
+    [[ "$actual" == "$expected" ]] || fail "expected hints '$expected', got '$actual'"
+}
+
+expect_output() {
+    local expected=$1
+    [[ "$OUTPUT" == *"$expected"* ]] || fail "output lacks '$expected': $OUTPUT"
+}
+
+expect_gh() {
+    local expected=$1
+    grep -qF -- "$expected" "$GH_LOG" || fail "gh wasn't called with '$expected': $(cat "$GH_LOG")"
+}
+
+expect_no_gh() {
+    [[ ! -s "$GH_LOG" ]] || fail "gh was called: $(cat "$GH_LOG")"
+}
 
 expect_refusal() {
+    local message=$1 hints=$2
     expect_status 1
-    expect_output "$1"
+    expect_output "$message"
     expect_no_gh
-    expect_hints "$2"
+    expect_hints "$hints"
 }
 
 setup "pushed branch"
@@ -104,30 +134,18 @@ git checkout -q --detach
 run
 expect_refusal branch old
 
-setup "modified file in server"
-echo b > server/App.java
-run
-expect_refusal commit old
-
 setup "untracked file in server"
 echo b > server/New.java
 run
 expect_refusal commit old
 
-setup "modified Dockerfile.jvm"
-echo b > docker/Dockerfile.jvm
-run
-expect_refusal commit old
-
-setup "modified entrypoint"
-echo b > docker/entrypoint.sh
-run
-expect_refusal commit old
-
-setup "modified configuration template"
-echo b > docker/templates/application.yml
-run
-expect_refusal commit old
+for file in server/App.java docker/Dockerfile.jvm docker/entrypoint.sh docker/templates/application.yml docker/Makefile \
+    Makefile .dockerignore .github/workflows/reusable-native-hints.yml; do
+    setup "modified $file"
+    echo b > "$file"
+    run
+    expect_refusal commit old
+done
 
 setup "modified file elsewhere"
 echo b > lab/x
@@ -155,6 +173,13 @@ expect_status 1
 expect_hints old
 expect_output "$RUN_URL"
 
+setup "committed while waiting"
+COMMIT_WHILE_WAITING=yes
+run
+expect_status 1
+expect_hints old
+expect_output "$RUN_URL"
+
 setup "failed run"
 WATCH_STATUS=1
 run
@@ -162,8 +187,8 @@ expect_status 1
 expect_hints old
 expect_output "$RUN_URL"
 
-if [ "$FAILURES" -gt 0 ]; then
+if [[ "$FAILURES" -gt 0 ]]; then
     echo "$FAILURES checks failed"
     exit 1
 fi
-echo "All 14 cases passed"
+echo "All $CASES cases passed"

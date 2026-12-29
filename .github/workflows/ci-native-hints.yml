@@ -6,10 +6,14 @@ on:
   push:
     branches: [ main ]
     paths:
+      # Everything that shapes the recording. Keep in step with server/runner-native-hints.sh.
       - 'server/**'
       - 'docker/Dockerfile.jvm'
       - 'docker/entrypoint.sh'
       - 'docker/templates/**'
+      - 'docker/Makefile'
+      - 'Makefile'
+      - '.dockerignore'
       - '.github/workflows/ci-native-hints.yml'
       - '.github/workflows/reusable-native-hints.yml'
 
