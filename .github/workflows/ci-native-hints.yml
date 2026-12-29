@@ -4,9 +4,7 @@ on:
   # `make runner-server-native-hints` starts it on a branch to regenerate the hints.
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - chore/native-hints-check # TEMPORARY: remove before merging
+    branches: [ main ]
     paths:
       - 'server/**'
       - 'docker/Dockerfile.jvm'
