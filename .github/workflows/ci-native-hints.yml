@@ -4,7 +4,7 @@ on:
   # `make runner-server-native-hints` starts it on a branch to regenerate the hints.
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, chore/native-hints-check ] # TEMPORARY
     paths:
       # Everything that shapes the recording. Keep in step with server/runner-native-hints.sh.
       - 'server/**'
