@@ -1,4 +1,4 @@
-.PHONY: format-check format build test test-one arch package it native-hints native dev openapi
+.PHONY: format-check format build test test-one arch package it native-hints test-runner-native-hints native dev openapi
 
 MVN ?= mvn
 
@@ -32,6 +32,10 @@ it:
 
 native-hints:
 	$(MVN) verify -Pgenerate-native-hints -Dspotless.check.skip=true
+
+# Tests runner-native-hints.sh, behind the root `make runner-server-native-hints`, with a fake gh.
+test-runner-native-hints:
+	./test_runner_native_hints.sh
 
 openapi:
 	$(MVN) verify -Popenapi

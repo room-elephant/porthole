@@ -132,11 +132,17 @@ Commit the regenerated specification with API changes. CI regenerates it and che
 
 ## Regenerating Native Image Hints
 
-Run this after adding new features that use reflection, proxies, or JNI. Requires Java 25, Maven, and Docker. The recording agent and merge tool run in GraalVM containers.
+Run this after adding features that use reflection, proxies, or JNI, and for dependency updates, which can change the hints too: check out the Dependabot branch and run the same command.
 
 ```bash
-make server-native-hints
+make runner-server-native-hints
 ```
+
+It starts the `CI - Native Hints` workflow on your current branch, waits about 6 minutes, and puts the generated file in your source tree. The runner records what's on GitHub, so commit and push your changes first. Requires a recent `gh`, signed in. Stay on the same commit while it runs. `make -C server test-runner-native-hints` tests the script behind it.
+
+The hints are recorded on a runner because Docker's version decides which API fields the application reads, so another machine can record a different file. CI fails on `main`, and in the release, when the committed file differs from the runner's. It doesn't check pull requests.
+
+`make server-native-hints` is what the workflow runs. Use it locally to inspect recordings, but don't commit its result. It requires Java 25, Maven, and Docker; the recording agent and merge tool run in GraalVM containers.
 
 Every IT application instance records separately under `server/target/native-hints/`. New tests are recorded unless they are annotated with `@NoNewHints`; use it only for a test that starts its own application and, by comparing recordings, adds no hints. After the tests pass, GraalVM merges all recordings into
 `server/src/main/resources/META-INF/native-image/com.roomelephant/porthole-agent/reachability-metadata.json`; incomplete recordings fail generation rather than silently losing coverage.

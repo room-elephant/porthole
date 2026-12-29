@@ -18,12 +18,23 @@ import org.testcontainers.containers.BindMode;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.containers.wait.strategy.WaitStrategy;
+import org.testcontainers.images.builder.Transferable;
 
 public class PortholeContainer extends GenericContainer<PortholeContainer> {
 
     public static final int PORTHOLE_PORT = 9753;
     private static final String FIRST_CHECK_PENDING = "Waiting for first check";
     static final String IMAGE_TAG = System.getProperty("porthole.it.image", "porthole-jvm:latest");
+
+    private static final String IGNORED_CALLERS_PATH = "/tmp/native-hints-filter.json";
+
+    /**
+     * Logback looks up the class of every stack frame of a logged exception, to print which jar it came from. Which
+     * frames an exception has can vary between runs, so the agent leaves those lookups out.
+     */
+    private static final String IGNORED_CALLERS = """
+            {"rules": [{"excludeClasses": "ch.qos.logback.classic.spi.PackagingDataCalculator"}]}
+            """;
 
     /** The entrypoint of Dockerfile.jvm, with the single jar instead of the unpacked app. */
     static final String[] SINGLE_JAR_ENTRYPOINT = {
@@ -144,11 +155,13 @@ public class PortholeContainer extends GenericContainer<PortholeContainer> {
             }
             // The agent doesn't see classes that come from the image's AOT cache and would leave their hints out.
             withEnv("JDK_JAVA_OPTIONS", "");
+            withCopyToContainer(Transferable.of(IGNORED_CALLERS), IGNORED_CALLERS_PATH);
             // With the agent, the unpacked app that the image runs by default takes twice as long to start.
             withCreateContainerCmdModifier(command -> command.withEntrypoint(SINGLE_JAR_ENTRYPOINT));
             withEnv(
                     "JAVA_TOOL_OPTIONS",
-                    "-agentlib:native-image-agent=config-output-dir=/tmp/native-hints,config-write-period-secs=10");
+                    "-agentlib:native-image-agent=config-output-dir=/tmp/native-hints,config-write-period-secs=10,caller-filter-file="
+                            + IGNORED_CALLERS_PATH);
             withFileSystemBind(recording.toString(), "/tmp/native-hints", BindMode.READ_WRITE);
             return true;
         } catch (IOException e) {

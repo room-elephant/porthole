@@ -89,14 +89,17 @@ recordings rather than overwrite them.
 The dedicated `generate-native-hints` Maven profile runs every component test against the GraalVM JVM application. Every application instance records: the shared app, configuration-specific apps, and custom-socket resilience apps. Each receives a fresh output directory under `server/target/native-hints/`, so concurrent agents never share files or locks.
 
 ```bash
-make server-native-hints
+make server-native-hints          # record on this machine
+make runner-server-native-hints   # record on a GitHub runner and fetch the result, which is the one to commit
 ```
+
+The committed file always comes from a runner. `reusable-native-hints.yml` records on `ubuntu-24.04` with a fixed Docker version, because that version decides which API fields the application reads, and fails when the result differs from the committed file. The GraalVM versions in `docker/Dockerfile.jvm` and `NativeHintsMerger` are fixed too, and change together. One `amd64` recording serves both architectures, since both binaries use the same file.
 
 The profile prepares an empty recording directory before the tests. Preparation refuses to clear a directory that still holds a `.lock` from an earlier run — failing with `Previous native hint recordings are still locked` — rather than deleting output an agent may still be writing. `PortholeContainer` attaches the native-image agent whenever the profile supplies `native.agent.output.dir`. Recording instances stop gracefully so their agents flush metadata; a JUnit launcher-session listener stops the shared recording instance before JVM shutdown and Testcontainers cleanup.
 
 `PortholeContainer` bind-mounts each `app-<random>` recording directory to the agent's `/tmp/native-hints` output path. The host directory is made world-readable, writable, and executable so resilience containers running as UID 65532 can write to it. The agent flushes every ten seconds (`config-write-period-secs=10`) and on graceful shutdown. Periodic writes limit data loss after a crash, but recordings with an unreleased `.lock` are still rejected.
 
-After Failsafe verifies that the tests passed, `NativeHintsMerger` checks every instance produced metadata and released its lock. It runs the official `native-image-configure generate` tool from `ghcr.io/graalvm/native-image-community:25` with every recording as an input. The merged metadata is staged separately and replaces the source-tree `reachability-metadata.json` only after successful merging. Failed tests, missing recordings, active locks, or merge failures leave the published metadata unchanged. Locks are never deleted to bypass an active agent.
+After Failsafe verifies that the tests passed, `NativeHintsMerger` checks every instance produced metadata and released its lock. It runs the official `native-image-configure generate` tool from `ghcr.io/graalvm/native-image-community:25.0.2` with every recording as an input. The merged metadata is staged separately and replaces the source-tree `reachability-metadata.json` only after successful merging. Failed tests, missing recordings, active locks, or merge failures leave the published metadata unchanged. Locks are never deleted to bypass an active agent.
 
 Regular JVM and native IT runs do not supply the recording property and therefore do not attach an agent. The JVM test image provides the agent; the separate GraalVM tool image provides merging. Hint generation requires Java 25, Maven, and Docker, without requiring a host GraalVM installation. The raw recordings and merged intermediate outputs remain under `server/target/` for inspection.
 
@@ -124,17 +127,19 @@ Running the same IT suite against the native binary surfaces missing reflection 
 
 ### CI Workflow
 
-Three separate workflows run on push/PR to `main`, each triggered by path filters:
+Four separate workflows run, each triggered by path filters. The first three run on push/PR to `main`:
 
 - **ci-server.yml**: Builds and tests the backend — triggered by `server/**` changes. Runs integration tests against the JVM JAR (`Dockerfile.jvm`) for fast feedback on business logic and API correctness.
 - **ci-client.yml**: Builds and tests the frontend — triggered by `client/**` changes.
 - **ci-docker.yml**: Verifies the Docker image build — triggered by `docker/**` changes.
+- **ci-native-hints.yml**: Records the native hints again and fails when the committed file is out of date — triggered by changes to `server/**` and to whatever else shapes the recording, such as the JVM test image, only on push to `main`, because it runs the integration suite with the recording agent attached. Started by hand, it generates the file for `make runner-server-native-hints` and doesn't fail on a difference.
 
 ### Release Workflow
 
 Runs when a version tag (e.g., `v1.0.0`) is pushed:
 
 - **server-check / client-check / docker-check**: Same checks as CI — run in parallel as a gate before the binary build. The client build gets the tag as `VITE_PORTHOLE_VERSION`, which the settings dialog shows with a link to the release notes; builds without it show "development build".
+- **native-hints-check**: The same check as `ci-native-hints.yml`, in parallel with the ones above, so no binary is built from outdated hints.
 - **build-binary** *(matrix: amd64, arm64)*: Sets the project version, downloads the pre-built client artifact, and compiles the GraalVM native executable. Uploads the binary as an artifact.
 - **native-it** *(matrix: amd64, arm64)*: Downloads the native binary, builds a production Docker image (`docker/Dockerfile`), and runs the full integration test suite against it. The registry push is gated behind this job — a failing IT blocks the release.
 - **push-image** *(matrix: amd64, arm64)*: Builds and pushes architecture-specific images to GHCR.

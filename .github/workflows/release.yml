@@ -31,10 +31,15 @@ jobs:
     permissions:
       contents: read
 
+  native-hints-check:
+    uses: ./.github/workflows/reusable-native-hints.yml
+    permissions:
+      contents: read
+
   build-binary:
     name: Build Binary (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    needs: [server-check, client-check, docker-check]
+    needs: [server-check, client-check, docker-check, native-hints-check]
     permissions:
       contents: read
     env:
