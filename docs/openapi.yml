@@ -641,3 +641,4 @@ components:
           - NEWER_VERSION
           - REBUILT
           - CHANGED
+          - null
