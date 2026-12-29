@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import ContainerSettings from '../../components/ContainerSettings';
 import ContainerTile from '../../components/ContainerTile';
 import { fetchIconLibrary, selectEntryIcon } from '../../api';
-import { createMockContainer, publishedEndpoint, renderInventory, renderWithQuery } from '../testUtils';
+import { createMockContainer, publishedEndpoint, renderCardWithSettings, renderWithQuery } from '../testUtils';
 
 vi.mock('../../api', () => ({
   fetchIconLibrary: vi.fn(),
@@ -224,7 +224,7 @@ describe('ContainerSettings focus', () => {
 describe('Changing an icon from a tile', () => {
   const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; };
   const inventory = { sources: [], containers: [container] };
-  const renderTile = (fetch) => renderInventory(data => <ContainerTile container={data.containers[0]} />, inventory, fetch);
+  const renderTile = (fetch) => renderCardWithSettings((data, open) => <ContainerTile container={data.containers[0]} onOpenSettings={open} />, inventory, fetch);
   const openSettings = () => fireEvent.click(screen.getAllByRole('button', { name: /settings/i })[0]);
 
   it('has no pencil on the tile itself', () => {

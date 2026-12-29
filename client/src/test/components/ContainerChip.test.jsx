@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import ContainerChip from '../../components/ContainerChip';
 import { renderWithQuery, createMockContainer } from '../testUtils';
@@ -63,9 +63,10 @@ describe('ContainerChip', () => {
     });
   });
 
-  it('opens the settings dialog on click', () => {
-    renderWithQuery(<ContainerChip container={headless()} />);
+  it('asks for its settings on click', () => {
+    const onOpenSettings = vi.fn();
+    renderWithQuery(<ContainerChip container={headless()} onOpenSettings={onOpenSettings} />);
     fireEvent.click(screen.getByRole('button', { name: 'Test Container settings' }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(onOpenSettings).toHaveBeenCalledExactlyOnceWith('container:local:test-container');
   });
 });

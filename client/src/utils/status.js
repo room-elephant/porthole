@@ -45,3 +45,6 @@ export const statusDetail = (container, status) => {
     note: NOTES[kind] ?? null,
   };
 };
+
+/** Whether the update badge shows: there is an update and the user didn't turn the badge off. */
+export const updateShown = (container, checkUpdates) => Boolean(checkUpdates && container.version?.update);

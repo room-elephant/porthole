@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { QueryClient } from '@tanstack/react-query';
-import { cachedContainer, isShown, splitDashboard, toContainerView, toLinkView } from '../../utils/dashboard';
+import { isShown, splitDashboard, toContainerView, toLinkView } from '../../utils/dashboard';
 
 const containerEntry = (overrides = {}) => ({
   id: 'container:walker:smh-sonarr-1',
@@ -117,14 +116,5 @@ describe('dashboard', () => {
 
     expect(isShown(self, { showAll: true, showStopped: true, showSelf: false })).toBe(false);
     expect(isShown(self, { showAll: true, showStopped: true, showSelf: true })).toBe(true);
-  });
-
-  it('finds a container in the dashboard cache', () => {
-    const queryClient = new QueryClient();
-    expect(cachedContainer(queryClient, 'container:walker:smh-sonarr-1')).toBeUndefined();
-    queryClient.setQueryData(['dashboard'], { sources: [], entries: [containerEntry(), linkEntry()] });
-
-    expect(cachedContainer(queryClient, 'container:walker:smh-sonarr-1')?.displayName).toBe('sonarr');
-    expect(cachedContainer(queryClient, 'container:walker:gone')).toBeUndefined();
   });
 });

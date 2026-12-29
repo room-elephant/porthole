@@ -5,8 +5,10 @@ import SkeletonTile from './components/SkeletonTile';
 import SourceSection, { EmptyState, OfflineBanner } from './components/SourceSection';
 import AppSettings from './components/AppSettings';
 import LinkSettings from './components/LinkSettings';
+import ContainerSettingsHost from './components/ContainerSettingsHost';
 import { useDashboard } from './hooks/useDashboard';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { useSettingsFocus } from './hooks/useSettingsFocus';
 import { EXTERNAL, STORAGE_KEYS, GROUP_BY } from './constants';
 import { buildSections } from './utils/containers';
 import { stackOptions } from './utils/links';
@@ -60,8 +62,12 @@ function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedHost, setSelectedHost] = useState('all');
-  // The dialog lives here, not in the tile, because saving can move the tile to another group.
+  // The dialogs live here, not in the tiles, because saving can move or remove the tile.
   const [editingLink, setEditingLink] = useState(null);
+  const [settings, setSettings] = useState(null);
+  // Every container whose settings were opened: its dialog stays mounted, so a save and its error outlive closing it.
+  const [visited, setVisited] = useState([]);
+  useSettingsFocus(settings?.entryId ?? null);
   const [showAll, setShowAll] = useLocalStorage(STORAGE_KEYS.SHOW_ALL, false);
   const [showStopped, setShowStopped] = useLocalStorage(STORAGE_KEYS.SHOW_STOPPED, false);
   const [showSelf, setShowSelf] = useLocalStorage(STORAGE_KEYS.SHOW_SELF, true);
@@ -71,18 +77,9 @@ function App() {
   const data = fetched ?? EMPTY;
   const { links } = data;
   const initialError = error && !fetched;
-  // A container whose settings dialog is open stays shown, so a save that hides it doesn't close the dialog.
-  const [openSettingsEntryId, setOpenSettingsEntryId] = useState(null);
-  const handleContainerSettingsOpenChange = useCallback((entryId, open) => {
-    setOpenSettingsEntryId(current => {
-      if (open) return entryId;
-      return current === entryId ? null : current;
-    });
-  }, []);
   const containers = useMemo(
-    () => data.containers.filter(container => container.entryId === openSettingsEntryId
-      || isShown(container, { showAll, showStopped, showSelf })),
-    [data.containers, openSettingsEntryId, showAll, showStopped, showSelf]);
+    () => data.containers.filter(container => isShown(container, { showAll, showStopped, showSelf })),
+    [data.containers, showAll, showStopped, showSelf]);
   const filterExists = data.sources.some(source => source.id === selectedHost) || (selectedHost === EXTERNAL.ID && links.length > 0);
   const hostFilter = filterExists ? selectedHost : 'all';
   const counts = useMemo(() => {
@@ -98,6 +95,12 @@ function App() {
 
   const linkBeingEdited = links.find(link => link.id === editingLink?.id);
   const openLinkSettings = useCallback(id => setEditingLink({ id, alert: null }), []);
+  const openContainerSettings = useCallback(entryId => {
+    setSettings({ entryId });
+    setVisited(current => (current.includes(entryId) ? current : [...current, entryId]));
+  }, []);
+  // Removed from Docker.
+  if (settings && !data.containers.some(container => container.entryId === settings.entryId)) setSettings(null);
   // Deleted elsewhere. Links aren't known yet while the first request is running.
   if (editingLink && fetched && !linkBeingEdited) setEditingLink(null);
 
@@ -109,7 +112,7 @@ function App() {
       showAll={showAll}
       showStopped={showStopped}
       onOpenLinkSettings={openLinkSettings}
-      onContainerSettingsOpenChange={handleContainerSettingsOpenChange}
+      onOpenContainerSettings={openContainerSettings}
     />
   ));
 
@@ -161,6 +164,15 @@ function App() {
           onLinkIconFailed={(id) => { setShowSettings(false); setEditingLink({ id, alert: LINK_ICON_FAILED }); }}
         />
       )}
+      {data.containers.filter(container => visited.includes(container.entryId)).map(container => (
+        <ContainerSettingsHost
+          key={container.entryId}
+          container={container}
+          source={sourcesById[container.sourceId]}
+          open={settings?.entryId === container.entryId}
+          onClose={() => setSettings(null)}
+        />
+      ))}
       {linkBeingEdited && (
         <LinkSettings
           key={linkBeingEdited.id}

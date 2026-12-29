@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import ContainerSettings from '../../components/ContainerSettings';
 import ContainerTile from '../../components/ContainerTile';
 import { renameEntry } from '../../api';
-import { createMockContainer, publishedEndpoint, renderInventory, renderWithQuery } from '../testUtils';
+import { createMockContainer, publishedEndpoint, renderCardWithSettings, renderWithQuery } from '../testUtils';
 
 vi.mock('../../api', () => ({
   fetchIconLibrary: vi.fn(),
@@ -130,7 +130,7 @@ describe('Renaming a container from a tile', () => {
     renameEntry.mockReturnValue(write.promise);
     const updated = { ...inventory, containers: [{ ...container, displayName: 'Movies' }] };
     const fetch = vi.fn().mockResolvedValue(updated);
-    renderInventory(data => <ContainerTile container={data.containers[0]} />, inventory, fetch);
+    renderCardWithSettings((data, open) => <ContainerTile container={data.containers[0]} onOpenSettings={open} />, inventory, fetch);
     openSettings();
     rename('Movies');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));

@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
+import ContainerSettingsHost from '../components/ContainerSettingsHost';
 import { DASHBOARD_KEY, splitDashboard } from '../utils/dashboard';
 
 /**
@@ -129,6 +131,23 @@ export const renderInventory = (children, inventory, queryFn = () => inventory) 
     return children(data);
   }
   return renderWithQuery(<InventoryView />);
+};
+
+/** Renders a tile or chip with the settings dialogs the app owns: `renderCard(data, openSettings)`. */
+export const renderCardWithSettings = (renderCard, inventory, queryFn) => {
+  function CardWithSettings({ data }) {
+    const [openId, setOpenId] = useState(null);
+    return (
+      <>
+        {renderCard(data, setOpenId)}
+        {data.containers.map(container => (
+          <ContainerSettingsHost key={container.entryId} container={container} open={container.entryId === openId}
+            source={data.sources.find(source => source.id === container.sourceId)} onClose={() => setOpenId(null)} />
+        ))}
+      </>
+    );
+  }
+  return renderInventory(data => <CardWithSettings data={data} />, inventory, queryFn);
 };
 
 /** Resolved GET fixture after an explicit choice; automatic resolution belongs to server tests. */

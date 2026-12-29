@@ -1,10 +1,10 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import App from '../App';
-import { fetchDashboard, selectContainerEndpoint } from '../api';
+import { fetchDashboard, renameEntry, selectContainerEndpoint } from '../api';
 import { createMockContainer, publishedEndpoint, renderWithQuery, toDashboard } from './testUtils';
 
-vi.mock('../api', () => ({ fetchDashboard: vi.fn(), selectContainerEndpoint: vi.fn() }));
+vi.mock('../api', () => ({ fetchDashboard: vi.fn(), selectContainerEndpoint: vi.fn(), renameEntry: vi.fn() }));
 
 const source = { id: 'local', name: 'Local', status: 'UP', error: null };
 const initial = toDashboard({ sources: [source], containers: [createMockContainer()] });
@@ -30,9 +30,9 @@ describe('App endpoint selection refresh', () => {
     expect(screen.getByRole('radio', { name: 'No web UI' })).toBeChecked();
     expect(selectContainerEndpoint).toHaveBeenCalledTimes(1);
     expect(fetchDashboard).toHaveBeenCalledTimes(3);
-    fireEvent.keyDown(document, { key: 'Escape' });
-    // Containers without a web UI are hidden by default, so closing the dialog lets the filter apply.
+    // Containers without a web UI are hidden by default; the dialog doesn't need the tile.
     expect(screen.queryByRole('button', { name: 'Test Container settings' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('turns the tile into a chip after No web UI is saved while containers without a web UI are shown', async () => {
@@ -67,5 +67,134 @@ describe('App endpoint selection refresh', () => {
     expect(selectContainerEndpoint).toHaveBeenCalledWith({ entryId: 'container:local:test-container', selectedEndpoint: { id: 'custom', source: 'custom', url } });
     expect(await screen.findByRole('radio', { name: 'Custom URL' })).toBeChecked();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('App container settings', () => {
+  const other = createMockContainer({ name: 'other', displayName: 'Other' });
+  const custom = 'https://custom.example.com/';
+  const web = createMockContainer();
+  const bare = createMockContainer({ endpoints: [], hasEndpoints: false });
+  const afterNone = createMockContainer({ endpoints: [publishedEndpoint(8080, false)], hasWebUi: false });
+  const afterCustom = createMockContainer({ endpoints: [{ id: 'custom', source: 'custom', url: custom, selected: true }] });
+  const dashboard = (...containers) => toDashboard({ sources: [source], containers });
+  const deferred = () => { let resolve; let reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
+  const card = name => screen.getByRole('button', { name: `${name} settings` });
+  const open = async (name = 'Test Container') => {
+    const button = await screen.findByRole('button', { name: `${name} settings` });
+    button.focus();
+    fireEvent.click(button);
+  };
+  const close = () => fireEvent.keyDown(document, { key: 'Escape' });
+  const chooseNone = () => fireEvent.click(screen.getByRole('radio', { name: 'No web UI' }));
+  const rename = (from, to) => {
+    fireEvent.click(screen.getByRole('button', { name: `Rename ${from}` }));
+    const input = screen.getByRole('textbox', { name: 'Name' });
+    fireEvent.change(input, { target: { value: to } });
+    fireEvent.submit(input);
+  };
+
+  beforeEach(() => {
+    localStorage.setItem('porthole_showAll', 'true');
+    fetchDashboard.mockReset();
+    selectContainerEndpoint.mockReset();
+    selectContainerEndpoint.mockResolvedValue(undefined);
+    renameEntry.mockReset();
+  });
+
+  it('shows a failed save without closing the dialog or changing the tile', async () => {
+    fetchDashboard.mockResolvedValue(dashboard(web));
+    selectContainerEndpoint.mockRejectedValue(new Error('Read-only filesystem'));
+    renderWithQuery(<App />);
+    await open();
+    chooseNone();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Read-only filesystem');
+    expect(screen.getByRole('radio', { name: /localhost:8080/ })).toBeChecked();
+    close();
+    expect(screen.getByRole('link', { name: /Test Container/ })).toBeInTheDocument();
+  });
+
+  it("keeps each container's failed save when another container's settings are opened in between", async () => {
+    fetchDashboard.mockResolvedValue(dashboard(web, other));
+    const write = deferred();
+    renameEntry.mockReturnValue(write.promise);
+    renderWithQuery(<App />);
+    await open();
+    rename('Test Container', 'New');
+    close();
+    await open('Other');
+    await act(async () => write.reject(new Error('Disk full')));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    close();
+    await open();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save the name: Disk full');
+  });
+
+  it('closes when the container disappears, focusing Settings', async () => {
+    fetchDashboard.mockResolvedValueOnce(dashboard(web, other)).mockResolvedValue(dashboard(other));
+    const { queryClient } = renderWithQuery(<App />);
+    await open();
+    await act(async () => queryClient.refetchQueries({ queryKey: ['dashboard'] }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveFocus();
+  });
+
+  it('returns focus to the container after its tile became a chip', async () => {
+    fetchDashboard.mockResolvedValueOnce(dashboard(web)).mockResolvedValue(dashboard(afterNone));
+    renderWithQuery(<App />);
+    await open();
+    chooseNone();
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'No web UI' })).toBeChecked());
+    close();
+    expect(card('Test Container')).toHaveClass('chip');
+    expect(card('Test Container')).toHaveFocus();
+  });
+
+  it.each([
+    ['tile to chip', 'PATCH'], ['tile to chip', 'GET'],
+    ['chip to tile', 'PATCH'], ['chip to tile', 'GET'],
+  ])('moves focus from %s when closed during the %s', async (direction, closeDuring) => {
+    const fromChip = direction === 'chip to tile';
+    const write = deferred();
+    const read = deferred();
+    selectContainerEndpoint.mockReturnValue(write.promise);
+    fetchDashboard.mockResolvedValueOnce(dashboard(fromChip ? bare : web)).mockReturnValue(read.promise);
+    renderWithQuery(<App />);
+    await open();
+    if (fromChip) {
+      fireEvent.click(screen.getByRole('button', { name: 'Add custom URL' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Custom URL' }), { target: { value: custom } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    } else {
+      chooseNone();
+    }
+    await waitFor(() => expect(selectContainerEndpoint).toHaveBeenCalledTimes(1));
+    if (closeDuring === 'GET') await act(async () => write.resolve());
+    close();
+    expect(card('Test Container')).toHaveFocus();
+    expect(card('Test Container')).toHaveClass(fromChip ? 'chip' : 'tile-menu');
+    if (closeDuring === 'PATCH') await act(async () => write.resolve());
+    await act(async () => read.resolve(dashboard(fromChip ? afterCustom : afterNone)));
+    await waitFor(() => expect(card('Test Container')).toHaveClass(fromChip ? 'tile-menu' : 'chip'));
+    expect(card('Test Container')).toHaveFocus();
+  });
+
+  it.each(['focus', 'pointer'])('does not take focus back once the user moved elsewhere by %s', async (how) => {
+    const read = deferred();
+    fetchDashboard.mockResolvedValueOnce(dashboard(web, other)).mockReturnValue(read.promise);
+    renderWithQuery(<App />);
+    await open();
+    chooseNone();
+    await waitFor(() => expect(fetchDashboard).toHaveBeenCalledTimes(2));
+    close();
+    if (how === 'focus') {
+      card('Other').focus();
+    } else {
+      fireEvent.pointerDown(document.body);
+      document.activeElement.blur();
+    }
+    await act(async () => read.resolve(dashboard(afterNone, other)));
+    await waitFor(() => expect(card('Test Container')).toHaveClass('chip'));
+    expect(how === 'focus' ? card('Other') : document.body).toHaveFocus();
   });
 });
