@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import ContainerTile from '../../components/ContainerTile';
-import { createMockContainer, publishedEndpoint, renderInventory, inventoryWithSelection } from '../testUtils';
+import { createMockContainer, publishedEndpoint, renderCardWithSettings, inventoryWithSelection } from '../testUtils';
 
 import { selectContainerEndpoint } from '../../api';
 vi.mock('../../api', () => ({ selectContainerEndpoint: vi.fn() }));
@@ -11,9 +11,9 @@ vi.mock('../../api', () => ({ selectContainerEndpoint: vi.fn() }));
 let savedSelections;
 const renderLiveInventory = (children, containers) => {
   const initial = { sources: [], containers };
-  return renderInventory(children, initial, () => savedSelections.reduce(inventoryWithSelection, initial));
+  return renderCardWithSettings(children, initial, () => savedSelections.reduce(inventoryWithSelection, initial));
 };
-const renderLiveTile = container => renderLiveInventory(({ containers }) => <ContainerTile container={containers[0]} />, [container]);
+const renderLiveTile = container => renderLiveInventory(({ containers }, open) => <ContainerTile container={containers[0]} onOpenSettings={open} />, [container]);
 
 const renderWithQuery = (ui) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -48,15 +48,6 @@ describe('ContainerTile', () => {
     expect(screen.getByRole('link')).toHaveAttribute('href', 'http://localhost:80/');
     view.rerender(<ContainerTile container={{ ...container, endpoints: [publishedEndpoint(80, false), publishedEndpoint(443, true)] }} />);
     expect(screen.getByRole('link')).toHaveAttribute('href', 'http://localhost:443/');
-  });
-
-  it('refreshes an open settings selection when only hasWebUi changes', () => {
-    const container = createMockContainer({ endpoints: [publishedEndpoint(80, false), publishedEndpoint(443, false)] });
-    const view = renderWithQuery(<ContainerTile container={container} />);
-    fireEvent.click(screen.getAllByRole('button', { name: settingsName })[0]);
-    expect(screen.getByRole('radio', { name: 'No web UI' })).not.toBeChecked();
-    view.rerender(<ContainerTile container={{ ...container, hasWebUi: false }} />);
-    expect(screen.getByRole('radio', { name: 'No web UI' })).toBeChecked();
   });
 
   it('should render container name and image', () => {
@@ -203,7 +194,7 @@ describe('ContainerTile', () => {
 
     it.each([['exited', 'Stopped'], ['paused', 'Paused']])('renders a %s container as a dashed settings button', async (state, label) => {
       const user = userEvent.setup();
-      renderWithQuery(<ContainerTile container={createMockContainer({ state })} />);
+      renderLiveTile(createMockContainer({ state }));
       expect(screen.queryByRole('link')).not.toBeInTheDocument();
       expect(tile()).toHaveClass('tile--dashed');
       expect(screen.getByText(label)).toHaveClass('tile-label');
@@ -230,7 +221,7 @@ describe('ContainerTile', () => {
   describe('Keyboard behavior', () => {
     it('tabs from the link to the settings button and opens settings with Enter', async () => {
       const user = userEvent.setup();
-      renderWithQuery(<ContainerTile container={createMockContainer()} />);
+      renderLiveTile(createMockContainer());
       await user.tab();
       expect(screen.getByRole('link', { name: /Test Container/ })).toHaveFocus();
       await user.tab();
@@ -241,7 +232,7 @@ describe('ContainerTile', () => {
 
     it('opens the chooser from the keyboard for ambiguous endpoints', async () => {
       const user = userEvent.setup();
-      renderWithQuery(<ContainerTile container={createMockContainer({ endpoints: [publishedEndpoint(80), publishedEndpoint(443)] })} />);
+      renderLiveTile(createMockContainer({ endpoints: [publishedEndpoint(80), publishedEndpoint(443)] }));
       await user.tab();
       expect(screen.getAllByRole('button', { name: settingsName })[0]).toHaveFocus();
       await user.keyboard('{Enter}');
@@ -256,7 +247,7 @@ describe('ContainerTile', () => {
         { id: 'a', source: 'traefik', url: 'https://app.example.com/a', selected: false },
         { id: 'b', source: 'traefik', url: 'https://app.example.com/b', selected: false },
       ];
-      renderWithQuery(<ContainerTile container={createMockContainer({ endpoints })} />);
+      renderLiveTile(createMockContainer({ endpoints }));
       expect(screen.queryByRole('link')).not.toBeInTheDocument();
       expect(screen.queryByText('Choose a URL')).not.toBeInTheDocument();
       expect(tile()).not.toHaveClass('tile--dashed');
@@ -272,13 +263,13 @@ describe('ContainerTile', () => {
     });
 
     it('shows ambiguous published ports in the chooser', () => {
-      renderWithQuery(<ContainerTile container={createMockContainer({ endpoints: [publishedEndpoint(80), publishedEndpoint(443)] })} />);
+      renderLiveTile(createMockContainer({ endpoints: [publishedEndpoint(80), publishedEndpoint(443)] }));
       fireEvent.click(screen.getAllByRole('button', { name: settingsName })[0]);
       expect(screen.getAllByText('Port')).not.toHaveLength(0);
     });
 
     it('should open settings modal from the menu button without navigating', () => {
-      renderWithQuery(<ContainerTile container={createMockContainer()} />);
+      renderLiveTile(createMockContainer());
       openSettings();
       expect(screen.getByText('test-container')).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Image' })).toBeInTheDocument();
@@ -286,10 +277,10 @@ describe('ContainerTile', () => {
     });
 
     it('allows settings and version controls on a tile without endpoints', () => {
-      renderWithQuery(<ContainerTile container={createMockContainer({ endpoints: [], hasEndpoints: false })} />);
+      renderLiveTile(createMockContainer({ endpoints: [], hasEndpoints: false }));
       expect(screen.queryByRole('link')).not.toBeInTheDocument();
       fireEvent.click(screen.getAllByRole('button', { name: settingsName })[0]);
-      fireEvent.click(screen.getByRole('checkbox'));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
       expect(localStorage.getItem('version_check_v3_container:local:test-container')).toBe('false');
     });
   });
@@ -315,16 +306,6 @@ describe('ContainerTile', () => {
       expect(screen.getByTitle('Update available')).toHaveClass('update-badge');
     });
 
-    it('refreshes open settings when only the kind of update changes', () => {
-      const version = { currentVersion: '1.0', latestVersion: null, update: 'CHANGED' };
-      const container = createMockContainer({ version });
-      const view = renderWithQuery(<ContainerTile container={container} />);
-      openSettings();
-      expect(screen.getByText('The image behind this tag was updated')).toBeInTheDocument();
-      view.rerender(<ContainerTile container={{ ...container, version: { ...version, update: 'REBUILT' } }} />);
-      expect(screen.getByText('Same version, rebuilt image')).toBeInTheDocument();
-    });
-
     it('rerenders new embedded results when other container metadata is unchanged', () => {
       const container = createMockContainer({ version: null });
       const view = renderWithQuery(<ContainerTile container={container} />);
@@ -338,10 +319,10 @@ describe('ContainerTile', () => {
 
     it('keeps the stored preference for hiding update notifications', () => {
       localStorage.setItem('version_check_v3_container:local:test-container', 'false');
-      renderWithQuery(<ContainerTile container={createMockContainer({ version: update })} />);
+      renderLiveTile(createMockContainer({ version: update }));
       expect(screen.queryByTitle('Update available')).not.toBeInTheDocument();
       openSettings();
-      fireEvent.click(screen.getByRole('checkbox'));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
       // The tile and the open dialog's icon both carry the badge.
       expect(screen.getAllByTitle('Update available')).toHaveLength(2);
     });
@@ -356,7 +337,7 @@ describe('ContainerTile', () => {
       expect(screen.queryByRole('link')).not.toBeInTheDocument();
       expect(tile()).not.toHaveClass('tile--dashed');
       expect(selectContainerEndpoint).toHaveBeenCalledWith({ entryId: 'container:local:test-container', selectedEndpoint: { id: 'none', source: 'none' } });
-      await user.click(screen.getByRole('checkbox'));
+      await user.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
       expect(localStorage.getItem('version_check_v3_container:local:test-container')).toBe('false');
       await user.click(screen.getByRole('radio', { name: 'http://localhost:53/' }));
       await user.keyboard('{Escape}');
@@ -366,7 +347,7 @@ describe('ContainerTile', () => {
 
     it('opens the saved no endpoint choice from the main button', async () => {
       const user = userEvent.setup();
-      renderWithQuery(<ContainerTile container={createMockContainer({ endpoints: [publishedEndpoint(8080, false)], hasWebUi: false })} />);
+      renderLiveTile(createMockContainer({ endpoints: [publishedEndpoint(8080, false)], hasWebUi: false }));
       await user.tab();
       expect(screen.getAllByRole('button', { name: settingsName })[0]).toHaveFocus();
       await user.keyboard('{Enter}');
@@ -429,7 +410,7 @@ describe('ContainerTile', () => {
 
   it('syncs two tiles of the same container in the same tab', async () => {
     const container = createMockContainer({ endpoints: [publishedEndpoint(80), publishedEndpoint(8080)] });
-    renderLiveInventory(({ containers }) => <><ContainerTile container={containers[0]} /><ContainerTile container={containers[0]} /></>, [container]);
+    renderLiveInventory(({ containers }, open) => <><ContainerTile container={containers[0]} onOpenSettings={open} /><ContainerTile container={containers[0]} /></>, [container]);
     fireEvent.click(screen.getAllByRole('button', { name: settingsName })[0]);
     fireEvent.click(screen.getByRole('radio', { name: 'http://localhost:8080/' }));
     await waitFor(() => expect(screen.getAllByRole('link', { name: /Test Container/ })).toHaveLength(2));

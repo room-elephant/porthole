@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { QueryClient } from '@tanstack/react-query';
-import { cachedContainer, isShown, splitDashboard, toContainerView, toLinkView } from '../../utils/dashboard';
+import { isShown, notShownReason, splitDashboard, toContainerView, toLinkView } from '../../utils/dashboard';
 
 const containerEntry = (overrides = {}) => ({
   id: 'container:walker:smh-sonarr-1',
@@ -10,6 +9,7 @@ const containerEntry = (overrides = {}) => ({
   icon: { url: 'https://cdn.example/sonarr.webp', choice: null },
   endpoints: [{ id: 'traefik:https://sonarr.example/', source: 'traefik', url: 'https://sonarr.example/', selected: true }],
   hasWebUi: true,
+  hidden: false,
   container: {
     sourceId: 'walker',
     name: 'smh-sonarr-1',
@@ -54,6 +54,7 @@ describe('dashboard', () => {
       status: 'Up 2 hours',
       version: { currentVersion: '4.0.1', latestVersion: '4.0.2', update: 'NEWER_VERSION' },
       self: false,
+      hidden: false,
     });
   });
 
@@ -112,19 +113,31 @@ describe('dashboard', () => {
     ['paused', 'restarting', null].forEach(state => expect(isShown({ ...running, state }, settings)).toBe(true));
   });
 
+  it('never shows a hidden container, whatever the settings', () => {
+    const hidden = toContainerView(containerEntry({ hidden: true }));
+
+    expect(hidden.hidden).toBe(true);
+    expect(isShown(hidden, { showAll: true, showStopped: true, showSelf: true })).toBe(false);
+  });
+
+  it.each([
+    [{}, null],
+    [{ state: 'exited' }, 'stopped, not shown'],
+    [{ hasWebUi: false }, 'no web UI, not shown'],
+    [{ self: true }, 'Porthole itself, not shown'],
+    [{ state: 'exited', hasWebUi: false, self: true }, 'stopped, not shown'],
+    [{ hasWebUi: false, self: true }, 'no web UI, not shown'],
+  ])('says why %o would stay off the dashboard once unhidden', (overrides, reason) => {
+    const container = { ...toContainerView(containerEntry({ hidden: true })), ...overrides };
+
+    expect(notShownReason(container, { showAll: false, showStopped: false, showSelf: false })).toBe(reason);
+    expect(notShownReason(container, { showAll: true, showStopped: true, showSelf: true })).toBeNull();
+  });
+
   it('hides self unless asked', () => {
     const self = { ...toContainerView(containerEntry()), self: true };
 
     expect(isShown(self, { showAll: true, showStopped: true, showSelf: false })).toBe(false);
     expect(isShown(self, { showAll: true, showStopped: true, showSelf: true })).toBe(true);
-  });
-
-  it('finds a container in the dashboard cache', () => {
-    const queryClient = new QueryClient();
-    expect(cachedContainer(queryClient, 'container:walker:smh-sonarr-1')).toBeUndefined();
-    queryClient.setQueryData(['dashboard'], { sources: [], entries: [containerEntry(), linkEntry()] });
-
-    expect(cachedContainer(queryClient, 'container:walker:smh-sonarr-1')?.displayName).toBe('sonarr');
-    expect(cachedContainer(queryClient, 'container:walker:gone')).toBeUndefined();
   });
 });

@@ -52,12 +52,13 @@ class JsonStateStoreTest {
                         "App",
                         new Library("coredns"),
                         new Discovered("traefik:https://app/"),
-                        null))
-                .with(new EntryRecord(new ContainerRef("walker", "db"), null, null, EndpointChoice.NONE, null))
+                        null,
+                        false))
+                .with(new EntryRecord(new ContainerRef("walker", "db"), null, null, EndpointChoice.NONE, null, false))
                 .with(new EntryRecord(
-                        new ContainerRef("mike", "web"), null, null, new Custom("https://web.example/"), null))
+                        new ContainerRef("mike", "web"), null, null, new Custom("https://web.example/"), null, false))
                 .with(new EntryRecord(
-                        ROUTER, "Router", new Upload(UPLOAD), new Custom("http://192.168.50.1/"), "base"));
+                        ROUTER, "Router", new Upload(UPLOAD), new Custom("http://192.168.50.1/"), "base", false));
 
         store().save(state);
 
@@ -67,7 +68,7 @@ class JsonStateStoreTest {
     @Test
     void omitsNullFields() throws IOException {
         store().save(EntryState.EMPTY.with(
-                new EntryRecord(ROUTER, "Router", null, new Custom("http://192.168.50.1/"), null)));
+                new EntryRecord(ROUTER, "Router", null, new Custom("http://192.168.50.1/"), null, false)));
 
         String text = Files.readString(file());
         assertThat(text).doesNotContain("\"icon\"", "\"stack\"", "null");
@@ -84,7 +85,7 @@ class JsonStateStoreTest {
     @Test
     void writesNoneEndpointAsString() throws IOException {
         store().save(EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "db"), null, null, EndpointChoice.NONE, null)));
+                new EntryRecord(new ContainerRef("walker", "db"), null, null, EndpointChoice.NONE, null, false)));
 
         assertThat(Files.readString(file())).contains("\"endpoint\":\"none\"");
     }
@@ -200,7 +201,8 @@ class JsonStateStoreTest {
     @Test
     void saveReplacesFileAtomically() throws IOException {
         store().save(EntryState.EMPTY);
-        store().save(EntryState.EMPTY.with(new EntryRecord(new ContainerRef("walker", "a"), "A", null, null, null)));
+        store().save(EntryState.EMPTY.with(
+                new EntryRecord(new ContainerRef("walker", "a"), "A", null, null, null, false)));
 
         try (Stream<Path> files = Files.list(directory)) {
             assertThat(files.map(path -> path.getFileName().toString())).containsExactly("state.json");
@@ -227,5 +229,33 @@ class JsonStateStoreTest {
         assertThatThrownBy(() -> broken.save(EntryState.EMPTY))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Failed to save entries");
+    }
+
+    @Test
+    void savesThenLoadsAHiddenContainer() {
+        EntryState state =
+                EntryState.EMPTY.with(new EntryRecord(new ContainerRef("walker", "db"), null, null, null, null, true));
+
+        store().save(state);
+
+        assertThat(store().load()).isEqualTo(state);
+    }
+
+    @Test
+    void writesHiddenOnlyWhenSet() throws IOException {
+        store().save(EntryState.EMPTY.with(
+                new EntryRecord(new ContainerRef("walker", "db"), "Db", null, null, null, false)));
+
+        assertThat(Files.readString(file())).doesNotContain("hidden");
+        assertThat(store().load().entries()).extracting(EntryRecord::hidden).containsExactly(false);
+    }
+
+    @Test
+    void failsOnHiddenThatIsNotABoolean() throws IOException {
+        write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:db\",\"hidden\":\"yes\"}]}");
+
+        assertThatThrownBy(() -> store().load())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("hidden must be a boolean");
     }
 }

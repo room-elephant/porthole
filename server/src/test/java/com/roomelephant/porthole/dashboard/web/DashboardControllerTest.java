@@ -99,6 +99,7 @@ class DashboardControllerTest {
                 new com.roomelephant.porthole.entries.Icon.Library("tv"),
                 sonarr.endpoints(),
                 true,
+                false,
                 sonarr.container());
         DashboardEntry self = new DashboardEntry(
                 new ContainerRef("walker", "porthole"),
@@ -108,10 +109,11 @@ class DashboardControllerTest {
                 null,
                 List.of(),
                 false,
+                false,
                 sonarr.container());
         DashboardEntry router = WebFixtures.router();
         DashboardEntry bare = new DashboardEntry(
-                router.ref(), router.name(), null, new IconSource.None(), null, router.endpoints(), true, null);
+                router.ref(), router.name(), null, new IconSource.None(), null, router.endpoints(), true, false, null);
         serve(chosen, self, bare);
 
         mockMvc.perform(get("/api/dashboard"))
@@ -144,5 +146,25 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$.revision").value(42))
                 .andExpect(jsonPath("$.versionChecks.running").value(false))
                 .andExpect(jsonPath("$.versionChecks.lastCompletedAt").value("2026-11-08T10:00:00Z"));
+    }
+
+    @Test
+    void marksHiddenContainers() throws Exception {
+        DashboardEntry sonarr = WebFixtures.sonarr();
+        DashboardEntry hidden = new DashboardEntry(
+                sonarr.ref(),
+                sonarr.name(),
+                sonarr.stack(),
+                sonarr.icon(),
+                null,
+                sonarr.endpoints(),
+                true,
+                true,
+                sonarr.container());
+        serve(hidden, WebFixtures.router());
+
+        mockMvc.perform(get("/api/dashboard"))
+                .andExpect(jsonPath("$.entries[0].hidden").value(true))
+                .andExpect(jsonPath("$.entries[1].hidden").value(false));
     }
 }

@@ -46,7 +46,8 @@ public class EntryService {
                 draft.name(),
                 claimed(draft.icon()),
                 url == null ? null : new EndpointChoice.Custom(url.trim()),
-                draft.stack());
+                draft.stack(),
+                false);
         if (state.linkCount() >= MAX_LINKS) throw new LinkLimitReachedException(MAX_LINKS);
         commit(state.with(record), ref, record);
         return ref;
@@ -61,6 +62,8 @@ public class EntryService {
         EntryRecord current = current(ref, id);
         if (ref instanceof ContainerRef && !(patch.stack() instanceof PatchField.Absent))
             throw new IllegalArgumentException("Containers take their stack from Docker Compose");
+        if (ref instanceof LinkRef && !(patch.hidden() instanceof PatchField.Absent))
+            throw new IllegalArgumentException(EntryRecord.LINK_HIDDEN);
         EntryRecord updated = new EntryRecord(
                 ref,
                 apply(patch.name(), current.name()),
@@ -68,7 +71,8 @@ public class EntryService {
                         ? claimed(icon.value())
                         : apply(patch.icon(), current.icon()),
                 apply(patch.endpoint(), current.endpoint()),
-                apply(patch.stack(), current.stack()));
+                apply(patch.stack(), current.stack()),
+                Boolean.TRUE.equals(apply(patch.hidden(), current.hidden())));
         commit(state.with(updated), ref, updated);
     }
 

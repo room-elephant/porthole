@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {groupByProject,groupBySource,buildSections} from '../../utils/containers';
+import {groupByProject,groupBySource,buildSections,hiddenMatches} from '../../utils/containers';
 describe('container grouping', () => {
  it('preserves order and keeps project names and standalone containers distinct', () => {
   const a={id:'1',project:null,sourceId:'walker'},b={id:'2',project:'null',sourceId:'mike'},c={id:'3',project:'__proto__',sourceId:'mike'},d={id:'4',project:'null',sourceId:'walker'};
@@ -130,5 +130,19 @@ describe('buildSections with links', () => {
  });
  it('shows links with no Docker sources at all', () => {
   expect(buildSections({sources:[],containers:[],links,groupBy:'stack'}).flatMap(x=>x.links)).toHaveLength(3);
+ });
+});
+describe('hidden matches', () => {
+ const sources=[{id:'walker',name:'Walker'},{id:'mike',name:'Mike'}];
+ const make=(displayName,sourceId,hidden=true)=>({entryId:`container:${sourceId}:${displayName}`,displayName,name:displayName,image:'img',sourceId,endpoints:[],hidden});
+ const containers=[make('web-b','walker'),make('web-a','mike'),make('web-c','walker',false),make('db','walker')];
+ const names=options=>hiddenMatches({sources,containers,hostFilter:'all',query:'web',...options}).map(c=>c.displayName);
+ it('finds hidden containers by query, sorted by name', () => {
+  expect(names()).toEqual(['web-a','web-b']);
+  expect(names({query:'mike'})).toEqual(['web-a']);
+ });
+ it('applies the host filter', () => {
+  expect(names({hostFilter:'walker'})).toEqual(['web-b']);
+  expect(names({hostFilter:'_external'})).toEqual([]);
  });
 });

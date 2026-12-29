@@ -44,8 +44,8 @@ class IconSweeperTest {
         String orphan = icons.upload(png(2));
         EntryService entries = mock(EntryService.class);
         when(entries.state())
-                .thenReturn(EntryState.EMPTY.with(
-                        new EntryRecord(new ContainerRef("walker", "app"), null, new Upload(referenced), null, null)));
+                .thenReturn(EntryState.EMPTY.with(new EntryRecord(
+                        new ContainerRef("walker", "app"), null, new Upload(referenced), null, null, false)));
         clock.advance(Duration.ofHours(2));
 
         new IconSweeper(entries, icons, PROPERTIES, clock).sweep();

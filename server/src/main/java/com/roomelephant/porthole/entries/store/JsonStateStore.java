@@ -95,7 +95,8 @@ public final class JsonStateStore implements StateStore {
                 optionalString(entry, "name"),
                 readIcon(entry.get("icon")),
                 readEndpoint(entry.get("endpoint")),
-                optionalString(entry, "stack"));
+                optionalString(entry, "stack"),
+                optionalBoolean(entry, "hidden"));
     }
 
     private static @Nullable Icon readIcon(@Nullable JsonNode icon) {
@@ -140,6 +141,13 @@ public final class JsonStateStore implements StateStore {
         return value.stringValue();
     }
 
+    private static boolean optionalBoolean(JsonNode entry, String field) {
+        JsonNode value = entry.get(field);
+        if (value == null) return false;
+        if (!value.isBoolean()) throw new IllegalArgumentException(field + " must be a boolean");
+        return value.booleanValue();
+    }
+
     private ObjectNode write(EntryState state) {
         ObjectNode root = mapper.createObjectNode();
         root.put("schemaVersion", SCHEMA_VERSION);
@@ -151,6 +159,7 @@ public final class JsonStateStore implements StateStore {
             writeIcon(entry, record.icon());
             writeEndpoint(entry, record.endpoint());
             if (record.stack() != null) entry.put("stack", record.stack());
+            if (record.hidden()) entry.put("hidden", true);
         }
         return root;
     }

@@ -1118,6 +1118,175 @@ input:checked + .toggle-slider::before {
   box-shadow: var(--focus-ring);
 }
 
+.update-toggle--section {
+  margin-top: 0;
+}
+
+/* Hidden containers, in the app settings and under a search without results */
+.settings-block:focus {
+  outline: none;
+}
+
+.hidden-containers-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hidden-containers-toggle svg {
+  color: var(--text-muted);
+  transition: transform 0.15s;
+}
+
+.hidden-containers-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.hidden-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.hidden-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 44px;
+  border-top: 1px solid var(--divider-dialog);
+}
+
+.hidden-row-name,
+.hidden-row-unhide {
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.hidden-row-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden-row-name:hover {
+  text-decoration: underline;
+}
+
+.hidden-row-detail {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.hidden-row-unhide {
+  flex: none;
+  padding: 0 8px;
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
+.hidden-row-unhide:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.hidden-row .selection-error {
+  flex-basis: 100%;
+  margin: 0 0 10px;
+}
+
+.hidden-containers-toggle:focus-visible,
+.hidden-row-name:focus-visible,
+.hidden-row-unhide:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.no-results-hidden {
+  width: 100%;
+  max-width: 420px;
+}
+
+.no-results .no-results-hidden > p {
+  max-width: none;
+  margin-bottom: 8px;
+  text-align: left;
+}
+
+/* Offers to undo hiding a container */
+.hidden-notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.hidden-notice-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden-notice-undo {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hidden-notice-undo:hover {
+  background: var(--hover);
+}
+
+.hidden-notice-undo:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* Shared settings sections (app settings) */
 .settings-section {
   margin-bottom: 1.5rem;

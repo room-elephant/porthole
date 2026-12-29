@@ -7,12 +7,9 @@ import { getHealthStatus } from '../utils/status';
 const arraysEqual = (a, b) =>
     a.length === b.length && a.every((v, i) => v.id === b[i].id && v.source === b[i].source && v.url === b[i].url && v.selected === b[i].selected);
 
-function ContainerTile({ container, sourceOnline = true, hostTag = null, sourceName, onSettingsOpenChange }) {
-    const { prefs: { selectedEndpoint }, status, showUpdate, openSettings, settingsDialog } = useContainerCard(container, {
-        sourceOnline,
-        sourceName,
-        onSettingsOpenChange,
-    });
+function ContainerTile({ container, sourceOnline = true, hostTag = null, onOpenSettings }) {
+    const { selectedEndpoint, status, showUpdate } = useContainerCard(container, { sourceOnline });
+    const openSettings = () => onOpenSettings(container.entryId);
     const isLink = status.openable && Boolean(selectedEndpoint);
     const settingsLabel = `${container.displayName} settings`;
 
@@ -38,30 +35,27 @@ function ContainerTile({ container, sourceOnline = true, hostTag = null, sourceN
     );
 
     return (
-        <>
-            <div className={`tile tile--${status.kind}${status.openable ? '' : ' tile--dashed'}`}>
-                {isLink ? (
-                    <a className="tile-main" href={selectedEndpoint.url} target="_blank" rel="noopener">
-                        {content}
-                    </a>
-                ) : (
-                    <button type="button" className="tile-main" aria-label={settingsLabel} onClick={openSettings}>
-                        {content}
-                    </button>
-                )}
-                <button type="button" className="tile-menu" aria-label={settingsLabel} onClick={openSettings}>
-                    <MoreVertical size={18} aria-hidden="true" />
+        <div className={`tile tile--${status.kind}${status.openable ? '' : ' tile--dashed'}`}>
+            {isLink ? (
+                <a className="tile-main" href={selectedEndpoint.url} target="_blank" rel="noopener">
+                    {content}
+                </a>
+            ) : (
+                <button type="button" className="tile-main" aria-label={settingsLabel} onClick={openSettings}>
+                    {content}
                 </button>
-            </div>
-
-            {settingsDialog}
-        </>
+            )}
+            <button type="button" className="tile-menu" aria-label={settingsLabel} onClick={openSettings}>
+                <MoreVertical size={18} aria-hidden="true" />
+            </button>
+        </div>
     );
 }
 
 /**
  * Memoized ContainerTile component.
  * Ignore uptime-only changes, but refresh when Docker health changes.
+ * `onOpenSettings` isn't compared, so it must be stable.
  */
 export default memo(ContainerTile, (prevProps, nextProps) => {
     const prev = prevProps.container;
@@ -69,7 +63,6 @@ export default memo(ContainerTile, (prevProps, nextProps) => {
     return (
         prev.id === next.id &&
         prev.sourceId === next.sourceId &&
-        prevProps.sourceName === nextProps.sourceName &&
         prevProps.sourceOnline === nextProps.sourceOnline &&
         prevProps.hostTag === nextProps.hostTag &&
         prev.name === next.name &&

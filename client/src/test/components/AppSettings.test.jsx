@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import AppSettings from '../../components/AppSettings';
 import { startVersionCheck } from '../../api';
-import { renderWithQuery } from '../testUtils';
+import { createMockContainer, renderWithQuery } from '../testUtils';
 
 vi.mock('../../api', () => ({ startVersionCheck: vi.fn(), createLink: vi.fn() }));
 
@@ -266,5 +266,37 @@ describe('AppSettings External row', () => {
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(add()).toHaveFocus();
   });
-});
 
+  describe('hidden containers', () => {
+    const hidden = [
+      createMockContainer({ name: 'w', displayName: 'watchtower', hidden: true }),
+      createMockContainer({ name: 'a', displayName: 'Adminer', state: 'exited', hidden: true }),
+    ];
+    const props = { sources: [{ id: 'local', name: 'Local', status: 'UP' }], showStopped: false, showAll: false, showSelf: true, onClose: vi.fn(), hiddenContainers: hidden, onHiddenOpenChange: vi.fn(), onOpenContainerSettings: vi.fn() };
+    const button = () => screen.queryByRole('button', { name: /^Hidden containers/ });
+
+    it('has no list when nothing is hidden', () => {
+      renderWithQuery(<AppSettings {...props} hiddenContainers={[]} />);
+      expect(button()).not.toBeInTheDocument();
+    });
+
+    it('is collapsed until opened', () => {
+      renderWithQuery(<AppSettings {...props} hiddenOpen={false} />);
+      expect(button()).toHaveTextContent('Hidden containers (2)');
+      expect(button()).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('Adminer')).not.toBeInTheDocument();
+      fireEvent.click(button());
+      expect(props.onHiddenOpenChange).toHaveBeenCalledExactlyOnceWith(true);
+    });
+
+    it('lists them by name with their host and why they would stay off the dashboard', () => {
+      renderWithQuery(<AppSettings {...props} hiddenOpen />);
+      expect(button()).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual([
+        'AdminerLocal · stopped, not shownUnhide', 'watchtowerLocalUnhide',
+      ]);
+      fireEvent.click(screen.getByRole('button', { name: 'watchtower settings' }));
+      expect(props.onOpenContainerSettings).toHaveBeenCalledExactlyOnceWith(hidden[0].entryId);
+    });
+  });
+});

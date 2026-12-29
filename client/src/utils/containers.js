@@ -1,6 +1,7 @@
 import {EXTERNAL,GROUP_BY} from '../constants';
 import {matchesFilter,matchesLinkFilter} from './filter';
 import {sortLinks} from './links';
+import {byDisplayName} from './dashboard';
 
 const groupBy = (containers, keyOf) => {
  const groups = new Map();
@@ -82,6 +83,14 @@ export const buildSections = ({ sources, containers, links = [], groupBy: mode, 
   })
   .filter(section => !filtering || section.containers.length > 0);
  return visibleLinks.length > 0 ? [...hosts, externalSection(visibleLinks, mode)] : hosts;
+};
+
+/** Hidden containers a search would have found on the hosts it covers. */
+export const hiddenMatches = ({ sources, containers, hostFilter, query }) => {
+ const names = new Map(sources.filter(source => hostFilter === 'all' || source.id === hostFilter).map(source => [source.id, source.name]));
+ return containers
+  .filter(container => container.hidden && names.has(container.sourceId) && matchesFilter(container, query, names.get(container.sourceId)))
+  .sort(byDisplayName);
 };
 
 export const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;

@@ -78,7 +78,7 @@ class DashboardProjectorTest {
     }
 
     private static EntryRecord saved(String source, String name, EndpointChoice choice) {
-        return new EntryRecord(new ContainerRef(source, name), null, null, choice, null);
+        return new EntryRecord(new ContainerRef(source, name), null, null, choice, null, false);
     }
 
     private Dashboard project(List<SourceSnapshot> sources, EntryState entries) {
@@ -93,8 +93,8 @@ class DashboardProjectorTest {
     @Test
     void projectsContainersBySourceThenLinksInSavedOrder() {
         EntryState entries = EntryState.EMPTY
-                .with(new EntryRecord(NAS, "NAS", null, new EndpointChoice.Custom("http://nas/"), null))
-                .with(new EntryRecord(ROUTER, "Router", null, new EndpointChoice.Custom("http://r/"), "base"));
+                .with(new EntryRecord(NAS, "NAS", null, new EndpointChoice.Custom("http://nas/"), null, false))
+                .with(new EntryRecord(ROUTER, "Router", null, new EndpointChoice.Custom("http://r/"), "base", false));
 
         Dashboard dashboard = project(
                 List.of(
@@ -124,7 +124,7 @@ class DashboardProjectorTest {
     @Test
     void nameOverrideReplacesDisplayNameAndKeepsDefaultName() {
         EntryState entries = EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "smh-sonarr-1"), "TV", null, null, null));
+                new EntryRecord(new ContainerRef("walker", "smh-sonarr-1"), "TV", null, null, null, false));
 
         DashboardEntry entry =
                 only(project(List.of(up(WALKER, container("smh-sonarr-1", "smh", Set.of(), Map.of()))), entries));
@@ -136,8 +136,8 @@ class DashboardProjectorTest {
 
     @Test
     void nameOverrideDoesNotAffectCollisions() {
-        EntryState entries =
-                EntryState.EMPTY.with(new EntryRecord(new ContainerRef("walker", "p-web-1"), "api", null, null, null));
+        EntryState entries = EntryState.EMPTY.with(
+                new EntryRecord(new ContainerRef("walker", "p-web-1"), "api", null, null, null, false));
 
         Dashboard dashboard = project(
                 List.of(up(
@@ -255,7 +255,7 @@ class DashboardProjectorTest {
     @Test
     void savedIconWinsOverDefault() {
         EntryState entries = EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "app"), null, new Icon.Upload(UPLOAD), null, null));
+                new EntryRecord(new ContainerRef("walker", "app"), null, new Icon.Upload(UPLOAD), null, null, false));
 
         DashboardEntry entry = only(project(List.of(up(WALKER, container("app", Set.of()))), entries));
 
@@ -348,8 +348,8 @@ class DashboardProjectorTest {
 
     @Test
     void retainedContainersOfFailedSourceAreProjected() {
-        EntryState entries =
-                EntryState.EMPTY.with(new EntryRecord(new ContainerRef("walker", "app"), "Kept", null, null, null));
+        EntryState entries = EntryState.EMPTY.with(
+                new EntryRecord(new ContainerRef("walker", "app"), "Kept", null, null, null, false));
         SourceSnapshot failed = up(WALKER, container("app", Set.of(8080)))
                 .failed(SourceSnapshot.Status.DOWN, "Docker is not reachable", T.plusSeconds(60), Duration.ofHours(24));
 
@@ -363,7 +363,7 @@ class DashboardProjectorTest {
     @Test
     void linkEntryHasCustomEndpointAndNoContainer() {
         EntryState entries = EntryState.EMPTY.with(new EntryRecord(
-                ROUTER, "Router", new Icon.Library("router"), new EndpointChoice.Custom("http://r/"), "base"));
+                ROUTER, "Router", new Icon.Library("router"), new EndpointChoice.Custom("http://r/"), "base", false));
 
         DashboardEntry entry = only(project(List.of(), entries));
 
@@ -379,15 +379,15 @@ class DashboardProjectorTest {
     @Test
     void linkWithoutIconHasNoneIconSource() {
         EntryState entries = EntryState.EMPTY.with(
-                new EntryRecord(ROUTER, "Router", null, new EndpointChoice.Custom("http://r/"), null));
+                new EntryRecord(ROUTER, "Router", null, new EndpointChoice.Custom("http://r/"), null, false));
 
         assertThat(only(project(List.of(), entries)).icon()).isEqualTo(new IconSource.None());
     }
 
     @Test
     void savedRecordsForAbsentContainersAreNotProjected() {
-        EntryState entries =
-                EntryState.EMPTY.with(new EntryRecord(new ContainerRef("walker", "gone"), "Gone", null, null, null));
+        EntryState entries = EntryState.EMPTY.with(
+                new EntryRecord(new ContainerRef("walker", "gone"), "Gone", null, null, null, false));
 
         assertThat(project(List.of(up(WALKER)), entries).entries()).isEmpty();
     }
@@ -402,7 +402,7 @@ class DashboardProjectorTest {
     @Test
     void entryReturnsLinkAndContainer() {
         EntryState entries = EntryState.EMPTY.with(
-                new EntryRecord(ROUTER, "Router", null, new EndpointChoice.Custom("http://r/"), null));
+                new EntryRecord(ROUTER, "Router", null, new EndpointChoice.Custom("http://r/"), null, false));
         List<SourceSnapshot> sources =
                 List.of(up(WALKER, container("app", Set.of())), up(MIKE, container("app", Set.of())));
 
@@ -414,5 +414,17 @@ class DashboardProjectorTest {
                 .contains("mike");
         assertThat(projector.entry(new LinkRef("1".repeat(32)), sources, entries, NO_VERSIONS))
                 .isEmpty();
+    }
+
+    @Test
+    void hiddenContainersStayListedAndAreMarked() {
+        EntryState entries = EntryState.EMPTY
+                .with(new EntryRecord(new ContainerRef("walker", "db"), null, null, null, null, true))
+                .with(new EntryRecord(ROUTER, "Router", null, new EndpointChoice.Custom("http://r/"), null, false));
+
+        Dashboard dashboard =
+                project(List.of(up(WALKER, container("app", Set.of()), container("db", Set.of()))), entries);
+
+        assertThat(dashboard.entries()).extracting(DashboardEntry::hidden).containsExactly(false, true, false);
     }
 }

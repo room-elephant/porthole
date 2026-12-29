@@ -28,6 +28,7 @@ describe('ContainerSettings', () => {
       saveError: null,
       refreshError: null,
     },
+    hiding: { setHidden: vi.fn(), isSaving: false, saveError: null, refreshError: null },
     name: {
       rename: vi.fn(),
       clearError: vi.fn(),
@@ -41,14 +42,14 @@ describe('ContainerSettings', () => {
     vi.clearAllMocks();
   });
 
-  it('separates Status, Tile opens and Image with two dividers in order', () => {
+  it('separates Status, Tile opens, Image and hiding with dividers in order', () => {
     render(<ContainerSettings {...defaultProps} />);
     const body = screen.getByRole('dialog').querySelector('.modal-body');
     const kids = [...body.children];
     const isDivider = el => el.classList.contains('settings-divider');
-    expect(body.querySelectorAll('.settings-divider')).toHaveLength(2);
+    expect(body.querySelectorAll('.settings-divider')).toHaveLength(3);
     expect(kids.map(el => (isDivider(el) ? 'divider' : el.tagName.toLowerCase()))).toEqual([
-      'section', 'divider', 'fieldset', 'divider', 'div',
+      'section', 'divider', 'fieldset', 'divider', 'div', 'divider', 'div',
     ]);
   });
 
@@ -118,14 +119,14 @@ describe('ContainerSettings', () => {
   it('should have toggle checked when checkUpdates is true', () => {
     render(<ContainerSettings {...defaultProps} checkUpdates={true} />);
 
-    const checkbox = screen.getByRole('checkbox');
+    const checkbox = screen.getByRole('checkbox', { name: 'Show update badge' });
     expect(checkbox).toBeChecked();
   });
 
   it('should have toggle unchecked when checkUpdates is false', () => {
     render(<ContainerSettings {...defaultProps} checkUpdates={false} />);
 
-    const checkbox = screen.getByRole('checkbox');
+    const checkbox = screen.getByRole('checkbox', { name: 'Show update badge' });
     expect(checkbox).not.toBeChecked();
   });
 
@@ -139,7 +140,7 @@ describe('ContainerSettings', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
 
     expect(onToggleCheckUpdates).toHaveBeenCalledWith(true);
   });
@@ -539,6 +540,35 @@ describe('ContainerSettings', () => {
       const container = createMockContainer({ ...defaultProps.container, state: 'running', status: 'Up 1h (unhealthy)' });
       render(<ContainerSettings {...defaultProps} container={container} status={{ kind: 'unhealthy', dot: 'bad', label: 'Unhealthy', openable: true }} />);
       expect(screen.getByRole('status')).toHaveClass('status-row--bad');
+    });
+  });
+
+  describe('hiding', () => {
+    const toggle = () => screen.getByRole('checkbox', { name: 'Hide from dashboard' });
+    const hiding = overrides => ({ setHidden: vi.fn(), isSaving: false, saveError: null, refreshError: null, ...overrides });
+
+    it.each([[true, false], [false, true]])('with hidden %s asks for %s', (hidden, asked) => {
+      const actions = hiding();
+      render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, hidden }} hiding={actions} />);
+      expect(toggle().checked).toBe(hidden);
+      expect(toggle()).toHaveAccessibleDescription('Bring it back from Settings → Hidden containers.');
+      fireEvent.click(toggle());
+      expect(actions.setHidden).toHaveBeenCalledExactlyOnceWith(asked);
+    });
+
+    it('is busy but keeps focus while saving', () => {
+      const { rerender } = render(<ContainerSettings {...defaultProps} />);
+      toggle().focus();
+      rerender(<ContainerSettings {...defaultProps} hiding={hiding({ isSaving: true })} />);
+      expect(toggle()).toHaveAttribute('aria-busy', 'true');
+      expect(toggle()).toHaveFocus();
+    });
+
+    it('explains a failed save and a failed refresh', () => {
+      const { rerender } = render(<ContainerSettings {...defaultProps} hiding={hiding({ saveError: new Error('Disk full') })} />);
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not save: Disk full');
+      rerender(<ContainerSettings {...defaultProps} hiding={hiding({ refreshError: new Error('Offline') })} />);
+      expect(screen.getByRole('alert')).toHaveTextContent('Saved, but containers could not be refreshed. Reload to see the change.');
     });
   });
 });

@@ -7,7 +7,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What the user saved for one entry. For a container every field is an optional override of what Docker discovery
- * supplies; a link has its own name and URL. Values are trimmed and checked on construction.
+ * supplies, and the container can be hidden from the dashboard; a link has its own name and URL. Values are trimmed and
+ * checked on construction.
  */
 @NullMarked
 public record EntryRecord(
@@ -15,8 +16,10 @@ public record EntryRecord(
         @Nullable String name,
         @Nullable Icon icon,
         @Nullable EndpointChoice endpoint,
-        @Nullable String stack) {
+        @Nullable String stack,
+        boolean hidden) {
     static final int MAX_TEXT_LENGTH = 255;
+    static final String LINK_HIDDEN = "Links can't be hidden";
 
     public EntryRecord {
         name = name == null ? null : requireName(name);
@@ -27,6 +30,7 @@ public record EntryRecord(
                 if (endpoint == null) throw new IllegalArgumentException("A link needs a URL");
                 if (!(endpoint instanceof EndpointChoice.Custom))
                     throw new IllegalArgumentException("A link's endpoint must be a URL");
+                if (hidden) throw new IllegalArgumentException(LINK_HIDDEN);
             }
             case ContainerRef _ -> {
                 if (stack != null)
@@ -37,12 +41,12 @@ public record EntryRecord(
 
     /** A container record with no overrides. */
     public static EntryRecord container(ContainerRef ref) {
-        return new EntryRecord(ref, null, null, null, null);
+        return new EntryRecord(ref, null, null, null, null, false);
     }
 
     /** A container record that overrides nothing; it is not stored. */
     public boolean isEmpty() {
-        return ref instanceof ContainerRef && name == null && icon == null && endpoint == null;
+        return ref instanceof ContainerRef && name == null && icon == null && endpoint == null && !hidden;
     }
 
     private static String requireName(String value) {

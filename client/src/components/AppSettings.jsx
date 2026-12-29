@@ -1,12 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { startVersionCheck } from '../api';
-import { Link, Loader2, Plus } from 'lucide-react';
+import { ChevronDown, Link, Loader2, Plus } from 'lucide-react';
 import AddLink from './AddLink';
+import HiddenContainerRow from './HiddenContainerRow';
 import Modal from './Modal';
 import { ASSETS, GROUP_BY, RELEASES_URL } from '../constants';
 import { plural } from '../utils/containers';
+import { byDisplayName, notShownReason } from '../utils/dashboard';
 
 const NO_CHECKS = { running: false, lastCompletedAt: null };
+const NONE = [];
 
 /** The version-check button's label: starting a check wins over one already running. */
 const versionCheckLabel = (refreshState, checking) => {
@@ -68,6 +71,27 @@ function ExternalRow({ linkCount, unavailable, addRef, onAdd }) {
     );
 }
 
+function HiddenContainers({ containers, sources, show, open, onOpenChange, onOpenSettings, buttonRef }) {
+    const listId = useId();
+    const sourceNames = Object.fromEntries(sources.map(source => [source.id, source.name]));
+    return (
+        <div className="hidden-containers">
+            <button ref={buttonRef} type="button" className="hidden-containers-toggle" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => onOpenChange(!open)}>
+                {`Hidden containers (${containers.length})`}
+                <ChevronDown size={18} aria-hidden="true" />
+            </button>
+            {open && (
+                <ul id={listId} className="hidden-list">
+                    {[...containers].sort(byDisplayName).map(container => (
+                        <HiddenContainerRow key={container.entryId} container={container} sourceName={sourceNames[container.sourceId]}
+                            reason={notShownReason(container, show)} onOpenSettings={onOpenSettings} />
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
 /** The release workflow sets the version to its git tag; any other build has none. */
 function PortholeVersion() {
     const version = import.meta.env.VITE_PORTHOLE_VERSION;
@@ -97,7 +121,17 @@ function AppSettings({
     stacks = [],
     onLinkIconFailed,
     versionChecks = NO_CHECKS,
+    hiddenContainers = NONE,
+    hiddenOpen = false,
+    onHiddenOpenChange,
+    onOpenContainerSettings,
 }) {
+    const containersRef = useRef(null);
+    const hiddenRef = useRef(null);
+    // Unhiding removes the row whose button had focus.
+    useEffect(() => {
+        if (document.activeElement === document.body) (hiddenRef.current ?? containersRef.current)?.focus();
+    }, [hiddenContainers.length]);
     const [adding, setAdding] = useState(false);
     const addRef = useRef(null);
     const focusAdd = useRef(false);
@@ -157,11 +191,15 @@ function AppSettings({
 
             <div className="settings-divider" />
 
-            <section className="settings-block">
+            <section ref={containersRef} className="settings-block" tabIndex={-1}>
                 <h3 className="settings-heading-sm">Containers</h3>
                 <ToggleSetting label="Show stopped containers" help="Shown with a dashed outline below running ones." checked={showStopped} onChange={onToggleShowStopped} />
                 <ToggleSetting label="Show containers without a web UI" help="Shown as small chips under their group." checked={showAll} onChange={onToggleShowAll} />
                 <ToggleSetting label="Show Porthole itself" help="Turn off to hide this Porthole instance from the dashboard." checked={showSelf} onChange={onToggleShowSelf} />
+                {hiddenContainers.length > 0 && (
+                    <HiddenContainers containers={hiddenContainers} sources={sources} show={{ showAll, showStopped, showSelf }}
+                        open={hiddenOpen} onOpenChange={onHiddenOpenChange} onOpenSettings={onOpenContainerSettings} buttonRef={hiddenRef} />
+                )}
             </section>
 
             <div className="settings-divider" />

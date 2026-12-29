@@ -8,4 +8,5 @@ public record EntryPatch(
         PatchField<String> name,
         PatchField<Icon> icon,
         PatchField<EndpointChoice> endpoint,
-        PatchField<String> stack) {}
+        PatchField<String> stack,
+        PatchField<Boolean> hidden) {}

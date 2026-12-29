@@ -416,6 +416,12 @@ components:
             enum:
             - none
           - type: "null"
+        hidden:
+          type:
+          - boolean
+          - "null"
+          description: Whether the container is left off the dashboard; null for false.
+            Containers only.
         icon:
           oneOf:
           - $ref: "#/components/schemas/IconChoice"
@@ -448,6 +454,10 @@ components:
           type: boolean
           description: False for an explicit no-web-UI choice or when there are no
             endpoints
+        hidden:
+          type: boolean
+          description: Whether the user hid this container; the client leaves it out.
+            Always false for a link.
         icon:
           $ref: "#/components/schemas/IconResponse"
         id:
