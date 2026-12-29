@@ -158,10 +158,30 @@
       ]
     },
     {
-      "type": "com.github.dockerjava.api.command.GraphData"
+      "type": "com.github.dockerjava.api.command.GraphData",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
     },
     {
-      "type": "com.github.dockerjava.api.command.GraphDriver"
+      "type": "com.github.dockerjava.api.command.GraphDriver",
+      "fields": [
+        {
+          "name": "data"
+        },
+        {
+          "name": "name"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
     },
     {
       "type": "com.github.dockerjava.api.command.HealthState"
@@ -186,6 +206,9 @@
         },
         {
           "name": "execIds"
+        },
+        {
+          "name": "graphDriver"
         },
         {
           "name": "hostConfig"
@@ -328,6 +351,9 @@
           "name": "arch"
         },
         {
+          "name": "author"
+        },
+        {
           "name": "comment"
         },
         {
@@ -337,10 +363,19 @@
           "name": "created"
         },
         {
+          "name": "dockerVersion"
+        },
+        {
+          "name": "graphDriver"
+        },
+        {
           "name": "id"
         },
         {
           "name": "os"
+        },
+        {
+          "name": "parent"
         },
         {
           "name": "repoDigests"
@@ -502,6 +537,9 @@
         },
         {
           "name": "labels"
+        },
+        {
+          "name": "onBuild"
         },
         {
           "name": "stdInOnce"
@@ -688,6 +726,15 @@
         },
         {
           "name": "actor"
+        },
+        {
+          "name": "from"
+        },
+        {
+          "name": "id"
+        },
+        {
+          "name": "status"
         },
         {
           "name": "time"
@@ -1033,6 +1080,42 @@
       "type": "com.github.dockerjava.api.model.NetworkSettings",
       "fields": [
         {
+          "name": "bridge"
+        },
+        {
+          "name": "endpointID"
+        },
+        {
+          "name": "gateway"
+        },
+        {
+          "name": "globalIPv6Address"
+        },
+        {
+          "name": "globalIPv6PrefixLen"
+        },
+        {
+          "name": "hairpinMode"
+        },
+        {
+          "name": "ipAddress"
+        },
+        {
+          "name": "ipPrefixLen"
+        },
+        {
+          "name": "ipV6Gateway"
+        },
+        {
+          "name": "linkLocalIPv6Address"
+        },
+        {
+          "name": "linkLocalIPv6PrefixLen"
+        },
+        {
+          "name": "macAddress"
+        },
+        {
           "name": "networks"
         },
         {
@@ -1043,6 +1126,12 @@
         },
         {
           "name": "sandboxKey"
+        },
+        {
+          "name": "secondaryIPAddresses"
+        },
+        {
+          "name": "secondaryIPv6Addresses"
         }
       ],
       "methods": [
@@ -1144,81 +1233,6 @@
     },
     {
       "type": "com.github.dockerjava.api.model.VolumesRW"
-    },
-    {
-      "type": "com.github.dockerjava.core.DefaultInvocationBuilder"
-    },
-    {
-      "type": "com.github.dockerjava.core.command.AbstrDockerCmd"
-    },
-    {
-      "type": "com.github.dockerjava.core.exec.AbstrSyncDockerCmdExec"
-    },
-    {
-      "type": "com.github.dockerjava.core.exec.ListContainersCmdExec"
-    },
-    {
-      "type": "com.github.dockerjava.transport.UnixSocket"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.ApacheDockerHttpClientImpl"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.HijackingHttpRequestExecutor"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.ZerodepDockerHttpClient"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.classic.HttpClient"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.classic.CloseableHttpClient"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.classic.ConnectExec"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.classic.ContentCompressionExec"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.classic.ExecChainElement"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.classic.HttpRequestRetryExec"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.classic.InternalExecRuntime"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.classic.InternalHttpClient"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.classic.MainClientExec"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.classic.ProtocolExec"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.classic.RedirectExec"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.io.DefaultHttpClientConnectionOperator"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager$InternalConnectionEndpoint"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.io.DetachedSocketFactory"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.core5.http.impl.io.DefaultBHttpClientConnection"
-    },
-    {
-      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.core5.http.impl.io.HttpRequestExecutor"
     },
     {
       "type": "com.google.gson.Gson"
@@ -2026,9 +2040,6 @@
     },
     {
       "type": "com.roomelephant.porthole.fleet.SourceCatalog"
-    },
-    {
-      "type": "com.roomelephant.porthole.fleet.SourceMonitor"
     },
     {
       "type": "com.roomelephant.porthole.fleet.SourceSnapshot$Status"
@@ -3215,9 +3226,6 @@
       ]
     },
     {
-      "type": "java.lang.VirtualThread"
-    },
-    {
       "type": "java.lang.Void",
       "fields": [
         {
@@ -3306,13 +3314,7 @@
       "type": "java.lang.reflect.AnnotatedElement"
     },
     {
-      "type": "java.lang.reflect.Constructor"
-    },
-    {
       "type": "java.lang.reflect.GenericDeclaration"
-    },
-    {
-      "type": "java.lang.reflect.Method"
     },
     {
       "type": "java.lang.reflect.ParameterizedType",
@@ -3362,9 +3364,6 @@
     },
     {
       "type": "java.net.http.HttpClient"
-    },
-    {
-      "type": "java.nio.channels.SocketChannel"
     },
     {
       "type": "java.security.AlgorithmParametersSpi"
@@ -3469,12 +3468,6 @@
       "type": "java.util.concurrent.Future"
     },
     {
-      "type": "java.util.concurrent.FutureTask"
-    },
-    {
-      "type": "java.util.concurrent.ThreadPerTaskExecutor$ThreadBoundFuture"
-    },
-    {
       "type": "java.util.logging.LogManager"
     },
     {
@@ -3545,12 +3538,6 @@
     },
     {
       "type": "jdk.internal.misc.Unsafe"
-    },
-    {
-      "type": "jdk.internal.reflect.DirectConstructorHandleAccessor"
-    },
-    {
-      "type": "jdk.internal.reflect.DirectMethodHandleAccessor"
     },
     {
       "type": "jdk.management.VirtualThreadSchedulerMXBean"
@@ -4012,9 +3999,6 @@
       "type": "org.springframework.aot.hint.annotation.RegisterReflectionForBinding"
     },
     {
-      "type": "org.springframework.beans.BeanUtils"
-    },
-    {
       "type": "org.springframework.beans.factory.Aware"
     },
     {
@@ -4066,37 +4050,16 @@
       "type": "org.springframework.beans.factory.config.BeanPostProcessor"
     },
     {
-      "type": "org.springframework.beans.factory.config.DependencyDescriptor"
-    },
-    {
       "type": "org.springframework.beans.factory.config.InstantiationAwareBeanPostProcessor"
     },
     {
       "type": "org.springframework.beans.factory.config.SmartInstantiationAwareBeanPostProcessor"
     },
     {
-      "type": "org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory"
-    },
-    {
-      "type": "org.springframework.beans.factory.support.AbstractBeanFactory"
-    },
-    {
       "type": "org.springframework.beans.factory.support.BeanDefinitionRegistryPostProcessor"
     },
     {
-      "type": "org.springframework.beans.factory.support.ConstructorResolver"
-    },
-    {
-      "type": "org.springframework.beans.factory.support.DefaultListableBeanFactory"
-    },
-    {
-      "type": "org.springframework.beans.factory.support.DefaultSingletonBeanRegistry"
-    },
-    {
       "type": "org.springframework.beans.factory.support.NullBean"
-    },
-    {
-      "type": "org.springframework.beans.factory.support.SimpleInstantiationStrategy"
     },
     {
       "type": "org.springframework.boot.ApplicationProperties"
@@ -4112,9 +4075,6 @@
     },
     {
       "type": "org.springframework.boot.LazyInitializationExcludeFilter"
-    },
-    {
-      "type": "org.springframework.boot.SpringApplication"
     },
     {
       "type": "org.springframework.boot.SpringBootConfiguration"
@@ -6378,13 +6338,7 @@
       "type": "org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer"
     },
     {
-      "type": "org.springframework.boot.loader.launch.JarLauncher"
-    },
-    {
       "type": "org.springframework.boot.loader.launch.LaunchedClassLoader"
-    },
-    {
-      "type": "org.springframework.boot.loader.launch.Launcher"
     },
     {
       "type": "org.springframework.boot.loader.net.protocol.jar.JarUrlClassLoader",
@@ -7381,9 +7335,6 @@
       "type": "org.springframework.boot.web.server.servlet.ServletWebServerFactory"
     },
     {
-      "type": "org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext"
-    },
-    {
       "type": "org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContextFactory",
       "methods": [
         {
@@ -8007,9 +7958,6 @@
     },
     {
       "type": "org.springframework.context.event.SmartApplicationListener"
-    },
-    {
-      "type": "org.springframework.context.support.AbstractApplicationContext"
     },
     {
       "type": "org.springframework.context.support.ApplicationObjectSupport"
@@ -8652,12 +8600,6 @@
           "name": "threadContentionMonitoringSupport"
         }
       ]
-    },
-    {
-      "type": "sun.nio.ch.SocketChannelImpl"
-    },
-    {
-      "type": "sun.nio.ch.UnixDomainSockets"
     },
     {
       "type": "sun.security.pkcs12.PKCS12KeyStore",

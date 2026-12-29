@@ -19,7 +19,8 @@ import org.testcontainers.containers.wait.strategy.Wait;
 
 class GhcrVersionEndpointIT extends IntegrationTestBase {
     private static final String REPOSITORY = "graalvm/native-image-community";
-    private static final String SOURCE = "ghcr.io/" + REPOSITORY + ":25";
+    // Fixed, because Porthole inspects this image while native hints are recorded.
+    private static final String SOURCE = "ghcr.io/" + REPOSITORY + ":25.0.2";
     private static final String TAG = "0.0." + System.currentTimeMillis();
     private static final String INSTALLED = TAG + ".1";
     private static final String IMAGE = "ghcr.io/" + REPOSITORY + ":" + TAG;

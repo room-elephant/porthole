@@ -16,7 +16,8 @@ import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 /** Generation-profile entry point; runs in a separate JVM after the IT fork exits. */
 public final class NativeHintsMerger {
     private static final String METADATA = "reachability-metadata.json";
-    private static final String TOOL_IMAGE = "ghcr.io/graalvm/native-image-community:25";
+    // Fixed, so that recording twice gives the same file. Change it together with docker/Dockerfile.jvm.
+    private static final String TOOL_IMAGE = "ghcr.io/graalvm/native-image-community:25.0.2";
 
     private NativeHintsMerger() {}
 
