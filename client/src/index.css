@@ -1145,6 +1145,17 @@ input:checked + .toggle-slider::before {
   margin: 0;
 }
 
+.app-settings-modal .app-version {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.app-version a {
+  color: var(--accent-3);
+}
+
 .app-settings-modal .settings-btn-primary {
   align-self: flex-start;
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import AppSettings from '../../components/AppSettings';
 import { startVersionCheck } from '../../api';
@@ -78,6 +78,26 @@ describe('AppSettings', () => {
     expect(screen.getByText('Turn off to hide this Porthole instance from the dashboard.')).toBeInTheDocument();
     fireEvent.click(box);
     expect(onToggleShowSelf).toHaveBeenCalledWith(false);
+  });
+
+  describe('Porthole version', () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('links the released version to its release notes', () => {
+      vi.stubEnv('VITE_PORTHOLE_VERSION', 'v0.12.0');
+      render(<AppSettings {...defaultProps} />);
+      expect(screen.getByText('Porthole v0.12.0')).toBeInTheDocument();
+      const link = screen.getByRole('link', { name: 'Release notes' });
+      expect(link).toHaveAttribute('href', 'https://github.com/Room-Elephant/porthole/releases/tag/v0.12.0');
+      expect(link).toHaveAttribute('target', '_blank');
+    });
+
+    it('shows a development build without a link when no version was set', () => {
+      vi.stubEnv('VITE_PORTHOLE_VERSION', '');
+      render(<AppSettings {...defaultProps} />);
+      expect(screen.getByText('Porthole development build')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Release notes' })).not.toBeInTheDocument();
+    });
   });
 
   it('should render Settings title', () => {

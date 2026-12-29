@@ -23,6 +23,8 @@ export const ICON_LIBRARY = {
   WEBP_BASE: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp',
 };
 
+export const RELEASES_URL = 'https://github.com/Room-Elephant/porthole/releases';
+
 export const ASSETS = {
   PORTHOLE_ICON: 'porthole-mark.svg',
   PORTHOLE_FULL: 'porthole-full.webp',

@@ -3,7 +3,7 @@ import { startVersionCheck } from '../api';
 import { Link, Loader2, Plus } from 'lucide-react';
 import AddLink from './AddLink';
 import Modal from './Modal';
-import { ASSETS, GROUP_BY } from '../constants';
+import { ASSETS, GROUP_BY, RELEASES_URL } from '../constants';
 import { plural } from '../utils/containers';
 
 const NO_CHECKS = { running: false, lastCompletedAt: null };
@@ -65,6 +65,18 @@ function ExternalRow({ linkCount, unavailable, addRef, onAdd }) {
                 <Plus size={18} aria-hidden="true" />
             </button>
         </div>
+    );
+}
+
+/** The release workflow sets the version to its git tag; any other build has none. */
+function PortholeVersion() {
+    const version = import.meta.env.VITE_PORTHOLE_VERSION;
+    if (!version) return <p className="settings-description">Porthole development build</p>;
+    return (
+        <p className="settings-description app-version">
+            <span>Porthole {version}</span>
+            <a href={`${RELEASES_URL}/tag/${version}`} target="_blank" rel="noopener">Release notes <span aria-hidden="true">↗</span></a>
+        </p>
     );
 }
 
@@ -167,6 +179,10 @@ function AppSettings({
                 )}
                 {refreshState === 'error' && <p className="settings-description version-refresh-error" role="alert">Could not start version check. Please try again.</p>}
             </section>
+
+            <div className="settings-divider" />
+
+            <PortholeVersion />
         </Modal>
     );
 }
