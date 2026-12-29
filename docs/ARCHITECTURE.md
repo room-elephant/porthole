@@ -134,7 +134,7 @@ Three separate workflows run on push/PR to `main`, each triggered by path filter
 
 Runs when a version tag (e.g., `v1.0.0`) is pushed:
 
-- **server-check / client-check / docker-check**: Same checks as CI — run in parallel as a gate before the binary build.
+- **server-check / client-check / docker-check**: Same checks as CI — run in parallel as a gate before the binary build. The client build gets the tag as `VITE_PORTHOLE_VERSION`, which the settings dialog shows with a link to the release notes; builds without it show "development build".
 - **build-binary** *(matrix: amd64, arm64)*: Sets the project version, downloads the pre-built client artifact, and compiles the GraalVM native executable. Uploads the binary as an artifact.
 - **native-it** *(matrix: amd64, arm64)*: Downloads the native binary, builds a production Docker image (`docker/Dockerfile`), and runs the full integration test suite against it. The registry push is gated behind this job — a failing IT blocks the release.
 - **push-image** *(matrix: amd64, arm64)*: Builds and pushes architecture-specific images to GHCR.

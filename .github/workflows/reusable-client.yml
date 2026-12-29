@@ -50,6 +50,8 @@ jobs:
 
       - name: Build application
         working-directory: client
+        env:
+          VITE_PORTHOLE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: make build
 
       - name: Upload client dist
