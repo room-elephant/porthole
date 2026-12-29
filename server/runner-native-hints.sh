@@ -1,0 +1,44 @@
+#!/bin/bash
+# Regenerates the native hints on a GitHub runner, from the current branch as it is on GitHub, and puts the result in
+# the source tree. Recordings made on other machines can differ, so CI compares with the runner's.
+set -euo pipefail
+
+WORKFLOW=ci-native-hints.yml
+HINTS=server/src/main/resources/META-INF/native-image/com.roomelephant/porthole-agent/reachability-metadata.json
+
+die() {
+    echo "$1" >&2
+    exit 1
+}
+
+cd "$(dirname "$0")/.."
+
+BRANCH=$(git symbolic-ref --quiet --short HEAD) || die "Check out a branch first: the runner records a branch."
+
+CHANGES=$(git status --porcelain --untracked-files=all -- server docker/Dockerfile.jvm ":(exclude)$HINTS")
+[ -z "$CHANGES" ] || die "The runner only sees what's on GitHub. First commit and push these changes:
+$CHANGES"
+
+git fetch --quiet origin "refs/heads/$BRANCH" 2> /dev/null ||
+    die "Could not fetch $BRANCH from origin. If it isn't there yet, push it first."
+[ "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)" ] ||
+    die "$BRANCH is not the same here and on origin: push or pull first."
+
+RUN_URL=$(gh workflow run "$WORKFLOW" --ref "$BRANCH" | grep -Eo 'https://[^ ]+/actions/runs/[0-9]+' | head -1) ||
+    die "Could not start $WORKFLOW, or gh didn't print the run's link. Check the message above, or update gh."
+RUN_ID=${RUN_URL##*/}
+echo "Recording on $BRANCH, about 6 minutes: $RUN_URL"
+
+gh run watch "$RUN_ID" --exit-status --interval 15 > /dev/null ||
+    die "The recording didn't finish, so the hints here are unchanged. See $RUN_URL"
+
+DOWNLOAD=$(mktemp -d)
+trap 'rm -rf "$DOWNLOAD"' EXIT
+gh run download "$RUN_ID" -n native-hints --dir "$DOWNLOAD"
+cp "$DOWNLOAD/reachability-metadata.json" "$HINTS"
+
+if git diff --quiet -- "$HINTS"; then
+    echo "The committed native hints are already up to date."
+else
+    echo "The native hints changed. Review and commit $HINTS"
+fi
