@@ -124,6 +124,7 @@ public class DashboardProjector {
                 savedIcon,
                 endpoints,
                 hasWebUi(endpoints, choice),
+                saved != null && saved.hidden(),
                 facts);
     }
 
@@ -139,6 +140,7 @@ public class DashboardProjector {
                 icon,
                 endpoints,
                 true,
+                false,
                 null);
     }
 

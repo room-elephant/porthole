@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
  * One tile: saved overrides applied over what discovery and defaults resolved.
  *
  * @param iconChoice the icon the user saved, or null when the default is in use
+ * @param hidden whether the user hid the container; always false for a link
  * @param container Docker facts, or null for a link
  */
 @NullMarked
@@ -21,6 +22,7 @@ public record DashboardEntry(
         @Nullable Icon iconChoice,
         List<ResolvedEndpoint> endpoints,
         boolean hasWebUi,
+        boolean hidden,
         @Nullable ContainerFacts container) {
     public DashboardEntry {
         endpoints = List.copyOf(endpoints);

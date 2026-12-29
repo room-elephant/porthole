@@ -21,6 +21,10 @@ interface EntryPatchSchema {
     @Nullable
     String getStack();
 
+    @Schema(description = "Whether the container is left off the dashboard; null for false. Containers only.")
+    @Nullable
+    Boolean getHidden();
+
     @Schema(implementation = IconChoice.class)
     @Nullable
     Object getIcon();

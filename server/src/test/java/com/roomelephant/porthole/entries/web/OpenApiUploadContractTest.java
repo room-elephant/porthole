@@ -50,7 +50,7 @@ class OpenApiUploadContractTest {
         var schemas = (Map<String, Map<String, Object>>) ((Map<String, Object>) spec.get("components")).get("schemas");
         var fields =
                 (Map<String, Map<String, Object>>) schemas.get("EntryPatch").get("properties");
-        assertThat(fields).containsOnlyKeys("name", "stack", "icon", "endpoint");
+        assertThat(fields).containsOnlyKeys("name", "stack", "icon", "endpoint", "hidden");
         assertThat(String.valueOf(fields.get("icon"))).contains("#/components/schemas/IconChoice");
         assertThat(String.valueOf(schemas.get("IconChoice")))
                 .contains("#/components/schemas/LibraryIcon", "#/components/schemas/UploadedIcon");

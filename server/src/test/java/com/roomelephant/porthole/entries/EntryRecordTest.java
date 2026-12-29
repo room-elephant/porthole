@@ -20,47 +20,48 @@ class EntryRecordTest {
 
     @Test
     void linkRequiresNameAndCustomEndpoint() {
-        assertThatThrownBy(() -> new EntryRecord(LINK, null, null, URL, null))
+        assertThatThrownBy(() -> new EntryRecord(LINK, null, null, URL, null, false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link needs a name");
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, null, null))
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, null, null, false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link needs a URL");
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, new Discovered("traefik:x"), null))
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, new Discovered("traefik:x"), null, false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link's endpoint must be a URL");
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, EndpointChoice.NONE, null))
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, EndpointChoice.NONE, null, false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link's endpoint must be a URL");
     }
 
     @Test
     void containerRejectsStack() {
-        assertThatThrownBy(() -> new EntryRecord(CONTAINER, null, null, null, "base"))
+        assertThatThrownBy(() -> new EntryRecord(CONTAINER, null, null, null, "base", false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Containers take their stack from Docker Compose");
     }
 
     @Test
     void trimsNameAndStackAndBlankStackIsNull() {
-        EntryRecord record = new EntryRecord(LINK, "  Router ", null, URL, " base ");
+        EntryRecord record = new EntryRecord(LINK, "  Router ", null, URL, " base ", false);
 
         assertThat(record.name()).isEqualTo("Router");
         assertThat(record.stack()).isEqualTo("base");
-        assertThat(new EntryRecord(LINK, "Router", null, URL, "   ").stack()).isNull();
+        assertThat(new EntryRecord(LINK, "Router", null, URL, "   ", false).stack())
+                .isNull();
     }
 
     @Test
     void rejectsNameOver255AndBlankName() {
-        assertThatCode(() -> new EntryRecord(LINK, "a".repeat(255), null, URL, null))
+        assertThatCode(() -> new EntryRecord(LINK, "a".repeat(255), null, URL, null, false))
                 .doesNotThrowAnyException();
-        assertThatThrownBy(() -> new EntryRecord(LINK, "a".repeat(256), null, URL, null))
+        assertThatThrownBy(() -> new EntryRecord(LINK, "a".repeat(256), null, URL, null, false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("name must be at most 255 characters");
-        assertThatThrownBy(() -> new EntryRecord(CONTAINER, "  ", null, null, null))
+        assertThatThrownBy(() -> new EntryRecord(CONTAINER, "  ", null, null, null, false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("name must not be blank");
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, URL, "s".repeat(256)))
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, URL, "s".repeat(256), false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("stack must be at most 255 characters");
     }
@@ -68,12 +69,14 @@ class EntryRecordTest {
     @Test
     void emptyContainerRecordIsEmpty() {
         assertThat(EntryRecord.container(CONTAINER).isEmpty()).isTrue();
-        assertThat(new EntryRecord(CONTAINER, "x", null, null, null).isEmpty()).isFalse();
-        assertThat(new EntryRecord(CONTAINER, null, new Library("coredns"), null, null).isEmpty())
+        assertThat(new EntryRecord(CONTAINER, "x", null, null, null, false).isEmpty())
                 .isFalse();
-        assertThat(new EntryRecord(CONTAINER, null, null, EndpointChoice.NONE, null).isEmpty())
+        assertThat(new EntryRecord(CONTAINER, null, new Library("coredns"), null, null, false).isEmpty())
                 .isFalse();
-        assertThat(new EntryRecord(LINK, "Router", null, URL, null).isEmpty()).isFalse();
+        assertThat(new EntryRecord(CONTAINER, null, null, EndpointChoice.NONE, null, false).isEmpty())
+                .isFalse();
+        assertThat(new EntryRecord(LINK, "Router", null, URL, null, false).isEmpty())
+                .isFalse();
     }
 
     @Test
@@ -98,5 +101,18 @@ class EntryRecordTest {
         assertThatThrownBy(() -> new Discovered(" ")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Discovered("a".repeat(256))).isInstanceOf(IllegalArgumentException.class);
         assertThatCode(() -> new Discovered("traefik:https://app/")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void hiddenAloneIsNotEmpty() {
+        assertThat(new EntryRecord(CONTAINER, null, null, null, null, true).isEmpty())
+                .isFalse();
+    }
+
+    @Test
+    void linkCannotBeHidden() {
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, URL, null, true))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Links can't be hidden");
     }
 }

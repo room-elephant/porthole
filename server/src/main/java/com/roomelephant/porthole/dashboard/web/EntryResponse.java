@@ -46,6 +46,9 @@ public record EntryResponse(
         @Schema(description = "False for an explicit no-web-UI choice or when there are no endpoints")
         boolean hasWebUi,
 
+        @Schema(description = "Whether the user hid this container; the client leaves it out. Always false for a link.")
+        boolean hidden,
+
         @Schema(description = "Docker facts; null for a link", nullable = true) @Nullable
         ContainerResponse container) {
     static final String CONTAINER = "container";
@@ -61,6 +64,7 @@ public record EntryResponse(
                 new IconResponse(icons.url(entry.icon()), IconChoice.from(entry.iconChoice())),
                 entry.endpoints().stream().map(EndpointResponse::from).toList(),
                 entry.hasWebUi(),
+                entry.hidden(),
                 facts == null ? null : ContainerResponse.from(facts));
     }
 

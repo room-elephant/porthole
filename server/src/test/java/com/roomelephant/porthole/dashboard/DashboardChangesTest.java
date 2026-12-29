@@ -165,7 +165,7 @@ class DashboardChangesTest {
         logger.setLevel(Level.DEBUG);
 
         changes.onSnapshot(snapshot());
-        changes.onEntriesChanged(APP, new EntryRecord(APP, "App", null, null, null));
+        changes.onEntriesChanged(APP, new EntryRecord(APP, "App", null, null, null, false));
         changes.onEntriesChanged(APP, null);
         changes.onVersionsChanged(new VersionChange.Result(
                 new ContainerKey("lab-a", "abc"), null, new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION)));
@@ -176,7 +176,7 @@ class DashboardChangesTest {
                 .containsExactly(
                         "Dashboard revision " + (START + 1) + ": walker DOWN (Waiting for first check)",
                         "Dashboard revision " + (START + 2) + ": entry container:lab-a:app saved: "
-                                + new EntryRecord(APP, "App", null, null, null),
+                                + new EntryRecord(APP, "App", null, null, null, false),
                         "Dashboard revision " + (START + 3) + ": entry container:lab-a:app deleted",
                         "Dashboard revision " + (START + 4) + ": version of lab-a/abc: null → "
                                 + new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION),

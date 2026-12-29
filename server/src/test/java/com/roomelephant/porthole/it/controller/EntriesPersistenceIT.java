@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.*;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
@@ -107,7 +108,8 @@ class EntriesPersistenceIT {
     @NoNewHints
     void entriesAndIconsSurviveRestart() throws Exception {
         String icon = id(http.postForEntity(url("/api/icons"), body(PNG, MediaType.IMAGE_PNG), String.class));
-        String patch = "{\"icon\":{\"upload\":\"" + icon + "\"},\"endpoint\":{\"url\":\"https://app.example/\"}}";
+        String patch = "{\"icon\":{\"upload\":\"" + icon
+                + "\"},\"endpoint\":{\"url\":\"https://app.example/\"},\"hidden\":true}";
         http.exchange(
                 url("/api/entries/container:walker:shared-app"),
                 HttpMethod.PATCH,
@@ -136,6 +138,21 @@ class EntriesPersistenceIT {
                 .isEqualTo(PNG);
         String state = app.execInContainer("cat", "/app/data/state.json").getStdout();
         assertThat(mapper.readTree(state).path("schemaVersion").asInt()).isEqualTo(1);
+
+        assertThat(container().path("hidden").asBoolean()).isTrue();
+        assertThat(linkEntry.path("hidden").asBoolean()).isFalse();
+        http.exchange(
+                url("/api/entries/container:walker:shared-app"),
+                HttpMethod.PATCH,
+                body("{\"hidden\":null}", MERGE_PATCH),
+                String.class);
+        assertThat(container().path("hidden").asBoolean()).isFalse();
+        assertThatThrownBy(() -> http.exchange(
+                        url("/api/entries/" + link),
+                        HttpMethod.PATCH,
+                        body("{\"hidden\":true}", MERGE_PATCH),
+                        String.class))
+                .isInstanceOf(HttpClientErrorException.BadRequest.class);
     }
 
     /** The only test whose app fails to start, so hints for reporting startup failures are recorded only here. */

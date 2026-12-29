@@ -25,19 +25,19 @@ class EntryPatchReaderTest {
 
     @Test
     void absentMeansAbsent() {
-        assertThat(read("{}")).isEqualTo(new EntryPatch(absent(), absent(), absent(), absent()));
+        assertThat(read("{}")).isEqualTo(new EntryPatch(absent(), absent(), absent(), absent(), absent()));
     }
 
     @Test
     void nullMeansRemoved() {
-        assertThat(read("{\"name\":null,\"icon\":null,\"endpoint\":null,\"stack\":null}"))
-                .isEqualTo(new EntryPatch(removed(), removed(), removed(), removed()));
+        assertThat(read("{\"name\":null,\"icon\":null,\"endpoint\":null,\"stack\":null,\"hidden\":null}"))
+                .isEqualTo(new EntryPatch(removed(), removed(), removed(), removed(), removed()));
     }
 
     @Test
     void readsNameAndStack() {
         assertThat(read("{\"name\":\"App\",\"stack\":\"base\"}"))
-                .isEqualTo(new EntryPatch(set("App"), absent(), absent(), set("base")));
+                .isEqualTo(new EntryPatch(set("App"), absent(), absent(), set("base"), absent()));
     }
 
     @Test
@@ -76,7 +76,9 @@ class EntryPatchReaderTest {
                 "{\"endpoint\":{\"source\":\"traefik\"}}",
                 "{\"endpoint\":3}",
                 "{\"name\":3}",
-                "{\"stack\":true}"
+                "{\"stack\":true}",
+                "{\"hidden\":\"yes\"}",
+                "{\"hidden\":1}"
             })
     void rejectsMalformedValues(String json) {
         assertThatThrownBy(() -> read(json)).isInstanceOf(IllegalArgumentException.class);
@@ -101,5 +103,11 @@ class EntryPatchReaderTest {
         JsonNode icon = MAPPER.readTree("{\"library\":\"router\"}");
 
         assertThat(EntryPatchReader.icon(icon)).isEqualTo(new Icon.Library("router"));
+    }
+
+    @Test
+    void readsHidden() {
+        assertThat(read("{\"hidden\":true}").hidden()).isEqualTo(set(true));
+        assertThat(read("{\"hidden\":false}").hidden()).isEqualTo(set(false));
     }
 }

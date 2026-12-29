@@ -14,7 +14,7 @@ import tools.jackson.databind.JsonNode;
 /** Reads a JSON Merge Patch body, where a missing key keeps a value and {@code null} removes it. */
 @NullMarked
 final class EntryPatchReader {
-    private static final Set<String> FIELDS = Set.of("name", "icon", "endpoint", "stack");
+    private static final Set<String> FIELDS = Set.of("name", "icon", "endpoint", "stack", "hidden");
     private static final String NONE = "none";
 
     private EntryPatchReader() {}
@@ -28,7 +28,13 @@ final class EntryPatchReader {
                 field(body, "name", value -> text(value, "name")),
                 field(body, "icon", EntryPatchReader::icon),
                 field(body, "endpoint", EntryPatchReader::endpoint),
-                field(body, "stack", value -> text(value, "stack")));
+                field(body, "stack", value -> text(value, "stack")),
+                field(body, "hidden", EntryPatchReader::hidden));
+    }
+
+    private static Boolean hidden(JsonNode value) {
+        if (!value.isBoolean()) throw new IllegalArgumentException("hidden must be true, false or null");
+        return value.booleanValue();
     }
 
     static Icon icon(JsonNode value) {

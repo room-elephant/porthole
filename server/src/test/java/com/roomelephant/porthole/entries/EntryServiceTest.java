@@ -110,7 +110,7 @@ class EntryServiceTest {
             PatchField<Icon> icon,
             PatchField<EndpointChoice> endpoint,
             PatchField<String> stack) {
-        return new EntryPatch(name, icon, endpoint, stack);
+        return new EntryPatch(name, icon, endpoint, stack, absent());
     }
 
     private static EntryPatch nameOnly(PatchField<String> name) {
@@ -129,7 +129,7 @@ class EntryServiceTest {
     void createsLinkAndPersists() {
         LinkRef ref = router();
 
-        EntryRecord expected = new EntryRecord(ref, "Router", null, new Custom(ROUTER_URL), "base");
+        EntryRecord expected = new EntryRecord(ref, "Router", null, new Custom(ROUTER_URL), "base", false);
         assertThat(entries.state().find(ref)).contains(expected);
         assertThat(reloaded().find(ref)).contains(expected);
     }
@@ -188,13 +188,14 @@ class EntryServiceTest {
         entries.update(
                 APP, patch(set("App"), set(new Upload(upload)), set(new Discovered("traefik:https://app/")), absent()));
         assertThat(reloaded().find(ref))
-                .contains(
-                        new EntryRecord(ref, "App", new Upload(upload), new Discovered("traefik:https://app/"), null));
+                .contains(new EntryRecord(
+                        ref, "App", new Upload(upload), new Discovered("traefik:https://app/"), null, false));
 
         entries.update(
                 APP, patch(absent(), set(new Library("coredns")), set(new Custom("https://x.example/")), absent()));
         assertThat(entries.state().find(ref))
-                .contains(new EntryRecord(ref, "App", new Library("coredns"), new Custom("https://x.example/"), null));
+                .contains(new EntryRecord(
+                        ref, "App", new Library("coredns"), new Custom("https://x.example/"), null, false));
 
         entries.update(APP, patch(absent(), absent(), set(EndpointChoice.NONE), absent()));
         assertThat(entries.state().find(ref).orElseThrow().endpoint()).isEqualTo(EndpointChoice.NONE);
@@ -272,7 +273,7 @@ class EntryServiceTest {
         entries.update(ref.id(), patch(set("Gateway"), absent(), set(new Custom("https://gw.example/")), set("net")));
 
         assertThat(reloaded().find(ref))
-                .contains(new EntryRecord(ref, "Gateway", null, new Custom("https://gw.example/"), "net"));
+                .contains(new EntryRecord(ref, "Gateway", null, new Custom("https://gw.example/"), "net", false));
     }
 
     @Test
@@ -332,7 +333,8 @@ class EntryServiceTest {
         entries.update(ref.id(), nameOnly(set("Gateway")));
 
         assertThat(entries.state().find(ref))
-                .contains(new EntryRecord(ref, "Gateway", new Library("router"), new Custom(ROUTER_URL), "base"));
+                .contains(
+                        new EntryRecord(ref, "Gateway", new Library("router"), new Custom(ROUTER_URL), "base", false));
     }
 
     @Test
@@ -384,7 +386,8 @@ class EntryServiceTest {
     @Test
     void startsWithEntriesForUnconfiguredSources() {
         stateStore()
-                .save(EntryState.EMPTY.with(new EntryRecord(new ContainerRef("gone", "app"), "App", null, null, null)));
+                .save(EntryState.EMPTY.with(
+                        new EntryRecord(new ContainerRef("gone", "app"), "App", null, null, null, false)));
 
         EntryService restarted = service();
 
@@ -433,6 +436,43 @@ class EntryServiceTest {
                 throw new IllegalStateException("Failed to save entries");
             }
             delegate.save(state);
+        }
+    }
+
+    private static EntryPatch hiddenOnly(PatchField<Boolean> hidden) {
+        return new EntryPatch(absent(), absent(), absent(), absent(), hidden);
+    }
+
+    @Test
+    void hidesAndUnhidesAContainer() {
+        ContainerRef ref = new ContainerRef("walker", "app");
+        for (PatchField<Boolean> unhide : List.of(PatchField.<Boolean>removed(), set(false))) {
+            entries.update(APP, hiddenOnly(set(true)));
+            assertThat(entries.state().find(ref)).map(EntryRecord::hidden).contains(true);
+            assertThat(reloaded().find(ref)).map(EntryRecord::hidden).contains(true);
+
+            entries.update(APP, hiddenOnly(unhide));
+            assertThat(entries.state().find(ref)).isEmpty();
+        }
+    }
+
+    @Test
+    void hidingKeepsOtherOverrides() {
+        entries.update(APP, nameOnly(set("App")));
+        entries.update(APP, hiddenOnly(set(true)));
+        entries.update(APP, nameOnly(set("Renamed")));
+
+        ContainerRef ref = new ContainerRef("walker", "app");
+        assertThat(reloaded().find(ref)).contains(new EntryRecord(ref, "Renamed", null, null, null, true));
+    }
+
+    @Test
+    void linkRejectsHiddenPatch() {
+        String id = router().id();
+        for (PatchField<Boolean> hidden : List.of(set(true), set(false), PatchField.<Boolean>removed())) {
+            assertThatThrownBy(() -> entries.update(id, hiddenOnly(hidden)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Links can't be hidden");
         }
     }
 }
