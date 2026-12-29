@@ -43,9 +43,11 @@ The recording of ${COMMIT:0:7} is in $RUN_URL"
 DOWNLOAD=$(mktemp -d)
 trap 'rm -rf "$DOWNLOAD"' EXIT
 gh run download "$RUN_ID" -n native-hints --dir "$DOWNLOAD"
+mkdir -p "$(dirname "$HINTS")"
 cp "$DOWNLOAD/reachability-metadata.json" "$HINTS"
 
-if git diff --quiet HEAD -- "$HINTS"; then
+# git diff leaves untracked files out, so check that the file is tracked too.
+if git ls-files --error-unmatch -- "$HINTS" > /dev/null 2>&1 && git diff --quiet HEAD -- "$HINTS"; then
     echo "The committed native hints are already up to date."
 else
     echo "The native hints changed. Review and commit $HINTS"

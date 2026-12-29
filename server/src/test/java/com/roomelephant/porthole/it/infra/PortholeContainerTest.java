@@ -35,6 +35,9 @@ class PortholeContainerTest {
             assertThat(Path.of(firstDirectory)).startsWith(recordings).isDirectory();
             assertThat(first.getEnvMap().get("JAVA_TOOL_OPTIONS")).contains("native-image-agent");
             assertThat(first.getEnvMap()).as("no AOT cache").containsEntry("JDK_JAVA_OPTIONS", "");
+            assertThat(first.getEnvMap())
+                    .as("no class lookups for logged stack traces")
+                    .containsEntry("LOGGING_EXCEPTION_CONVERSION_WORD", "%wex");
             assertThat(Files.readString(existingLock)).isEqualTo("owned by another agent");
         } finally {
             restoreProperty(previous);

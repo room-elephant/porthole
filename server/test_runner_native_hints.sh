@@ -166,6 +166,15 @@ run
 expect_status 0
 expect_output "Review and commit"
 
+setup "hints file missing from the repository"
+git rm -q "$HINTS"
+git commit -q -m "delete the hints"
+git push -q origin feature
+run
+expect_status 0
+expect_hints new
+expect_output "Review and commit"
+
 setup "switched branch while waiting"
 SWITCH_TO=elsewhere
 run

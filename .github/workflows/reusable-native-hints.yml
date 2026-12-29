@@ -51,7 +51,8 @@ jobs:
 
       - name: Compare with the committed file
         run: |
-          if git diff --exit-code -- "$HINTS"; then
+          # git diff leaves untracked files out, so a deleted or moved file would pass without the first check.
+          if git ls-files --error-unmatch -- "$HINTS" > /dev/null && git diff --exit-code -- "$HINTS"; then
             echo "The committed native hints are up to date." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi

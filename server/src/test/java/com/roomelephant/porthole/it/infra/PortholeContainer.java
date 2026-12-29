@@ -144,6 +144,9 @@ public class PortholeContainer extends GenericContainer<PortholeContainer> {
             }
             // The agent doesn't see classes that come from the image's AOT cache and would leave their hints out.
             withEnv("JDK_JAVA_OPTIONS", "");
+            // By default the log looks up the class of every stack frame, and the agent records it. Which frames an
+            // error has can vary between runs, so log stack traces without the lookups.
+            withEnv("LOGGING_EXCEPTION_CONVERSION_WORD", "%wex");
             // With the agent, the unpacked app that the image runs by default takes twice as long to start.
             withCreateContainerCmdModifier(command -> command.withEntrypoint(SINGLE_JAR_ENTRYPOINT));
             withEnv(
