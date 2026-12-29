@@ -105,6 +105,13 @@ describe('source sections', () => {
   expect(link).toHaveAttribute('rel', 'noopener');
  });
 
+ it('says so when a connected host looks empty only because its containers are hidden', () => {
+  renderWithQuery(<SourceSection section={buildSections({ sources: [source], containers: [], groupBy: GROUP_BY.HOST_STACK })[0]} sourcesById={{ walker: source }} hiddenCount={2} />);
+  expect(screen.getByRole('heading', { name: 'Nothing shown on Walker' })).toBeInTheDocument();
+  expect(screen.getByText('Its containers are hidden. Bring them back from Settings → Hidden containers.')).toBeInTheDocument();
+  expect(screen.queryByText(/Try enabling/)).not.toBeInTheDocument();
+ });
+
  it('describes stack sections with their hosts', () => {
   renderSection([mk({ id: '1', project: 'smh' }), createMockContainer({ id: '2', sourceId: 'mike', project: 'smh' })], { sources: [source, mike], groupBy: GROUP_BY.STACK });
   expect(screen.getByRole('region', { name: 'smh' }).querySelector('.section-meta')).toHaveTextContent('2 containers · Walker, Mike');

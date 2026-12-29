@@ -11,9 +11,9 @@ import { useDashboard } from './hooks/useDashboard';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useSettingsFocus } from './hooks/useSettingsFocus';
 import { EXTERNAL, STORAGE_KEYS, GROUP_BY } from './constants';
-import { buildSections } from './utils/containers';
+import { buildSections, hiddenMatches } from './utils/containers';
 import { stackOptions } from './utils/links';
-import { isShown } from './utils/dashboard';
+import { isShown, notShownReason } from './utils/dashboard';
 
 const EMPTY = { revision: null, versionChecks: { running: false, lastCompletedAt: null }, sources: [], containers: [], links: [] };
 const LINK_ICON_FAILED = "Link added, but its icon couldn't be saved.";
@@ -21,7 +21,7 @@ const LINK_ICON_FAILED = "Link added, but its icon couldn't be saved.";
 const isOffline = source => source.status === 'DOWN' || source.status === 'ERROR';
 
 /** The main area: loading, error, no matches, empty, or the sections. */
-function Inventory({ isLoading, failed, query, sections, sectionList, sources, hostFilter, groupBy, showAll, showStopped, onClearQuery, onIncludeStopped }) {
+function Inventory({ isLoading, failed, query, sections, sectionList, sources, hostFilter, groupBy, show, containers, sourcesById, hiddenCounts, onClearQuery, onIncludeStopped, onOpenContainerSettings, onUnhide }) {
   if (isLoading) {
     return (
       <>
@@ -43,9 +43,16 @@ function Inventory({ isLoading, failed, query, sections, sectionList, sources, h
     );
   }
   if (query.trim() !== '' && sections.every(section => section.containers.length + section.links.length === 0)) {
-    return <NoResults query={query} showStopped={showStopped} onClear={onClearQuery} onIncludeStopped={onIncludeStopped} />;
+    return (
+      <NoResults query={query} show={show} hidden={hiddenMatches({ sources, containers, hostFilter, query })} sourcesById={sourcesById}
+        onClear={onClearQuery} onIncludeStopped={onIncludeStopped} onOpenContainerSettings={onOpenContainerSettings} onUnhide={onUnhide} />
+    );
   }
-  if (sections.length === 0) return <EmptyState showAll={showAll} showStopped={showStopped} />;
+  if (sections.length === 0) {
+    const hiddenCount = sources.filter(source => hostFilter === 'all' || source.id === hostFilter)
+      .reduce((total, source) => total + (hiddenCounts[source.id] ?? 0), 0);
+    return <EmptyState showAll={show.showAll} showStopped={show.showStopped} hiddenCount={hiddenCount} />;
+  }
   const banners = groupBy === GROUP_BY.STACK
     ? sources
       .filter(source => (hostFilter === 'all' || source.id === hostFilter) && isOffline(source))
@@ -82,10 +89,16 @@ function App() {
   const data = fetched ?? EMPTY;
   const { links } = data;
   const initialError = error && !fetched;
-  const containers = useMemo(
-    () => data.containers.filter(container => isShown(container, { showAll, showStopped, showSelf })),
-    [data.containers, showAll, showStopped, showSelf]);
+  const show = useMemo(() => ({ showAll, showStopped, showSelf }), [showAll, showStopped, showSelf]);
+  const containers = useMemo(() => data.containers.filter(container => isShown(container, show)), [data.containers, show]);
   const hiddenContainers = useMemo(() => data.containers.filter(container => container.hidden), [data.containers]);
+  // Hidden containers that would show otherwise, by source.
+  const hiddenCounts = useMemo(() => {
+    const result = {};
+    hiddenContainers.filter(container => notShownReason(container, show) === null)
+      .forEach(container => { result[container.sourceId] = (result[container.sourceId] ?? 0) + 1; });
+    return result;
+  }, [hiddenContainers, show]);
   const filterExists = data.sources.some(source => source.id === selectedHost) || (selectedHost === EXTERNAL.ID && links.length > 0);
   const hostFilter = filterExists ? selectedHost : 'all';
   const counts = useMemo(() => {
@@ -128,6 +141,7 @@ function App() {
       sourcesById={sourcesById}
       showAll={showAll}
       showStopped={showStopped}
+      hiddenCount={hiddenCounts[section.id]}
       onOpenLinkSettings={openLinkSettings}
       onOpenContainerSettings={openFromTile}
     />
@@ -155,10 +169,14 @@ function App() {
           sources={data.sources}
           hostFilter={hostFilter}
           groupBy={groupBy}
-          showAll={showAll}
-          showStopped={showStopped}
+          show={show}
+          containers={data.containers}
+          sourcesById={sourcesById}
+          hiddenCounts={hiddenCounts}
           onClearQuery={() => setQuery('')}
           onIncludeStopped={() => setShowStopped(true)}
+          onOpenContainerSettings={openFromList}
+          onUnhide={followContainer}
         />
       </main>
       {/* Never together with a container's settings: Escape would close both. They come back when those close. */}

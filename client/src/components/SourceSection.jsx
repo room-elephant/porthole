@@ -22,17 +22,21 @@ function emptyMessage(showAll, showStopped) {
 
 const DOCS_URL = 'https://github.com/room-elephant/porthole/blob/main/docs/CONFIGURATION.md';
 
-export function EmptyState({ showAll, showStopped, hostName }) {
-  const nothingHidden = showAll && showStopped;
+/** `hiddenCount` is how many containers would show here if the user hadn't hidden them. */
+export function EmptyState({ showAll, showStopped, hostName, hiddenCount = 0 }) {
+  let title = hostName ? `Nothing running on ${hostName} yet` : 'No containers found';
+  let message = showAll && showStopped && hostName
+    ? 'Start a container and it shows up here automatically, with its Traefik URL or published port.'
+    : emptyMessage(showAll, showStopped);
+  if (hiddenCount > 0) {
+    title = hostName ? `Nothing shown on ${hostName}` : 'No containers shown';
+    message = `${hostName ? 'Its' : 'Your'} containers are hidden. Bring them back from Settings → Hidden containers.`;
+  }
   return (
     <div className="empty-state">
       <img src={ASSETS.PORTHOLE_FULL} alt="" width="112" height="112" />
-      <h3>{hostName ? `Nothing running on ${hostName} yet` : 'No containers found'}</h3>
-      <p>
-        {nothingHidden && hostName
-          ? 'Start a container and it shows up here automatically, with its Traefik URL or published port.'
-          : emptyMessage(showAll, showStopped)}
-      </p>
+      <h3>{title}</h3>
+      <p>{message}</p>
       <a href={DOCS_URL} target="_blank" rel="noopener">Add more Docker hosts <span aria-hidden="true">↗</span></a>
     </div>
   );
@@ -137,7 +141,7 @@ function Group({ group, section, sourcesById, onOpenLinkSettings, onOpenContaine
   );
 }
 
-export default function SourceSection({ section, sourcesById, showAll, showStopped, onOpenLinkSettings, onOpenContainerSettings }) {
+export default function SourceSection({ section, sourcesById, showAll, showStopped, hiddenCount, onOpenLinkSettings, onOpenContainerSettings }) {
   const headingId = useId();
   const isHost = section.kind === 'host';
   const source = section.source;
@@ -154,7 +158,7 @@ export default function SourceSection({ section, sourcesById, showAll, showStopp
       </header>
       {offline && <OfflineBanner source={source} />}
       {showEmpty ? (
-        <EmptyState showAll={showAll} showStopped={showStopped} hostName={source?.name ?? section.title} />
+        <EmptyState showAll={showAll} showStopped={showStopped} hostName={source?.name ?? section.title} hiddenCount={hiddenCount} />
       ) : (
         section.groups.map(group => (
           <Group

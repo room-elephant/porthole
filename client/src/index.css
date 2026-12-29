@@ -1229,6 +1229,11 @@ input:checked + .toggle-slider::before {
   box-shadow: var(--focus-ring);
 }
 
+.no-results-hidden {
+  width: 100%;
+  max-width: 420px;
+}
+
 /* Offers to undo hiding a container */
 .hidden-notice {
   position: fixed;

@@ -253,3 +253,81 @@ describe('The hidden list in the app settings', () => {
     expect(notice()).toBeNull();
   });
 });
+
+describe('Hidden containers in a search', () => {
+  const box = () => screen.getByRole('searchbox', { name: 'Filter containers and links' });
+  const search = async (value) => {
+    await screen.findByRole('button', { name: /^Local/ });
+    fireEvent.change(box(), { target: { value } });
+  };
+
+  it('lists hidden matches when nothing visible matches', async () => {
+    serve(web, hide(db));
+    renderWithQuery(<App />);
+    await search('postgres');
+    expect(screen.getByText('1 hidden container matches')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual(['PostgresLocalUnhide']);
+  });
+
+  it('counts several, saying which would still not be shown', async () => {
+    serve(web, hide(db), hide(createMockContainer({ name: 'db2', displayName: 'Postgres 2', state: 'exited' })));
+    renderWithQuery(<App />);
+    await search('postgres');
+    expect(screen.getByText('2 hidden containers match')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('Local · stopped, not shown');
+  });
+
+  it('does not mention hidden matches when something visible matches', async () => {
+    serve(web, hide(db));
+    renderWithQuery(<App />);
+    await search('test-image');
+    expect(screen.getByText('Web')).toBeInTheDocument();
+    expect(screen.queryByText(/hidden container/)).not.toBeInTheDocument();
+  });
+
+  it('returns to the same search after closing settings opened from it', async () => {
+    serve(web, hide(db));
+    renderWithQuery(<App />);
+    await search('postgres');
+    card('Postgres').focus();
+    fireEvent.click(card('Postgres'));
+    expect(toggle()).toBeChecked();
+    close();
+    expect(box()).toHaveValue('postgres');
+    expect(card('Postgres')).toHaveFocus();
+    expect(notice()).toBeNull();
+  });
+
+  it('unhiding shows the tile in the results and focuses it', async () => {
+    serve(web, hide(db));
+    renderWithQuery(<App />);
+    await search('postgres');
+    const unhide = screen.getByRole('button', { name: 'Unhide Postgres' });
+    unhide.focus();
+    fireEvent.click(unhide);
+    expect(await screen.findByRole('link', { name: /Postgres/ })).toBeInTheDocument();
+    expect(card('Postgres')).toHaveFocus();
+  });
+});
+
+describe('A dashboard with everything hidden', () => {
+  it('says so for a host', async () => {
+    serve(hide(web), hide(db));
+    renderWithQuery(<App />);
+    expect(await screen.findByRole('heading', { name: 'Nothing shown on Local' })).toBeInTheDocument();
+  });
+
+  it('says so in Stack view', async () => {
+    localStorage.setItem('porthole_groupBy', '"stack"');
+    serve(hide(web));
+    renderWithQuery(<App />);
+    expect(await screen.findByRole('heading', { name: 'No containers shown' })).toBeInTheDocument();
+    expect(screen.getByText('Your containers are hidden. Bring them back from Settings → Hidden containers.')).toBeInTheDocument();
+  });
+
+  it('keeps the usual message when the hidden container would not be shown anyway', async () => {
+    serve(hide({ ...db, state: 'exited' }));
+    renderWithQuery(<App />);
+    expect(await screen.findByRole('heading', { name: 'Nothing running on Local yet' })).toBeInTheDocument();
+  });
+});
