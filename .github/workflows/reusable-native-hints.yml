@@ -15,7 +15,7 @@ jobs:
       HINTS: server/src/main/resources/META-INF/native-image/com.roomelephant/porthole-agent/reachability-metadata.json
       # Docker's version decides which API fields the application reads, and so which hints are recorded. Fixed, so that
       # a runner update can't change them. Change it only when Testcontainers or the tests need a newer one.
-      DOCKER_VERSION: 28.0.3
+      DOCKER_VERSION: 28.0.4
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
