@@ -48,10 +48,16 @@ export const splitDashboard = (dashboard) => {
   };
 };
 
-/** The server sends every container; the browser decides which ones the current settings show. */
-export const isShown = (container, { showAll, showStopped, showSelf }) => {
-  if (container.hidden) return false;
-  if (!showStopped && STOPPED_STATES.has(container.state)) return false;
-  if (!showAll && !container.hasWebUi) return false;
-  return showSelf || !container.self;
+/** Why the current settings keep a container off the dashboard, or null. Says nothing about one the user hid. */
+export const notShownReason = (container, { showAll, showStopped, showSelf }) => {
+  if (!showStopped && STOPPED_STATES.has(container.state)) return 'stopped, not shown';
+  if (!showAll && !container.hasWebUi) return 'no web UI, not shown';
+  if (!showSelf && container.self) return 'Porthole itself, not shown';
+  return null;
 };
+
+/** The server sends every container; the browser decides which ones to show. */
+export const isShown = (container, settings) => !container.hidden && notShownReason(container, settings) === null;
+
+/** Containers in the order lists of hidden ones use. */
+export const byDisplayName = (a, b) => a.displayName.localeCompare(b.displayName);

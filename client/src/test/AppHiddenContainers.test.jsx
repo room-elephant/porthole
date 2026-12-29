@@ -165,3 +165,91 @@ describe('Hiding a container', () => {
     expect(notice()).toBeNull();
   });
 });
+
+describe('The hidden list in the app settings', () => {
+  const list = () => screen.queryByRole('button', { name: /^Hidden containers/ });
+  const openList = async () => {
+    await screen.findByText('Web');
+    settingsButton().focus();
+    fireEvent.click(settingsButton());
+    fireEvent.click(list());
+  };
+  const appSettings = () => screen.queryByRole('dialog', { name: 'Settings' });
+
+  it("opens a hidden container's settings and returns to the open list", async () => {
+    serve(web, hide(db));
+    renderWithQuery(<App />);
+    await openList();
+    fireEvent.click(card('Postgres'));
+    expect(toggle()).toBeChecked();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(appSettings()).toBeInTheDocument();
+    expect(list()).toHaveAttribute('aria-expanded', 'true');
+    expect(card('Postgres')).toBeInTheDocument();
+  });
+
+  it('Escape in those settings closes only them, and then the app settings', async () => {
+    serve(web, hide(db));
+    renderWithQuery(<App />);
+    await openList();
+    fireEvent.click(card('Postgres'));
+    close();
+    expect(appSettings()).toBeInTheDocument();
+    close();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(settingsButton()).toHaveFocus();
+  });
+
+  it('starts collapsed again the next time', async () => {
+    serve(web, hide(db));
+    renderWithQuery(<App />);
+    await openList();
+    close();
+    fireEvent.click(settingsButton());
+    expect(list()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('returns to the app settings when the container disappears', async () => {
+    serve(web, hide(db));
+    const { queryClient } = renderWithQuery(<App />);
+    await openList();
+    fireEvent.click(card('Postgres'));
+    serve(web);
+    await act(async () => queryClient.refetchQueries({ queryKey: ['dashboard'] }));
+    await waitFor(() => expect(appSettings()).toBeInTheDocument());
+    expect(list()).not.toBeInTheDocument();
+  });
+
+  it('unhiding removes the row and shows the tile, with nothing else to switch', async () => {
+    const cache = createMockContainer({ name: 'cache', displayName: 'Redis' });
+    serve(web, hide(db), hide(cache));
+    renderWithQuery(<App />);
+    await openList();
+    const unhide = name => {
+      const button = screen.getByRole('button', { name: `Unhide ${name}` });
+      button.focus();
+      fireEvent.click(button);
+    };
+    unhide('Postgres');
+    await waitFor(() => expect(list()).toHaveTextContent('Hidden containers (1)'));
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(list()).toHaveFocus();
+    unhide('Redis');
+    await waitFor(() => expect(list()).not.toBeInTheDocument());
+    expect(appSettings()).toContainElement(document.activeElement);
+    close();
+    expect(screen.getByRole('link', { name: /Postgres/ })).toBeInTheDocument();
+    expect(notice()).toBeNull();
+  });
+
+  it('does not offer Undo for a container opened from the list', async () => {
+    serve(web, hide(db));
+    renderWithQuery(<App />);
+    await openList();
+    fireEvent.click(card('Postgres'));
+    close();
+    close();
+    expect(notice()).toBeNull();
+  });
+});

@@ -61,6 +61,7 @@ function Inventory({ isLoading, failed, query, sections, sectionList, sources, h
 
 function App() {
   const [showSettings, setShowSettings] = useState(false);
+  const [hiddenOpen, setHiddenOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedHost, setSelectedHost] = useState('all');
   // The dialogs live here, not in the tiles, because saving can move or remove the tile.
@@ -84,6 +85,7 @@ function App() {
   const containers = useMemo(
     () => data.containers.filter(container => isShown(container, { showAll, showStopped, showSelf })),
     [data.containers, showAll, showStopped, showSelf]);
+  const hiddenContainers = useMemo(() => data.containers.filter(container => container.hidden), [data.containers]);
   const filterExists = data.sources.some(source => source.id === selectedHost) || (selectedHost === EXTERNAL.ID && links.length > 0);
   const hostFilter = filterExists ? selectedHost : 'all';
   const counts = useMemo(() => {
@@ -99,10 +101,16 @@ function App() {
 
   const linkBeingEdited = links.find(link => link.id === editingLink?.id);
   const openLinkSettings = useCallback(id => setEditingLink({ id, alert: null }), []);
-  const openContainerSettings = useCallback(entryId => {
-    setSettings({ entryId, offerUndo: true });
+  const openContainerSettings = useCallback((entryId, offerUndo) => {
+    setSettings({ entryId, offerUndo });
     setVisited(current => (current.includes(entryId) ? current : [...current, entryId]));
   }, []);
+  const openFromTile = useCallback(entryId => openContainerSettings(entryId, true), [openContainerSettings]);
+  const openFromList = entryId => openContainerSettings(entryId, false);
+  const closeAppSettings = () => {
+    setShowSettings(false);
+    setHiddenOpen(false);
+  };
   const closeContainerSettings = () => {
     setUndoEntryId(settings.offerUndo ? settings.entryId : null);
     setSettings(null);
@@ -121,7 +129,7 @@ function App() {
       showAll={showAll}
       showStopped={showStopped}
       onOpenLinkSettings={openLinkSettings}
-      onOpenContainerSettings={openContainerSettings}
+      onOpenContainerSettings={openFromTile}
     />
   ));
 
@@ -153,7 +161,8 @@ function App() {
           onIncludeStopped={() => setShowStopped(true)}
         />
       </main>
-      {showSettings && (
+      {/* Never together with a container's settings: Escape would close both. They come back when those close. */}
+      {showSettings && !settings && (
         <AppSettings
           showStopped={showStopped}
           showAll={showAll}
@@ -164,13 +173,17 @@ function App() {
           groupBy={groupBy}
           onGroupByChange={setGroupBy}
           counts={counts}
-          onClose={() => setShowSettings(false)}
+          onClose={closeAppSettings}
           sources={initialError ? [] : data.sources}
           linkCount={links.length}
           versionChecks={data.versionChecks}
           linksUnavailable={Boolean(initialError)}
+          hiddenContainers={hiddenContainers}
+          hiddenOpen={hiddenOpen}
+          onHiddenOpenChange={setHiddenOpen}
+          onOpenContainerSettings={openFromList}
           stacks={stacks}
-          onLinkIconFailed={(id) => { setShowSettings(false); setEditingLink({ id, alert: LINK_ICON_FAILED }); }}
+          onLinkIconFailed={(id) => { closeAppSettings(); setEditingLink({ id, alert: LINK_ICON_FAILED }); }}
         />
       )}
       {data.containers.filter(container => visited.includes(container.entryId)).map(container => (

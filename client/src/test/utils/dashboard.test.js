@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isShown, splitDashboard, toContainerView, toLinkView } from '../../utils/dashboard';
+import { isShown, notShownReason, splitDashboard, toContainerView, toLinkView } from '../../utils/dashboard';
 
 const containerEntry = (overrides = {}) => ({
   id: 'container:walker:smh-sonarr-1',
@@ -118,6 +118,20 @@ describe('dashboard', () => {
 
     expect(hidden.hidden).toBe(true);
     expect(isShown(hidden, { showAll: true, showStopped: true, showSelf: true })).toBe(false);
+  });
+
+  it.each([
+    [{}, null],
+    [{ state: 'exited' }, 'stopped, not shown'],
+    [{ hasWebUi: false }, 'no web UI, not shown'],
+    [{ self: true }, 'Porthole itself, not shown'],
+    [{ state: 'exited', hasWebUi: false, self: true }, 'stopped, not shown'],
+    [{ hasWebUi: false, self: true }, 'no web UI, not shown'],
+  ])('says why %o would stay off the dashboard once unhidden', (overrides, reason) => {
+    const container = { ...toContainerView(containerEntry({ hidden: true })), ...overrides };
+
+    expect(notShownReason(container, { showAll: false, showStopped: false, showSelf: false })).toBe(reason);
+    expect(notShownReason(container, { showAll: true, showStopped: true, showSelf: true })).toBeNull();
   });
 
   it('hides self unless asked', () => {
