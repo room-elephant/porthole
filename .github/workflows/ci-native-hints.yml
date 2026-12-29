@@ -1,0 +1,20 @@
+name: CI - Native Hints
+
+on:
+  # `make runner-server-native-hints` starts it on a branch to regenerate the hints.
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - chore/native-hints-check # TEMPORARY: remove before merging
+    paths:
+      - 'server/**'
+      - 'docker/Dockerfile.jvm'
+      - '.github/workflows/ci-native-hints.yml'
+      - '.github/workflows/reusable-native-hints.yml'
+
+jobs:
+  native-hints:
+    uses: ./.github/workflows/reusable-native-hints.yml
+    permissions:
+      contents: read

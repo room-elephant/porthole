@@ -1,4 +1,6 @@
-FROM ghcr.io/graalvm/jdk-community:25
+# Fixed, so that recording native hints twice gives the same file. Change it together with TOOL_IMAGE in
+# NativeHintsMerger.java, then record the hints again.
+FROM ghcr.io/graalvm/jdk-community:25.0.2
 
 RUN microdnf install -y shadow-utils curl && \
     curl --proto '=https' --proto-redir '=https' -fsSL https://github.com/tianon/gosu/releases/download/1.17/gosu-amd64 -o /usr/local/bin/gosu && \
