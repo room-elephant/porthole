@@ -1198,11 +1198,9 @@ input:checked + .toggle-slider::before {
 .hidden-row-detail {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
   color: var(--text-muted);
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .hidden-row-unhide {
@@ -1232,6 +1230,12 @@ input:checked + .toggle-slider::before {
 .no-results-hidden {
   width: 100%;
   max-width: 420px;
+}
+
+.no-results .no-results-hidden > p {
+  max-width: none;
+  margin-bottom: 8px;
+  text-align: left;
 }
 
 /* Offers to undo hiding a container */
