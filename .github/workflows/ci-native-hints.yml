@@ -10,6 +10,8 @@ on:
     paths:
       - 'server/**'
       - 'docker/Dockerfile.jvm'
+      - 'docker/entrypoint.sh'
+      - 'docker/templates/**'
       - '.github/workflows/ci-native-hints.yml'
       - '.github/workflows/reusable-native-hints.yml'
 

@@ -15,7 +15,8 @@ cd "$(dirname "$0")/.."
 
 BRANCH=$(git symbolic-ref --quiet --short HEAD) || die "Check out a branch first: the runner records a branch."
 
-CHANGES=$(git status --porcelain --untracked-files=all -- server docker/Dockerfile.jvm ":(exclude)$HINTS")
+CHANGES=$(git status --porcelain --untracked-files=all -- \
+    server docker/Dockerfile.jvm docker/entrypoint.sh docker/templates ":(exclude)$HINTS")
 [ -z "$CHANGES" ] || die "The runner only sees what's on GitHub. First commit and push these changes:
 $CHANGES"
 
@@ -30,14 +31,17 @@ RUN_ID=${RUN_URL##*/}
 echo "Recording on $BRANCH, about 6 minutes: $RUN_URL"
 
 gh run watch "$RUN_ID" --exit-status --interval 15 > /dev/null ||
-    die "The recording didn't finish, so the hints here are unchanged. See $RUN_URL"
+    die "The recording failed, or gh lost the connection to it. The hints here are unchanged. See $RUN_URL"
+
+[ "$(git symbolic-ref --quiet --short HEAD)" = "$BRANCH" ] ||
+    die "You left $BRANCH while it was recording, so the hints here are unchanged. The new file is in $RUN_URL"
 
 DOWNLOAD=$(mktemp -d)
 trap 'rm -rf "$DOWNLOAD"' EXIT
 gh run download "$RUN_ID" -n native-hints --dir "$DOWNLOAD"
 cp "$DOWNLOAD/reachability-metadata.json" "$HINTS"
 
-if git diff --quiet -- "$HINTS"; then
+if git diff --quiet HEAD -- "$HINTS"; then
     echo "The committed native hints are already up to date."
 else
     echo "The native hints changed. Review and commit $HINTS"

@@ -18,6 +18,7 @@ fail() {
 setup() {
     CASE=$1
     WATCH_STATUS=0
+    SWITCH_TO=
     local dir
     dir=$(mktemp -d "$ROOT/case-XXXXXX")
     export GH_LOG="$dir/gh.log"
@@ -28,7 +29,10 @@ setup() {
 echo "$*" >> "$GH_LOG"
 case "$1 $2" in
     "workflow run") echo "https://github.com/o/r/actions/runs/42" ;;
-    "run watch") exit "$WATCH_STATUS" ;;
+    "run watch")
+        [ -z "$SWITCH_TO" ] || git checkout -q -b "$SWITCH_TO"
+        exit "$WATCH_STATUS"
+        ;;
     "run download")
         while [ $# -gt 0 ]; do
             if [ "$1" = --dir ]; then echo new > "$2/reachability-metadata.json"; fi
@@ -48,17 +52,19 @@ GH
     git config commit.gpgsign false
     git remote add origin "$dir/origin.git"
     git checkout -q -b feature
-    mkdir -p "$(dirname "$HINTS")" docker lab
+    mkdir -p "$(dirname "$HINTS")" docker/templates lab
     echo old > "$HINTS"
     echo a > server/App.java
     echo a > docker/Dockerfile.jvm
+    echo a > docker/entrypoint.sh
+    echo a > docker/templates/application.yml
     echo a > lab/x
     cp "$SCRIPT" server/ 2> /dev/null
     git add . && git commit -q -m first && git push -q -u origin feature
 }
 
 run() {
-    OUTPUT=$(PATH="$FAKE_PATH" WATCH_STATUS="$WATCH_STATUS" ./server/runner-native-hints.sh 2>&1)
+    OUTPUT=$(PATH="$FAKE_PATH" WATCH_STATUS="$WATCH_STATUS" SWITCH_TO="$SWITCH_TO" ./server/runner-native-hints.sh 2>&1)
     STATUS=$?
 }
 
@@ -80,7 +86,7 @@ run
 expect_status 0
 expect_hints new
 expect_gh "workflow run ci-native-hints.yml --ref feature"
-expect_gh "run watch 42"
+expect_gh "run watch 42 --exit-status"
 expect_gh "run download 42 -n native-hints"
 
 setup "unpushed commit"
@@ -113,6 +119,16 @@ echo b > docker/Dockerfile.jvm
 run
 expect_refusal commit old
 
+setup "modified entrypoint"
+echo b > docker/entrypoint.sh
+run
+expect_refusal commit old
+
+setup "modified configuration template"
+echo b > docker/templates/application.yml
+run
+expect_refusal commit old
+
 setup "modified file elsewhere"
 echo b > lab/x
 run
@@ -125,6 +141,20 @@ run
 expect_status 0
 expect_hints new
 
+setup "new hints staged but not committed"
+echo new > "$HINTS"
+git add "$HINTS"
+run
+expect_status 0
+expect_output "Review and commit"
+
+setup "switched branch while waiting"
+SWITCH_TO=elsewhere
+run
+expect_status 1
+expect_hints old
+expect_output "$RUN_URL"
+
 setup "failed run"
 WATCH_STATUS=1
 run
@@ -136,4 +166,4 @@ if [ "$FAILURES" -gt 0 ]; then
     echo "$FAILURES checks failed"
     exit 1
 fi
-echo "All 10 cases passed"
+echo "All 14 cases passed"
