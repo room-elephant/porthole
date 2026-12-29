@@ -158,10 +158,30 @@
       ]
     },
     {
-      "type": "com.github.dockerjava.api.command.GraphData"
+      "type": "com.github.dockerjava.api.command.GraphData",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
     },
     {
-      "type": "com.github.dockerjava.api.command.GraphDriver"
+      "type": "com.github.dockerjava.api.command.GraphDriver",
+      "fields": [
+        {
+          "name": "data"
+        },
+        {
+          "name": "name"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
     },
     {
       "type": "com.github.dockerjava.api.command.HealthState"
@@ -186,6 +206,9 @@
         },
         {
           "name": "execIds"
+        },
+        {
+          "name": "graphDriver"
         },
         {
           "name": "hostConfig"
@@ -328,6 +351,9 @@
           "name": "arch"
         },
         {
+          "name": "author"
+        },
+        {
           "name": "comment"
         },
         {
@@ -337,10 +363,19 @@
           "name": "created"
         },
         {
+          "name": "dockerVersion"
+        },
+        {
+          "name": "graphDriver"
+        },
+        {
           "name": "id"
         },
         {
           "name": "os"
+        },
+        {
+          "name": "parent"
         },
         {
           "name": "repoDigests"
@@ -502,6 +537,9 @@
         },
         {
           "name": "labels"
+        },
+        {
+          "name": "onBuild"
         },
         {
           "name": "stdInOnce"
@@ -688,6 +726,15 @@
         },
         {
           "name": "actor"
+        },
+        {
+          "name": "from"
+        },
+        {
+          "name": "id"
+        },
+        {
+          "name": "status"
         },
         {
           "name": "time"
@@ -1033,6 +1080,42 @@
       "type": "com.github.dockerjava.api.model.NetworkSettings",
       "fields": [
         {
+          "name": "bridge"
+        },
+        {
+          "name": "endpointID"
+        },
+        {
+          "name": "gateway"
+        },
+        {
+          "name": "globalIPv6Address"
+        },
+        {
+          "name": "globalIPv6PrefixLen"
+        },
+        {
+          "name": "hairpinMode"
+        },
+        {
+          "name": "ipAddress"
+        },
+        {
+          "name": "ipPrefixLen"
+        },
+        {
+          "name": "ipV6Gateway"
+        },
+        {
+          "name": "linkLocalIPv6Address"
+        },
+        {
+          "name": "linkLocalIPv6PrefixLen"
+        },
+        {
+          "name": "macAddress"
+        },
+        {
           "name": "networks"
         },
         {
@@ -1043,6 +1126,12 @@
         },
         {
           "name": "sandboxKey"
+        },
+        {
+          "name": "secondaryIPAddresses"
+        },
+        {
+          "name": "secondaryIPv6Addresses"
         }
       ],
       "methods": [
@@ -1215,10 +1304,16 @@
       "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.client5.http.io.DetachedSocketFactory"
     },
     {
+      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.core5.http.impl.io.AbstractMessageParser"
+    },
+    {
       "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.core5.http.impl.io.DefaultBHttpClientConnection"
     },
     {
       "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.core5.http.impl.io.HttpRequestExecutor"
+    },
+    {
+      "type": "com.github.dockerjava.zerodep.shaded.org.apache.hc.core5.http.impl.io.SessionInputBufferImpl"
     },
     {
       "type": "com.google.gson.Gson"
@@ -3348,6 +3443,9 @@
     },
     {
       "type": "java.math.BigInteger"
+    },
+    {
+      "type": "java.net.Socket$SocketInputStream"
     },
     {
       "type": "java.net.UnixDomainSocketAddress",
@@ -8652,6 +8750,12 @@
           "name": "threadContentionMonitoringSupport"
         }
       ]
+    },
+    {
+      "type": "sun.nio.ch.NioSocketImpl"
+    },
+    {
+      "type": "sun.nio.ch.NioSocketImpl$1"
     },
     {
       "type": "sun.nio.ch.SocketChannelImpl"
