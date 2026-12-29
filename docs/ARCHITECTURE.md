@@ -234,7 +234,7 @@ This is required because the Docker Registry API expects the full path:
 
 An entry is what the user saved about one tile: a container, identified by `container:<sourceId>:<containerName>`, or a link, identified by `link:<32 hex>`. The `entries` slice owns the model (`EntryRef`, `EntryRecord`, `Icon`, `EndpointChoice`), keeps every record in an immutable in-memory `EntryState`, and is the only writer of the [data directory](CONFIGURATION.md#data-directory). Source IDs and Docker names can't contain `:`, so IDs parse unambiguously; a malformed ID names no entry and is a 404.
 
-A container record holds only overrides of what discovery supplies: `name`, `icon` and `endpoint`. A record with nothing left is removed. A link record holds its own `name`, a `{url}` endpoint and an optional `stack`. `PATCH /api/entries/{id}` is a JSON Merge Patch: a missing field keeps its value and `null` removes it, which on a container restores the discovered value and on a link's name or URL is a 400. A container's stack comes from Docker Compose, so `stack` on a container is a 400. A container can be patched while it isn't running, as long as its source is configured; links are deleted with `DELETE`, containers can't be.
+A container record holds overrides of what discovery supplies (`name`, `icon` and `endpoint`) and whether the user hid it (`hidden`). A record with nothing left is removed. A link record holds its own `name`, a `{url}` endpoint and an optional `stack`. `PATCH /api/entries/{id}` is a JSON Merge Patch: a missing field keeps its value and `null` removes it, which on a container restores the discovered value and on a link's name or URL is a 400. A container's stack comes from Docker Compose, so `stack` on a container is a 400; only containers can be hidden, so `hidden` on a link is one too. A container can be patched while it isn't running, as long as its source is configured; links are deleted with `DELETE`, containers can't be.
 
 `EntryService` runs writes one at a time. Each builds the next `EntryState`, saves it through the `StateStore` port, and publishes it only after the save succeeded, so a failed write leaves memory and file as they were. `JsonStateStore` maps every field by hand to and from `state.json` with a `schemaVersion`, using `AtomicFiles` to replace the whole file. It loads once at startup; a newer `schemaVersion` or an invalid file fails startup. A record for a source that is no longer configured is kept.
 
@@ -254,7 +254,7 @@ Links are pages Porthole doesn't run, such as a router. They are entries, saved 
 
 The External source exists only in the client: it isn't in the `sources` array, and it appears when there is at least one link. Its filter value `_external` can't clash with a Docker source ID, which can't start with `_`. In Stack view a link joins the section whose name exactly matches its stack, after the containers.
 
-`App` owns the Link settings dialog rather than the tile, because saving a stack or name can move the tile to another group, which would unmount a dialog the tile owned. The Add form holds a chosen icon until the link exists, then saves it as a second request. If that fails the link stays, and Link settings opens with an alert.
+`App` owns the Link settings dialog rather than the tile, because saving a stack or name can move the tile to another group, which would unmount a dialog the tile owned. It owns the container settings dialogs too, because a hidden container has no tile. Each stays mounted once opened (`ContainerSettingsHost`), so a save and its error outlive closing the dialog, and `useSettingsFocus` returns focus to the container wherever its tile went. The Add form holds a chosen icon until the link exists, then saves it as a second request. If that fails the link stays, and Link settings opens with an alert.
 
 ### Dashboard
 
@@ -269,14 +269,14 @@ The External source exists only in the client: it isn't in the `sources` array, 
     "id": "container:walker:smh-sonarr-1", "kind": "container", "name": "sonarr", "stack": "smh",
     "icon": { "url": "https://cdn.jsdelivr.net/.../sonarr.webp", "choice": null },
     "endpoints": [{ "id": "traefik:https://sonarr.example/", "source": "traefik", "url": "https://sonarr.example/", "selected": true }],
-    "hasWebUi": true,
+    "hasWebUi": true, "hidden": false,
     "container": { "sourceId": "walker", "name": "smh-sonarr-1", "defaultName": "sonarr", "image": "linuxserver/sonarr:4",
       "state": "running", "status": "Up 2 hours", "self": false, "version": null }
   }]
 }
 ```
 
-It includes every container a source lists or still retains after a failure, stopped ones and ones without endpoints too, in configuration and listing order, followed by links in the order they were saved. The browser filters by state, endpoints, host and search text. The request reads only memory, so it never waits on Docker, a registry or the disk.
+It includes every container a source lists or still retains after a failure, stopped ones and ones without endpoints too, in configuration and listing order, followed by links in the order they were saved. Containers the user hid are there too, marked `hidden`. The browser leaves those out and filters by state, endpoints, host and search text. The request reads only memory, so it never waits on Docker, a registry or the disk.
 
 `DashboardProjector` builds the response as a pure function of three inputs: the fleet's snapshots, the saved `EntryState`, and the version cache. For each container it:
 

@@ -351,6 +351,16 @@ Automatic selection applies when no choice is saved; the update API restores it 
 
 Endpoint choices are keyed by `(sourceId, containerName)`, so containers with the same name on different sources stay independent. Recreating a container with the same name retains its choice; renaming it starts a new identity. Choices for temporarily absent containers remain saved. Existing browser endpoint choices are not automatically migrated because devices may disagree; select your endpoint once after upgrading. Other open browsers receive saved choices as soon as the change event reaches them.
 
+### Hiding Containers
+
+Turn on **Hide from dashboard** in a container's settings to take it off the dashboard. The **Show…** toggles never bring it back, and header and host counts leave it out.
+
+**Settings → Hidden containers** lists what you've hidden. A container's name opens its settings; **Unhide** puts it back. If another toggle would still keep it off the dashboard, the list says so, for example "stopped, not shown". A search that finds nothing visible lists the hidden containers it matches.
+
+Hiding is saved on the server, so it applies to every browser and everyone who uses this Porthole. It survives recreating or updating the container, but not renaming it in Docker. Version checks continue for hidden containers.
+
+Hiding tidies the dashboard; it is not access control. `GET /api/dashboard` still returns hidden containers, with `"hidden": true`. To hide one through the API, `PATCH /api/entries/{id}` with `{"hidden": true}`.
+
 ### Data Directory
 
 `porthole.data.dir` (environment variable **`PORTHOLE_DATA_DIR`**) is where Porthole keeps what users save: container settings, links and uploaded icons. Local development defaults to `data`, relative to the server's working directory. Both Docker images use `/app/data` and declare it as a volume. Without a mount of your own, Docker creates an anonymous volume: it survives restarts and `docker compose up --force-recreate`, but `docker compose down` or `docker rm` followed by a new container starts empty, leaving the old data in an orphaned volume. Mount a named volume or host directory to keep settings whenever the application container is replaced:
@@ -373,7 +383,7 @@ The image creates `/app/data` owned by its application user (UID/GID `65532`), i
 
 The directory holds:
 
-- **`state.json`**: every saved entry, with a `schemaVersion`. A container entry is keyed by `container:<sourceId>:<containerName>` and holds only what the user overrode; a link entry is keyed by `link:<32 hex digits>` and holds its name, URL and stack. Only explicit choices are stored, never candidate lists or `selected` flags, and inventory fallback does not rewrite an unavailable saved choice.
+- **`state.json`**: every saved entry, with a `schemaVersion`. A container entry is keyed by `container:<sourceId>:<containerName>` and holds only what the user overrode, plus `"hidden": true` if they hid it; a link entry is keyed by `link:<32 hex digits>` and holds its name, URL and stack. Only explicit choices are stored, never candidate lists or `selected` flags, and inventory fallback does not rewrite an unavailable saved choice.
 - **`icons/`**: uploaded icons, each named by the SHA-256 of its content, so the same image is stored once. Porthole keeps at most 500. An upload that no entry uses is removed after an hour, checked at startup and every 15 minutes.
 
 | Variable | Default | Description |
