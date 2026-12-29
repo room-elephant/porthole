@@ -229,6 +229,50 @@ describe('Undo more than once', () => {
     expect(notice()).toHaveTextContent('Postgres hidden');
   });
 
+  it('does not come back when the container was removed and returns', async () => {
+    const { queryClient } = await start();
+    const refetch = () => act(async () => { queryClient.refetchQueries({ queryKey: ['dashboard'] }); await vi.advanceTimersByTimeAsync(20); });
+    await hideNow('Postgres');
+    close();
+    expect(notice()).toHaveTextContent('Postgres hidden');
+    serve(web);
+    await refetch();
+    expect(notice()).toBeNull();
+    serve(web, hide(db));
+    await refetch();
+    expect(notice()).toBeNull();
+  });
+
+  it('offers nothing when settings close while an unhide is saving', async () => {
+    await start();
+    await hideNow('Postgres');
+    const write = deferred();
+    setEntryHidden.mockImplementation(request => write.promise.then(() => saveHidden(request)));
+    fireEvent.click(toggle());
+    await flush();
+    close();
+    expect(notice()).toBeNull();
+    await act(async () => write.resolve());
+    await flush();
+    expect(card('Postgres')).toBeInTheDocument();
+    expect(notice()).toBeNull();
+  });
+
+  it('ends when the container is unhidden from settings opened from the list', async () => {
+    await start();
+    await hideNow('Postgres');
+    close();
+    fireEvent.click(settingsButton());
+    fireEvent.click(screen.getByRole('button', { name: /^Hidden containers/ }));
+    fireEvent.click(card('Postgres'));
+    setEntryHidden.mockReturnValue(deferred().promise);
+    fireEvent.click(toggle());
+    await flush();
+    close();
+    close();
+    expect(notice()).toBeNull();
+  });
+
   it('is replaced when another container is hidden', async () => {
     await start();
     await hideNow('Postgres');

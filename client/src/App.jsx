@@ -129,12 +129,17 @@ function App() {
   };
   const closeContainerSettings = () => {
     const container = data.containers.find(candidate => candidate.entryId === settings.entryId);
-    const hiding = container.hidden || queryClient.isMutating({ mutationKey: hiddenMutationKey(container), exact: true }) > 0;
-    if (settings.offerUndo && hiding) setUndoEntryId(settings.entryId);
+    // A save still running decides, whichever way it goes.
+    const saving = queryClient.getMutationCache()
+      .find({ mutationKey: hiddenMutationKey(container), exact: true, status: 'pending' });
+    const hidden = saving ? saving.state.variables.hidden : container.hidden;
+    if (hidden && settings.offerUndo) setUndoEntryId(settings.entryId);
+    if (!hidden && undoEntryId === settings.entryId) setUndoEntryId(null);
     setSettings(null);
   };
   const undoable = data.containers.find(container => container.entryId === undoEntryId);
   // Removed from Docker.
+  if (undoEntryId && !undoable) setUndoEntryId(null);
   if (settings && !data.containers.some(container => container.entryId === settings.entryId)) setSettings(null);
   // Deleted elsewhere. Links aren't known yet while the first request is running.
   if (editingLink && fetched && !linkBeingEdited) setEditingLink(null);
