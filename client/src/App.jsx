@@ -6,6 +6,7 @@ import SourceSection, { EmptyState, OfflineBanner } from './components/SourceSec
 import AppSettings from './components/AppSettings';
 import LinkSettings from './components/LinkSettings';
 import ContainerSettingsHost from './components/ContainerSettingsHost';
+import HiddenNotice from './components/HiddenNotice';
 import { useDashboard } from './hooks/useDashboard';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useSettingsFocus } from './hooks/useSettingsFocus';
@@ -67,7 +68,10 @@ function App() {
   const [settings, setSettings] = useState(null);
   // Every container whose settings were opened: its dialog stays mounted, so a save and its error outlive closing it.
   const [visited, setVisited] = useState([]);
-  useSettingsFocus(settings?.entryId ?? null);
+  // The container whose settings just closed, in case that hid it.
+  const [undoEntryId, setUndoEntryId] = useState(null);
+  const forgetUndo = useCallback(() => setUndoEntryId(null), []);
+  const followContainer = useSettingsFocus(settings?.entryId ?? null);
   const [showAll, setShowAll] = useLocalStorage(STORAGE_KEYS.SHOW_ALL, false);
   const [showStopped, setShowStopped] = useLocalStorage(STORAGE_KEYS.SHOW_STOPPED, false);
   const [showSelf, setShowSelf] = useLocalStorage(STORAGE_KEYS.SHOW_SELF, true);
@@ -96,9 +100,14 @@ function App() {
   const linkBeingEdited = links.find(link => link.id === editingLink?.id);
   const openLinkSettings = useCallback(id => setEditingLink({ id, alert: null }), []);
   const openContainerSettings = useCallback(entryId => {
-    setSettings({ entryId });
+    setSettings({ entryId, offerUndo: true });
     setVisited(current => (current.includes(entryId) ? current : [...current, entryId]));
   }, []);
+  const closeContainerSettings = () => {
+    setUndoEntryId(settings.offerUndo ? settings.entryId : null);
+    setSettings(null);
+  };
+  const undoable = data.containers.find(container => container.entryId === undoEntryId);
   // Removed from Docker.
   if (settings && !data.containers.some(container => container.entryId === settings.entryId)) setSettings(null);
   // Deleted elsewhere. Links aren't known yet while the first request is running.
@@ -170,9 +179,10 @@ function App() {
           container={container}
           source={sourcesById[container.sourceId]}
           open={settings?.entryId === container.entryId}
-          onClose={() => setSettings(null)}
+          onClose={closeContainerSettings}
         />
       ))}
+      {undoable && <HiddenNotice key={undoable.entryId} container={undoable} onUndo={followContainer} onDone={forgetUndo} />}
       {linkBeingEdited && (
         <LinkSettings
           key={linkBeingEdited.id}

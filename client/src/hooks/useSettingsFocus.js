@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 const slotOf = entryId => [...document.querySelectorAll('[data-container-key]')]
   .find(slot => slot.dataset.containerKey === entryId);
@@ -7,6 +7,8 @@ const slotOf = entryId => [...document.querySelectorAll('[data-container-key]')]
  * Puts focus back on a container once its settings, open for `openEntryId`, close. A save can turn its tile into a
  * chip or remove it, even after closing, which drops the focus the dialog gave back. The container is followed until
  * the user moves elsewhere; the header's Settings button stands in for one that is gone.
+ *
+ * Returns `follow(entryId)`, for a button elsewhere that removes itself by bringing that container back.
  */
 export const useSettingsFocus = openEntryId => {
   const target = useRef(null);
@@ -32,4 +34,5 @@ export const useSettingsFocus = openEntryId => {
     const card = slotOf(target.current)?.querySelector('.chip, .tile-menu');
     (card ?? document.querySelector('button[aria-label="Settings"]'))?.focus();
   });
+  return useCallback(entryId => { target.current = entryId; }, []);
 };

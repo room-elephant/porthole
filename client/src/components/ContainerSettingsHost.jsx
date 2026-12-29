@@ -1,4 +1,5 @@
 import ContainerSettings from './ContainerSettings';
+import { useContainerHidden } from '../hooks/useContainerHidden';
 import { useContainerIcon } from '../hooks/useContainerIcon';
 import { useContainerName } from '../hooks/useContainerName';
 import { useContainerPrefs } from '../hooks/useContainerPrefs';
@@ -9,6 +10,7 @@ export default function ContainerSettingsHost({ container, source, open, onClose
   const prefs = useContainerPrefs(container);
   const icon = useContainerIcon(container);
   const name = useContainerName(container);
+  const hiding = useContainerHidden(container);
   if (!open) return null;
   const showUpdate = updateShown(container, prefs.checkUpdates);
   return (
@@ -27,6 +29,7 @@ export default function ContainerSettingsHost({ container, source, open, onClose
       onToggleCheckUpdates={prefs.setCheckUpdates}
       icon={icon}
       name={name}
+      hiding={hiding}
     />
   );
 }

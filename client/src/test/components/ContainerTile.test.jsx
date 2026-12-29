@@ -280,7 +280,7 @@ describe('ContainerTile', () => {
       renderLiveTile(createMockContainer({ endpoints: [], hasEndpoints: false }));
       expect(screen.queryByRole('link')).not.toBeInTheDocument();
       fireEvent.click(screen.getAllByRole('button', { name: settingsName })[0]);
-      fireEvent.click(screen.getByRole('checkbox'));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
       expect(localStorage.getItem('version_check_v3_container:local:test-container')).toBe('false');
     });
   });
@@ -322,7 +322,7 @@ describe('ContainerTile', () => {
       renderLiveTile(createMockContainer({ version: update }));
       expect(screen.queryByTitle('Update available')).not.toBeInTheDocument();
       openSettings();
-      fireEvent.click(screen.getByRole('checkbox'));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
       // The tile and the open dialog's icon both carry the badge.
       expect(screen.getAllByTitle('Update available')).toHaveLength(2);
     });
@@ -337,7 +337,7 @@ describe('ContainerTile', () => {
       expect(screen.queryByRole('link')).not.toBeInTheDocument();
       expect(tile()).not.toHaveClass('tile--dashed');
       expect(selectContainerEndpoint).toHaveBeenCalledWith({ entryId: 'container:local:test-container', selectedEndpoint: { id: 'none', source: 'none' } });
-      await user.click(screen.getByRole('checkbox'));
+      await user.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
       expect(localStorage.getItem('version_check_v3_container:local:test-container')).toBe('false');
       await user.click(screen.getByRole('radio', { name: 'http://localhost:53/' }));
       await user.keyboard('{Escape}');

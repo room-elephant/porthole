@@ -9,6 +9,7 @@ const containerEntry = (overrides = {}) => ({
   icon: { url: 'https://cdn.example/sonarr.webp', choice: null },
   endpoints: [{ id: 'traefik:https://sonarr.example/', source: 'traefik', url: 'https://sonarr.example/', selected: true }],
   hasWebUi: true,
+  hidden: false,
   container: {
     sourceId: 'walker',
     name: 'smh-sonarr-1',
@@ -53,6 +54,7 @@ describe('dashboard', () => {
       status: 'Up 2 hours',
       version: { currentVersion: '4.0.1', latestVersion: '4.0.2', update: 'NEWER_VERSION' },
       self: false,
+      hidden: false,
     });
   });
 
@@ -109,6 +111,13 @@ describe('dashboard', () => {
     expect(isShown(chosenNone, { ...settings, showAll: true })).toBe(true);
     ['created', 'dead', 'removing'].forEach(state => expect(isShown({ ...running, state }, settings)).toBe(false));
     ['paused', 'restarting', null].forEach(state => expect(isShown({ ...running, state }, settings)).toBe(true));
+  });
+
+  it('never shows a hidden container, whatever the settings', () => {
+    const hidden = toContainerView(containerEntry({ hidden: true }));
+
+    expect(hidden.hidden).toBe(true);
+    expect(isShown(hidden, { showAll: true, showStopped: true, showSelf: true })).toBe(false);
   });
 
   it('hides self unless asked', () => {

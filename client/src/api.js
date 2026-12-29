@@ -60,6 +60,9 @@ export const uploadIcon = async (file) => {
 /** Saves an entry's name; null removes it, so a container shows its default name again. */
 export const renameEntry = ({ entryId, name }) => patchEntry(entryId, { name });
 
+/** Hides a container from everyone's dashboard, or shows it again. */
+export const setEntryHidden = ({ entryId, hidden }) => patchEntry(entryId, { hidden });
+
 export const selectEntryIcon = ({ entryId, name }) => patchEntry(entryId, { icon: { library: name } });
 
 export const uploadEntryIcon = async ({ entryId, file }) => {

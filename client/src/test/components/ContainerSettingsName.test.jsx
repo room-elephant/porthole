@@ -37,6 +37,7 @@ const props = (overrides = {}) => ({
   onClose: vi.fn(),
   onSelectEndpoint: vi.fn(),
   onToggleCheckUpdates: vi.fn(),
+  hiding: { setHidden: vi.fn(), isSaving: false, saveError: null, refreshError: null },
   icon: { selectIcon: vi.fn(), uploadIcon: vi.fn(), retry: vi.fn(), clearError: vi.fn(), isSaving: false, saveError: null, refreshError: null },
   name: nameActions(),
   ...overrides,

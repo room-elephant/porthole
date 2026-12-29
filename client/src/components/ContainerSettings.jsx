@@ -251,7 +251,27 @@ function StatusSection({ container, status }) {
     );
 }
 
-function ContainerSettings({ container, sourceName, status, showUpdate, selectedEndpointId, checkUpdates, onClose, onSelectEndpoint, onToggleCheckUpdates, icon, name, isSaving = false, saveError = null, refreshError = null }) {
+function HideSection({ hidden, hiding }) {
+    const id = useId();
+    return (
+        <div className="settings-section">
+            <div className="update-toggle update-toggle--section">
+                <span className="update-toggle-text">
+                    <label htmlFor={id} className="update-toggle-label">Hide from dashboard</label>
+                    <span id={`${id}-help`} className="endpoint-helper">Bring it back from Settings → Hidden containers.</span>
+                </span>
+                {/* Not disabled while saving, which would drop its focus; a second change is ignored until then. */}
+                <input id={id} type="checkbox" checked={hidden} aria-describedby={`${id}-help`} aria-busy={hiding.isSaving}
+                    onChange={event => hiding.setHidden(event.target.checked)} />
+                <span className="toggle-slider" aria-hidden="true"></span>
+            </div>
+            {hiding.saveError && <p role="alert" className="selection-error">Could not save: {hiding.saveError.message}</p>}
+            {hiding.refreshError && <p role="alert" className="selection-error">Saved, but containers could not be refreshed. Reload to see the change.</p>}
+        </div>
+    );
+}
+
+function ContainerSettings({ container, sourceName, status, showUpdate, selectedEndpointId, checkUpdates, onClose, onSelectEndpoint, onToggleCheckUpdates, icon, name, hiding, isSaving = false, saveError = null, refreshError = null }) {
     const updateToggleId = useId();
     const subtitle = [container.name, sourceName].filter(Boolean).join(' · ') + (container.project ? ` / ${container.project}` : '');
     const [choosingIcon, setChoosingIcon] = useState(false);
@@ -352,6 +372,9 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
                     <span className="toggle-slider" aria-hidden="true"></span>
                 </div>
             </div>
+            <div className="settings-divider" />
+
+            <HideSection hidden={container.hidden} hiding={hiding} />
         </Modal>
     );
 }

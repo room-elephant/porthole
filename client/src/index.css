@@ -1118,6 +1118,59 @@ input:checked + .toggle-slider::before {
   box-shadow: var(--focus-ring);
 }
 
+.update-toggle--section {
+  margin-top: 0;
+}
+
+/* Offers to undo hiding a container */
+.hidden-notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.hidden-notice-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden-notice-undo {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hidden-notice-undo:hover {
+  background: var(--hover);
+}
+
+.hidden-notice-undo:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 /* Shared settings sections (app settings) */
 .settings-section {
   margin-bottom: 1.5rem;

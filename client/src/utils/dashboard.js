@@ -21,6 +21,7 @@ export const toContainerView = (entry) => ({
   status: entry.container.status,
   version: entry.container.version,
   self: entry.container.self,
+  hidden: entry.hidden,
 });
 
 /** A link entry in the shape the link tile and its settings read. */
@@ -49,6 +50,7 @@ export const splitDashboard = (dashboard) => {
 
 /** The server sends every container; the browser decides which ones the current settings show. */
 export const isShown = (container, { showAll, showStopped, showSelf }) => {
+  if (container.hidden) return false;
   if (!showStopped && STOPPED_STATES.has(container.state)) return false;
   if (!showAll && !container.hasWebUi) return false;
   return showSelf || !container.self;
