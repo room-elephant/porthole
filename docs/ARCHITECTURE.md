@@ -173,7 +173,7 @@ What counts as an update, as users see it, is in [Version Checks](CONFIGURATION.
 - **Tag lists:** read from `/v2/<repository>/tags/list`, 1000 tags a page on Docker Hub and 100 on GHCR. `TagPagination` follows `Link` headers on the same URL, for at most 100 pages and one read timeout in total. An incomplete list counts as a failure, never as a partial answer. The hub.docker.com API isn't used because it refuses anonymous clients after 1000 tags.
 - **Replacement images:** read only when the digest changed and no higher release exists. `DistributionClient` GETs the manifest, the index entry for the installed image's OS and architecture (not the ARM variant), and the config blob. It follows one redirect, without the token when the host differs.
 - **Caching:** complete tag lists are cached for `porthole.registry.cache.ttl`, by registry and repository. Failed lookups and manifest reads are shared for one minute, so replicas checked together cost one request. Replacement images are kept until evicted, because a digest's content never changes and manifest GETs count towards Docker Hub's anonymous pull limit.
-- **Failures:** `RegistryRequests` logs each one at WARN with the image and the reason.
+- **Failures:** `RegistryRequests` logs each one at WARN with the image and the reason, except a 404, which counts as a missing tag or repository.
 
 ### Entries
 

@@ -21,7 +21,7 @@ Everything has a default, so Porthole starts with nothing but the Docker socket 
 
 | File | Holds |
 | --- | --- |
-| `application.yml` | Any `porthole.*` property on this page. The one in the image only repeats the defaults for version checks, the registry and the icon CDN. |
+| `application.yml` | Any `porthole.*` property on this page, except `porthole.data.dir`: the image sets `PORTHOLE_DATA_DIR`, which wins, so change that variable instead. The one in the image only repeats the defaults for version checks, the registry and the icon CDN. |
 | `icons.yml` | [Icon mappings](#icon-mappings). Empty in the image. |
 
 Mount the whole directory or a single file:
@@ -35,7 +35,7 @@ docker run -d -p 9753:9753 \
   ghcr.io/room-elephant/porthole:latest
 ```
 
-Settings live under `porthole.docker`, `porthole.data`, `porthole.versions`, `porthole.registry`, `porthole.dashboard` and `porthole.self-container-id`. Spring Boot's own properties, such as `server.port`, work too.
+Settings live under `porthole.docker`, `porthole.data`, `porthole.versions`, `porthole.registry`, `porthole.dashboard` and `porthole.self-container-id`. Spring Boot's own properties, such as `logging.level.*`, work too. To use another port, publish it (`-p 8080:9753`) rather than change `server.port`, because the image's health check always calls 9753.
 
 ## Docker Connections
 
@@ -115,7 +115,7 @@ The directory holds:
 - **`state.json`**: only what users chose, such as a name, an icon or a hidden container, never what Porthole discovers. Settings of a container that is gone, or whose source you removed, are kept for when it returns.
 - **`icons/`**: uploaded icons, at most 500, each stored once however many tiles use it. One that nothing uses is removed after an hour.
 
-Porthole reads `state.json` once, at startup, so restart it after editing the file by hand. If the file is invalid or was written by a newer Porthole, Porthole doesn't start, rather than lose your settings. Never share a data directory between two running instances.
+Porthole reads `state.json` once, at startup, and every save replaces the whole file, so stop Porthole before editing it by hand and start it afterwards. If the file is invalid or was written by a newer Porthole, Porthole doesn't start, rather than lose your settings. Never share a data directory between two running instances.
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -168,7 +168,7 @@ When a URL can't be worked out from the labels, set a custom one in the containe
 Porthole compares each container's image with its registry and shows a badge when there is an update. Checks run in the background for every container, including stopped and hidden ones, and never delay the dashboard.
 
 - **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, Porthole goes through all containers every `refresh-interval`, skipping those checked less than one interval ago, so a container's second check comes between one and two intervals after its first. **Settings → Check versions now** checks everything at once.
-- **Failures:** a failed check keeps the last known result and is tried again on a later pass. Porthole logs it as a warning naming the image and the reason, such as `Could not read tags of docker.io/library/nginx: Registry responded 429`.
+- **Failures:** a failed check keeps the last known result and is tried again on a later pass. Porthole logs a warning naming the image and the reason, such as `Could not read tags of docker.io/library/nginx: Registry responded 429`, unless the registry says that the tag or repository doesn't exist.
 - **Restarts:** results are kept in memory, so a restart checks everything again.
 
 ### Which Images Are Checked
@@ -185,7 +185,7 @@ Not checked: private images, other registries, images pinned by digest, and imag
 | Same version, rebuilt image | The tag points to a new image that states the same version | `REBUILT` |
 | The image behind the tag was updated | The tag points to a new image whose version is unknown, lower or not comparable | `CHANGED` |
 
-**Installed version.** Taken from the first of these that has one: the `<IMAGE>_VERSION` variable (such as `MONGO_VERSION`), the `VERSION` variable, the `org.opencontainers.image.version` or `version` label, the image tag. Images inherit variables and labels from their base image, so when the tag is a number, a variable or label only counts if it agrees with it: `1.25.3` for `nginx:1.25`.
+**Installed version.** Taken from the first of these that has one: the `<IMAGE>_VERSION` variable (such as `MONGO_VERSION`), the `VERSION` variable, the `org.opencontainers.image.version` or `version` label, the image tag. Images inherit variables and labels from their base image, so when the tag is made of two or more numbers, a variable or label only counts if it agrees with it: `1.25.3` for `nginx:1.25`. With any other tag, such as `7` or `latest`, the first one found is used.
 
 **Higher release tags.** For an image with a numeric tag, such as `4.0.5` or `v1.25`, Porthole looks for the highest tag numbered the same way:
 
@@ -266,9 +266,9 @@ To open a container's settings, use the **⋮** menu on its tile, or click its c
 
 ### Name and Icon
 
-Click the name to change it; clear it to go back to the default. The default is the Docker name without the Compose project and replica number: `smh-sonarr-1` in project `smh` shows as `sonarr`.
+Click the pencil next to the name to change it; clear it to go back to the default. The default is the Docker name without the Compose project and replica number: `smh-sonarr-1` in project `smh` shows as `sonarr`.
 
-Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, JPEG or SVG of up to 1 MB. A chosen icon no longer follows [icon mappings](#icon-mappings). To go back to the automatic one, pick it from the library.
+Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, JPEG or SVG of up to 1 MB. A chosen icon no longer follows [icon mappings](#icon-mappings), even if it is the same as the automatic one. To go back to the automatic icon, use the API: `PATCH /api/entries/{id}` with `{"icon": null}`.
 
 ### Choosing What a Tile Opens
 
