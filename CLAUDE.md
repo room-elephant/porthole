@@ -1,8 +1,4 @@
-# CLAUDE.md
-
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
-## Overview
+# Porthole
 
 Porthole is a Docker dashboard that auto-discovers running containers and their exposed ports. It is a monolithic application: a Spring Boot 4 backend (Java 25) that serves a React 19 frontend as embedded static resources, compiled to a GraalVM native executable for production.
 
@@ -31,12 +27,6 @@ Integration tests run the packaged application in Testcontainers, so they need a
 make -C server package && make -C docker jvm-image && make -C server it
 # or, in one step from the repo root:
 make server-it
-```
-
-To run the same IT suite against a native image, build it and select it explicitly — `porthole.it.image` defaults to `porthole-jvm:latest`:
-
-```bash
-make -C server it MVN='mvn -Dporthole.it.image=porthole-native-validation:latest'
 ```
 
 ### Client
@@ -70,19 +60,17 @@ The server is split into feature slices: `fleet/`, `endpoints/`, `versions/`, `e
 - A slice's root package never imports its own adapters, Docker SDK types, servlet types or HTTP clients.
 - A `web` package never imports another slice's adapters.
 
-`C3ArchTest` checks `docs/architecture/c4model.c3.dsl` against the same code: every package belongs to a component and the drawn arrows are exactly the code's dependencies between slices. A new dependency between slices, or a new top-level package, means editing that file; a new package inside a slice, or a new dependency between a slice's packages, means editing `docs/architecture/packages.puml` and that slice's `docs/architecture/<slice>-packages.puml`, which `PackagesArchTest` checks. `C3ArchTest` rewrites `docs/architecture/generated/c4views/` and fails when it wrote anything; commit what it wrote and run it again. See [docs/architecture/README.md](docs/architecture/README.md).
+When you add a package, or a dependency between packages or slices, update the diagrams too: `make -C server arch` checks them against the code. [docs/architecture/README.md](docs/architecture/README.md) says which file to edit.
 
 ### Sources and the dashboard
 
-Docker state lives in memory: `fleet` keeps one `SourceMonitor` per configured connection, polling every 30 seconds and listing again soon after Docker events. A failed source keeps its last good containers for 24 hours and reports `DOWN` or `ERROR`. No HTTP request waits on Docker. Containers and cached version results use `(sourceId, containerId)`. Saved settings use the entry ID `container:<sourceId>:<containerName>`, so they survive container recreation. Include the source ID whenever identifying a container.
-
-`GET /api/dashboard` is the client's only read. `DashboardProjector` builds it as a pure function of the fleet's snapshots, the saved entries and the version cache. It computes default names over each source's whole listing, discovers endpoints, then applies each entry's saved name, icon and endpoint choice over the defaults. The browser does all filtering. Icon URLs are built only in `dashboard/web/IconUrls`.
-
-`DashboardChanges` bumps the dashboard's `revision` on every fleet snapshot change, entry write and version result or run, and `GET /api/events` signals it to browsers as coalesced server-sent events; the client refetches when the revision differs from its cached one and otherwise polls every 5 minutes. A new kind of change reaches browsers only if its owner tells a listener that `DashboardChanges` implements.
-
-`EndpointProvider` (in `endpoints/`) is a sealed interface; a new provider must be a final `@Component` added to the `permits` clause, and it is then picked up automatically by constructor injection. Providers mark candidates `ROUTED` (proxy routes) or `DIRECT` (published ports), and `EndpointSelection` prefers routed ones when nothing is saved.
-
-`VersionTracker` (in `versions/`) runs version checks in the background from snapshots; the dashboard only reads their cache, so registry HTTP and Docker inspection never run on a request.
+- No HTTP request waits on Docker or a registry. `fleet` keeps Docker's state in memory and `VersionTracker` checks versions in the background; requests only read what they hold.
+- Always include the source ID when identifying a container. Containers and version results use `(sourceId, containerId)`. Saved settings use the entry ID `container:<sourceId>:<containerName>`, so they survive container recreation.
+- `GET /api/dashboard` is the client's only read, and the browser does all filtering.
+- `DashboardProjector` stays a pure function of the fleet's snapshots, the saved entries and the version cache. Default names are computed over each source's whole listing.
+- Icon URLs are built only in `dashboard/web/IconUrls`.
+- `DashboardChanges` bumps the dashboard's `revision`, which tells browsers to refetch. A new kind of change reaches them only if its owner tells a listener that `DashboardChanges` implements.
+- `EndpointProvider` is sealed: a new provider must be a final `@Component` added to the `permits` clause. It marks its candidates `ROUTED` (proxy routes) or `DIRECT` (published ports); routed ones win when nothing is saved.
 
 ### Entries
 
@@ -105,30 +93,26 @@ To add an editable field:
 
 ### Native image hints
 
-GraalVM requires explicit reflection/proxy/JNI configuration. The release records these hints from the tagged code before it builds the binaries. The file is ignored by git:
-
-```
-server/src/main/resources/META-INF/native-image/com.roomelephant/porthole-agent/reachability-metadata.json
-```
-
-Nothing needs regenerating or committing when a change adds reflection or updates dependencies. A local native build needs the file, and stops without it: `make runner-server-native-hints` records the pushed branch on a GitHub runner, in about 6 minutes, and puts the file in place. It stays there when you switch branches, so record again. `make server-native-hints` records on this machine, where a different Docker version can give a different file. Do not hand-edit the generated JSON — for types not reached by the ITs, register them manually in `nativehints/DockerNativeHints` using `RuntimeHints` or `@RegisterReflectionForBinding`.
+The release records the hints itself, so nothing needs regenerating or committing when a change adds reflection or updates dependencies. Never edit the generated `reachability-metadata.json`; register types that the ITs don't reach in `nativehints/DockerNativeHints`. A local native build needs [recorded hints](server/README.md#native-image-hints).
 
 ## Key conventions
 
 - **Format**: Spotless enforces code style. CI runs `spotless:check`; local builds skip it by default (`-Dspotless.check.skip=true`). Run `make -C server format-check` before pushing.
 - **Coverage gates**: JaCoCo requires at least 80% instruction and branch coverage per class, with additional aggregate gates; see `server/pom.xml` for exact rules and exclusions. Run `mvn verify`, without a profile, before a PR that changes Java. The client's thresholds, in `client/vite.config.js`, run with `make -C client test`.
 - **Null safety**: `@NullMarked` / JSpecify annotations throughout.
-- **Caching**: Caffeine caches registry (Docker Hub / GHCR) catalogue responses, configured via `RegistryProperties`.
-- **Virtual threads**: enabled in Spring Boot for the server.
 - **OpenAPI**: `docs/openapi.yml` is generated from Swagger annotations on the controllers. Regenerate and commit it with any API change — CI checks for drift.
-- **Docs**: each fact has one home; link to it instead of repeating it. `docs/USING_PORTHOLE.md` is for people running Porthole (settings and what the dashboard does), `docs/ARCHITECTURE.md` for how it works, `docs/DEVELOPMENT.md` for working on it, and each component's README for its commands. The app links to its Docker connections section, so keep that heading and file name. Update them in the PR that changes the behavior.
+- **Docs**: each fact has one home; link to it instead of repeating it. Update them in the PR that changes the behavior.
+  - [`README.md`](README.md): what Porthole is and how to start it.
+  - [`docs/USING_PORTHOLE.md`](docs/USING_PORTHOLE.md): for people running Porthole.
+  - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): how it works.
+  - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md): the lab, making a change and building everything together.
+  - [`server/README.md`](server/README.md), [`client/README.md`](client/README.md), [`docker/README.md`](docker/README.md): commands, and what you need to know while working on that component.
+  - [`docs/architecture/README.md`](docs/architecture/README.md): how to update the diagrams.
 - **IT test policy**: preserve packaged-application behavior tests under `server/src/test/java/com/roomelephant/porthole/it/` during structural refactors; they test behavior, not package layout. Update supporting infrastructure under `it/infra/` when necessary.
 
 ## CI/CD
 
-See [CI/CD Pipelines](docs/ARCHITECTURE.md#cicd-pipelines). Three path-filtered CI workflows (`ci-server.yml`, `ci-client.yml`, `ci-docker.yml`) run on PRs and on pushes to `main`; the release workflow records the native hints, builds the native binary per architecture from them and re-runs the full IT suite against it before pushing images.
-
-Key point: a feature can pass all JVM tests and still fail native — GraalVM AOT issues only surface when the ITs run against the native binary.
+A feature can pass all JVM tests and still fail native: GraalVM AOT issues only surface when the release runs the ITs against the native binary. See [CI/CD Pipelines](docs/ARCHITECTURE.md#cicd-pipelines).
 
 **A PR that changes Java under `server/` carries a fresh Code City picture.** Run `docs/architecture/codecity.sh` before opening it and commit `docs/architecture/generated/codecity.jpg`; `docs/ARCHITECTURE.md` shows it. The script needs macOS, Chrome and Python 3.10+, so CI does not run it.
 

@@ -32,8 +32,6 @@ make test
 
 This builds the production image as `porthole:ci-test`, around an empty file instead of the executable, and checks that the entrypoint runs as UID 65532 without a socket and joins the group of a mounted one. The case where the socket belongs to group 0 isn't tested. It may ask for `sudo`, to change the owner of a test socket.
 
-It leaves an empty `porthole` file in the repository root. Delete it, and don't commit it.
-
 ## Debug the JVM Container
 
 Start the JVM image with the debugger on port 5005, then attach with the **Porthole container** IntelliJ configuration:
