@@ -25,29 +25,22 @@ For a short overview, see the [Porthole page](https://roomelephant.com/projects/
 
 ## Quick Start
 
-### Docker run — one host
-
-Replace `docker.example.com` with your Docker host's IP address or hostname:
+### Docker run — try it on this machine
 
 ```bash
 docker run -d \
   -p 9753:9753 \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v porthole-data:/app/data \
-  -e PORTHOLE_DOCKER_CONNECTIONS_0_ID=local \
-  -e PORTHOLE_DOCKER_CONNECTIONS_0_NAME=Local \
-  -e PORTHOLE_DOCKER_CONNECTIONS_0_HOST=unix:///var/run/docker.sock \
-  -e PORTHOLE_DOCKER_CONNECTIONS_0_PUBLISHEDHOST=docker.example.com \
   --name porthole \
   ghcr.io/room-elephant/porthole:latest
 ```
 
-Open `http://docker.example.com:9753`. The `porthole-data` volume keeps your settings when you update Porthole.
+Open `http://localhost:9753`. Links to published ports point to `127.0.0.1`, so they work only on this machine. To open Porthole from other devices, use Docker Compose below.
 
-### Docker Compose — two hosts
+### Docker Compose — keep it running
 
-Create a `compose.yml` to discover containers on the local Docker host and a second host.
-Replace `docker.example.com` and `docker2.example.com` with their respective addresses:
+Create a `compose.yml`, replacing `docker.example.com` with your Docker host's IP address or hostname. To show a second Docker host too, uncomment its four lines and set its address:
 
 ```yaml
 services:
@@ -63,20 +56,24 @@ services:
       PORTHOLE_DOCKER_CONNECTIONS_0_NAME: Local
       PORTHOLE_DOCKER_CONNECTIONS_0_HOST: unix:///var/run/docker.sock
       PORTHOLE_DOCKER_CONNECTIONS_0_PUBLISHEDHOST: docker.example.com
-      PORTHOLE_DOCKER_CONNECTIONS_1_ID: remote
-      PORTHOLE_DOCKER_CONNECTIONS_1_NAME: Remote
-      PORTHOLE_DOCKER_CONNECTIONS_1_HOST: tcp://docker2.example.com:2375
-      PORTHOLE_DOCKER_CONNECTIONS_1_PUBLISHEDHOST: docker2.example.com
+      # PORTHOLE_DOCKER_CONNECTIONS_1_ID: remote
+      # PORTHOLE_DOCKER_CONNECTIONS_1_NAME: Remote
+      # PORTHOLE_DOCKER_CONNECTIONS_1_HOST: tcp://docker2.example.com:2375
+      # PORTHOLE_DOCKER_CONNECTIONS_1_PUBLISHEDHOST: docker2.example.com
 
 volumes:
   porthole-data:
 ```
 
+If you tried the command above, first remove its container with `docker rm -f porthole`. The two don't share saved settings.
+
 ```bash
 docker compose up -d
 ```
 
-Open `http://docker.example.com:9753`. Porthole must be able to reach the second host's Docker API at that address; expose it only on a network you trust. See [Docker connections](docs/CONFIGURATION.md#docker-connections) for the details.
+Open `http://docker.example.com:9753`. The `porthole-data` volume keeps your settings when you update Porthole.
+
+Porthole must be able to reach a second host's Docker API at the address you set; expose it only on a network you trust. See [Docker connections](docs/CONFIGURATION.md#docker-connections) for the details.
 
 > [!IMPORTANT]
 > Porthole has no login of its own. Anyone who can open it can see your containers and change its settings, so put it behind an authenticating proxy before making it reachable from outside your network.
