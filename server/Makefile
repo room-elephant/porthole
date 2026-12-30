@@ -23,7 +23,8 @@ test:
 test-one:
 	$(MVN) test -Dtest=$(TEST) -Dspotless.check.skip=true
 
-# Checks the coverage gates in pom.xml against what the last tests recorded. JaCoCo passes when there is no recording.
+# Checks the coverage gates in pom.xml against the last test run, so run it right after `make test`. JaCoCo passes when
+# there is no recording.
 coverage:
 	@test -f target/jacoco.exec || { echo "No coverage recorded. Run 'make test' first." >&2; exit 1; }
 	$(MVN) jacoco:check@check
