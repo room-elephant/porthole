@@ -41,8 +41,8 @@ class RegistryPropertiesTest {
         });
     }
 
-    // Containers of one repository share its tag list but are checked at different times, so a list kept for long would
-    // hide a new release from the next check.
+    // A tag list kept for as long as the interval could still be in use at the next round, which would then miss a new
+    // release.
     @ParameterizedTest
     @ValueSource(strings = {"src/main/resources/application.yml", "../docker/templates/application.yml"})
     void aTagListIsReusedForMuchLessThanTheDefaultRefreshInterval(String file) throws java.io.IOException {

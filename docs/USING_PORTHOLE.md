@@ -267,8 +267,8 @@ When a URL can't be worked out from the labels, set a custom one in the containe
 
 Porthole compares each container's image with its registry and shows a badge when there is an update. Checks run in the background for every container, including stopped and hidden ones, and never delay the dashboard.
 
-- **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, it is checked again one `refresh-interval` after its last check, usually within a minute of that. **Settings → Check versions now** checks everything at once.
-- **Failures:** a failed check keeps the last known result and is tried again one interval later. Porthole logs a warning naming the image and the reason, such as `Could not read tags of docker.io/library/nginx: Registry responded 429`, unless the registry says that the tag or repository doesn't exist.
+- **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, Porthole checks every container once per `refresh-interval`. **Settings → Check versions now** checks everything at once.
+- **Failures:** a failed check keeps the last known result and is tried again at the next interval. Porthole logs a warning naming the image and the reason, such as `Could not read tags of docker.io/library/nginx: Registry responded 429`, unless the registry says that the tag or repository doesn't exist.
 - **Restarts:** results are kept in memory, so a restart checks everything again.
 
 ### Which Images Are Checked
@@ -305,7 +305,7 @@ For multi-platform images the digest covers every platform, so a change to anoth
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PORTHOLE_VERSIONS_REFRESHINTERVAL` | `1h` | Time between a container's checks |
+| `PORTHOLE_VERSIONS_REFRESHINTERVAL` | `1h` | Time between checks of all containers |
 | `PORTHOLE_REGISTRY_CACHE_TTL` | `5m` | How long a repository's tag list is reused by other checks. Keep it well below the refresh interval: a new release can go unnoticed for both added together. |
 | `PORTHOLE_REGISTRY_CACHE_VERSIONMAXSIZE` | `100` | How many repositories' tag lists are kept |
 | `PORTHOLE_REGISTRY_TIMEOUT_CONNECT` | `5s` | Connection timeout for registry requests |
