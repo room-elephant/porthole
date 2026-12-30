@@ -34,6 +34,7 @@ class DockerJavaOperationsTest {
         when(raw.getLabels()).thenReturn(Map.of("com.docker.compose.project", "project"));
         when(raw.getPorts()).thenReturn(new ContainerPort[] {port});
         when(port.getPublicPort()).thenReturn(8080);
+        when(port.getType()).thenReturn("tcp");
         when(cmd.exec()).thenReturn(List.of(raw));
         var snapshot = docker.listContainers("one").getFirst();
         assertThat(snapshot.id()).isEqualTo("id");

@@ -236,9 +236,9 @@ If that leaves more than one possibility, clicking the tile opens the container'
 
 ### Published Ports
 
-Each published port becomes `http://<published-host>:<port>/`, using the connection's [`published-host`](#docker-connections). Set it to the address your browser should use, since the default, `127.0.0.1`, works only on the Docker host itself. Porthole never guesses it from the address you opened the dashboard with.
+Each published TCP port becomes `http://<published-host>:<port>/`, using the connection's [`published-host`](#docker-connections). Set it to the address your browser should use, since the default, `127.0.0.1`, works only on the Docker host itself. Porthole never guesses it from the address you opened the dashboard with.
 
-Not every published port is a web page: a database or an HTTPS-only port is listed as an `http://` URL too. Choose another URL, a custom one, or **No web UI** for those.
+Not every published port is a web page: a database or an HTTPS-only port is listed as an `http://` URL too. Choose another URL, a custom one, or **No web UI** for those. UDP ports are left out, because a browser can't open them.
 
 A stopped container keeps the URLs of the host ports it is configured with. A port that Docker picks at each start (`-p 80`, or a range such as `-p 8000-8010:80`) is only known while the container runs.
 
