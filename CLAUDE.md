@@ -90,13 +90,13 @@ To add an editable field: add it to `EntryRecord`, `EntryPatch`, `EntryPatchRead
 
 ### Native image hints
 
-GraalVM requires explicit reflection/proxy/JNI configuration. Generated hints live in:
+GraalVM requires explicit reflection/proxy/JNI configuration. The release records these hints from the tagged code before it builds the binaries. The file is ignored by git:
 
 ```
 server/src/main/resources/META-INF/native-image/com.roomelephant/porthole-agent/reachability-metadata.json
 ```
 
-Regenerate with `make runner-server-native-hints` after adding features that use reflection or updating dependencies, and commit the result. It records the pushed branch on a GitHub runner; `make server-native-hints` records locally, where a different Docker version can give a different file, so don't commit that one. Do not hand-edit the generated JSON — for types not reached by the ITs, register them manually in `nativehints/DockerNativeHints` using `RuntimeHints` or `@RegisterReflectionForBinding`.
+Nothing needs regenerating or committing when a change adds reflection or updates dependencies. A local native build needs the file, and stops without it: `make runner-server-native-hints` records the pushed branch on a GitHub runner, in about 6 minutes, and puts the file in place. It stays there when you switch branches, so record again. `make server-native-hints` records on this machine, where a different Docker version can give a different file. Do not hand-edit the generated JSON — for types not reached by the ITs, register them manually in `nativehints/DockerNativeHints` using `RuntimeHints` or `@RegisterReflectionForBinding`.
 
 ## Key conventions
 
@@ -110,7 +110,7 @@ Regenerate with `make runner-server-native-hints` after adding features that use
 
 ## CI/CD
 
-See [CI/CD Pipelines](docs/ARCHITECTURE.md#cicd-pipelines). Three path-filtered CI workflows (`ci-server.yml`, `ci-client.yml`, `ci-docker.yml`) run on push/PR to `main`; `ci-native-hints.yml` fails on `main` when the committed native hints are out of date; the release workflow repeats that check, builds the native binary per architecture and re-runs the full IT suite against it before pushing images.
+See [CI/CD Pipelines](docs/ARCHITECTURE.md#cicd-pipelines). Three path-filtered CI workflows (`ci-server.yml`, `ci-client.yml`, `ci-docker.yml`) run on push/PR to `main`; the release workflow records the native hints, builds the native binary per architecture from them and re-runs the full IT suite against it before pushing images.
 
 Key point: a feature can pass all JVM tests and still fail native — GraalVM AOT issues only surface when the ITs run against the native binary.
 

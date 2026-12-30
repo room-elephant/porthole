@@ -73,7 +73,7 @@ The final Docker image runs a single native binary with no JVM required.
 
 ## Native Image Hints
 
-GraalVM native compilation requires explicit configuration for reflection, proxies, JNI, and resource access that cannot be statically inferred. These hints live in:
+GraalVM native compilation requires explicit configuration for reflection, proxies, JNI, and resource access that cannot be statically inferred. These hints are recorded, not committed; git ignores the file:
 
 ```
 server/src/main/resources/META-INF/native-image/com.roomelephant/porthole-agent/reachability-metadata.json
@@ -90,10 +90,10 @@ The dedicated `generate-native-hints` Maven profile runs every component test ag
 
 ```bash
 make server-native-hints          # record on this machine
-make runner-server-native-hints   # record on a GitHub runner and fetch the result, which is the one to commit
+make runner-server-native-hints   # record the pushed branch on a GitHub runner and fetch the result
 ```
 
-The committed file always comes from a runner. `reusable-native-hints.yml` records on `ubuntu-24.04` with a fixed Docker version, because that version decides which API fields the application reads, and fails when the result differs from the committed file. The GraalVM versions in `docker/Dockerfile.jvm` and `NativeHintsMerger` are fixed too, and change together. One `amd64` recording serves both architectures, since both binaries use the same file.
+`native-hints.yml` records them on `ubuntu-24.04`, for the release and for `make runner-server-native-hints`. It fixes the Docker version, because that version decides which API fields the application reads, so a recording made on another machine can differ. The GraalVM versions in `docker/Dockerfile.jvm` and `NativeHintsMerger` are fixed too, and change together. One `amd64` recording serves both architectures, since both binaries use the same file. The Maven `native` profile fails when the file is missing.
 
 The profile prepares an empty recording directory before the tests. Preparation refuses to clear a directory that still holds a `.lock` from an earlier run — failing with `Previous native hint recordings are still locked` — rather than deleting output an agent may still be writing. `PortholeContainer` attaches the native-image agent whenever the profile supplies `native.agent.output.dir`. Recording instances stop gracefully so their agents flush metadata; a JUnit launcher-session listener stops the shared recording instance before JVM shutdown and Testcontainers cleanup.
 
@@ -127,23 +127,24 @@ Running the same IT suite against the native binary surfaces missing reflection 
 
 ### CI Workflow
 
-Four separate workflows run, each triggered by path filters. The first three run on push/PR to `main`:
+Three separate workflows run on push/PR to `main`, each triggered by path filters:
 
 - **ci-server.yml**: Builds and tests the backend — triggered by `server/**` changes. Runs integration tests against the JVM JAR (`Dockerfile.jvm`) for fast feedback on business logic and API correctness.
 - **ci-client.yml**: Builds and tests the frontend — triggered by `client/**` changes.
 - **ci-docker.yml**: Verifies the Docker image build — triggered by `docker/**` changes.
-- **ci-native-hints.yml**: Records the native hints again and fails when the committed file is out of date — triggered by changes to `server/**` and to whatever else shapes the recording, such as the JVM test image, only on push to `main`, because it runs the integration suite with the recording agent attached. Started by hand, it generates the file for `make runner-server-native-hints` and doesn't fail on a difference.
+
+`native-hints.yml` runs only as part of the release or when started by hand. Start it on `main` before tagging to find a failing recording early.
 
 ### Release Workflow
 
 Runs when a version tag (e.g., `v1.0.0`) is pushed:
 
 - **server-check / client-check / docker-check**: Same checks as CI — run in parallel as a gate before the binary build. The client build gets the tag as `VITE_PORTHOLE_VERSION`, which the settings dialog shows with a link to the release notes; builds without it show "development build".
-- **native-hints-check**: The same check as `ci-native-hints.yml`, in parallel with the ones above, so no binary is built from outdated hints.
-- **build-binary** *(matrix: amd64, arm64)*: Sets the project version, downloads the pre-built client artifact, and compiles the GraalVM native executable. Uploads the binary as an artifact.
+- **native-hints**: Records the native hints from the tagged code, in parallel with the checks above, by running the integration suite with the recording agent attached.
+- **build-binary** *(matrix: amd64, arm64)*: Sets the project version, downloads the pre-built client artifact and the recorded native hints, and compiles the GraalVM native executable. Uploads the binary as an artifact.
 - **native-it** *(matrix: amd64, arm64)*: Downloads the native binary, builds a production Docker image (`docker/Dockerfile`), and runs the full integration test suite against it. The registry push is gated behind this job — a failing IT blocks the release.
 - **push-image** *(matrix: amd64, arm64)*: Builds and pushes architecture-specific images to GHCR.
-- **manifest**: Creates a multi-arch manifest combining the two images, pushes the version tag (and `latest` for stable releases), and creates the GitHub Release with the native binaries attached.
+- **manifest**: Creates a multi-arch manifest combining the two images, pushes the version tag (and `latest` for stable releases), and creates the GitHub Release with the native binaries and the native hints they were built from attached.
 
 The Docker image is published to GitHub Container Registry at `ghcr.io/room-elephant/porthole`.
 

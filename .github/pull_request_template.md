@@ -48,8 +48,6 @@ or with the rest of a stack. -->
 - [ ] Label from `.github/release.yml`
 - [ ] `CLAUDE.md` updated, if a rule it states changed
 - [ ] `docs/openapi.yml` regenerated (`make -C server openapi`), if the API changed
-- [ ] Native hints regenerated (`make runner-server-native-hints`), if the change adds reflection or updates server
-      dependencies
 - [ ] `docs/architecture/` C4 model or package diagrams edited, and what `C3ArchTest` and `PackagesArchTest` rendered
       committed, if packages or their dependencies changed
 - [ ] `docs/architecture/codecity.sh` run and its picture committed, if Java under `server/` changed

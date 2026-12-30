@@ -12,7 +12,7 @@ make dev   # JVM mode with local profile, no client required
 
 ```bash
 make package   # JAR (no client)
-make native    # GraalVM native executable (no client, server only)
+make native    # GraalVM native executable (no client, server only); needs recorded native hints
 ```
 
 ## Test
@@ -34,7 +34,7 @@ make -C ../docker jvm-image
 make it
 ```
 
-The component suite in `src/test/java/com/roomelephant/porthole/it` is also required against native. Build the Linux native executable with GraalVM JDK 25 using `make bundle-native` from the repository root, then package it as `porthole` with the production Dockerfile in a temporary build context. A macOS native binary cannot run in that Linux image. Select the resulting image explicitly:
+The component suite in `src/test/java/com/roomelephant/porthole/it` is also required against native. Build the Linux native executable with GraalVM JDK 25 using `make bundle-native` from the repository root, after [recording the native hints](../docs/DEVELOPMENT.md#recording-native-image-hints), then package it as `porthole` with the production Dockerfile in a temporary build context. A macOS native binary cannot run in that Linux image. Select the resulting image explicitly:
 
 ```bash
 make it MVN='mvn -Dporthole.it.image=porthole-native-validation:latest'
@@ -70,6 +70,6 @@ Run configurations are available in `.run/`:
 ## Docs
 
 - [Building the server](../docs/DEVELOPMENT.md#building-from-source)
-- [Regenerating native image hints](../docs/DEVELOPMENT.md#regenerating-native-image-hints)
+- [Recording native image hints](../docs/DEVELOPMENT.md#recording-native-image-hints)
 - [Native image hints](../docs/ARCHITECTURE.md#native-image-hints)
 - [Backend tech stack & API endpoints](../docs/ARCHITECTURE.md#tech-stack)

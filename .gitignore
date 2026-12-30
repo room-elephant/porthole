@@ -40,3 +40,6 @@ logs/
 
 # Code City generator and its output (docs/architecture/codecity.sh)
 .codecity/
+
+# Native hints: recorded by the release, or by make runner-server-native-hints
+/server/src/main/resources/META-INF/native-image/com.roomelephant/porthole-agent/

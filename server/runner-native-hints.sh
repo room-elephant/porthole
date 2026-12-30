@@ -1,9 +1,9 @@
 #!/bin/bash
-# Regenerates the native hints on a GitHub runner, from the current branch as it is on GitHub, and puts the result in
-# the source tree. Recordings made on other machines can differ, so CI compares with the runner's.
+# Records the native hints on a GitHub runner, from the current branch as it is on GitHub, and puts the result in the
+# source tree for a local native build. The release makes its own recording the same way.
 set -euo pipefail
 
-WORKFLOW=ci-native-hints.yml
+WORKFLOW=native-hints.yml
 HINTS=server/src/main/resources/META-INF/native-image/com.roomelephant/porthole-agent/reachability-metadata.json
 
 die() {
@@ -15,10 +15,10 @@ cd "$(dirname "$0")/.."
 
 BRANCH=$(git symbolic-ref --quiet --short HEAD) || die "Check out a branch first: the runner records a branch."
 
-# Everything that shapes the recording. Keep in step with the paths in ci-native-hints.yml.
+# Everything that shapes the recording.
 CHANGES=$(git status --porcelain --untracked-files=all -- \
     server docker/Dockerfile.jvm docker/entrypoint.sh docker/templates docker/Makefile Makefile .dockerignore \
-    .github/workflows/ci-native-hints.yml .github/workflows/reusable-native-hints.yml ":(exclude)$HINTS")
+    ".github/workflows/$WORKFLOW")
 [[ -z "$CHANGES" ]] || die "The runner only sees what's on GitHub. First commit and push these changes:
 $CHANGES"
 
@@ -45,10 +45,4 @@ trap 'rm -rf "$DOWNLOAD"' EXIT
 gh run download "$RUN_ID" -n native-hints --dir "$DOWNLOAD"
 mkdir -p "$(dirname "$HINTS")"
 cp "$DOWNLOAD/reachability-metadata.json" "$HINTS"
-
-# git diff leaves untracked files out, so check that the file is tracked too.
-if git ls-files --error-unmatch -- "$HINTS" > /dev/null 2>&1 && git diff --quiet HEAD -- "$HINTS"; then
-    echo "The committed native hints are already up to date."
-else
-    echo "The native hints changed. Review and commit $HINTS"
-fi
+echo "Recorded the native hints of ${COMMIT:0:7}. Record again after switching branches or changing the server."

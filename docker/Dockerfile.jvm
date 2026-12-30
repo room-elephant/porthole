@@ -1,5 +1,5 @@
 # Fixed, so that recording native hints twice gives the same file. Change it together with TOOL_IMAGE in
-# NativeHintsMerger.java, then record the hints again.
+# NativeHintsMerger.java.
 FROM ghcr.io/graalvm/jdk-community:25.0.2
 
 RUN microdnf install -y shadow-utils curl && \
