@@ -333,7 +333,7 @@ Links are saved in the [data directory](#data-directory) with every other settin
 
 ## Per-Container Settings
 
-Each container has a settings panel accessible via the gear icon. Endpoint choices are shared by every browser through the Porthole server. Layout and update-notification preferences remain in your browser's local storage.
+Each container has a settings panel accessible via the gear icon. What you change there is saved on the Porthole server and shared by every browser. Only layout preferences stay in your browser's local storage.
 
 ### Container Icon
 
@@ -383,7 +383,7 @@ The image creates `/app/data` owned by its application user (UID/GID `65532`), i
 
 The directory holds:
 
-- **`state.json`**: every saved entry, with a `schemaVersion`. A container entry is keyed by `container:<sourceId>:<containerName>` and holds only what the user overrode, plus `"hidden": true` if they hid it; a link entry is keyed by `link:<32 hex digits>` and holds its name, URL and stack. Only explicit choices are stored, never candidate lists or `selected` flags, and inventory fallback does not rewrite an unavailable saved choice.
+- **`state.json`**: every saved entry, with a `schemaVersion`. A container entry is keyed by `container:<sourceId>:<containerName>` and holds only what the user overrode, plus `"hidden": true` if they hid it and `"showUpdateBadge": false` if they turned its update badge off; a link entry is keyed by `link:<32 hex digits>` and holds its name, URL and stack. Only explicit choices are stored, never candidate lists or `selected` flags, and inventory fallback does not rewrite an unavailable saved choice.
 - **`icons/`**: uploaded icons, each named by the SHA-256 of its content, so the same image is stored once. Porthole keeps at most 500. An upload that no entry uses is removed after an hour, checked at startup and every 15 minutes.
 
 | Variable | Default | Description |
@@ -394,6 +394,10 @@ The directory holds:
 
 One running Porthole instance owns each data directory; do not share it between instances. Saves atomically replace `state.json`, with memory updated only after a successful write. A missing file starts with no settings. An unreadable or malformed file, or one written by a newer Porthole (`schemaVersion` above what this version reads), fails startup rather than discarding saved data. The server reads the file once at startup, so manual edits need a restart.
 
-### Version Update Notifications
+### Update Badge
 
-Use **Show update notifications** to show or hide a container's update warning (⚠️). The preference is stored in your browser. Version checks continue on the server regardless of this setting. This is useful for hiding notifications on containers you do not intend to update.
+Turn off **Show update badge** in a container's settings to take the badge off its tile or chip, and off the icon in its settings. This is useful for containers you don't intend to update. The **Image** section of the settings still lists the new version, and version checks continue.
+
+The choice is saved on the server, so it applies to every browser and everyone who uses this Porthole. It survives recreating or updating the container, but not renaming it in Docker.
+
+`GET /api/dashboard` returns it as `showUpdateBadge` in `container`, beside `version`, which reports the update either way. To turn a badge off through the API, `PATCH /api/entries/{id}` with `{"showUpdateBadge": false}`; `true` or `null` turns it back on.
