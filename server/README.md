@@ -19,7 +19,7 @@ make arch                         # slice rules and architecture diagrams, which
 make test-runner-native-hints     # the script behind `make runner-server-native-hints`
 ```
 
-The coverage gates in `pom.xml` run only in Maven's `verify` phase, so neither these targets nor CI check them. To check them, run `mvn verify`.
+To check the coverage gates in `pom.xml`, run `mvn verify`.
 
 ### Integration tests
 
@@ -46,12 +46,43 @@ See [Integration Tests](../docs/ARCHITECTURE.md#integration-tests) for how they 
 make format    # apply the code style; CI runs `make format-check`
 make package   # JAR, without the client
 make native    # native executable, without the client
-make openapi   # regenerate ../docs/openapi.yml after an API change
+make openapi   # regenerate the OpenAPI specification
 ```
 
-`make native` needs GraalVM and [recorded native hints](../docs/DEVELOPMENT.md#recording-native-image-hints). To include the client, use the [root targets](../docs/DEVELOPMENT.md#building-from-source).
+`make native` needs GraalVM and [recorded native hints](#native-image-hints). To include the client, use the [root targets](../docs/DEVELOPMENT.md#building-from-source).
 
 If the architecture tests fail on packages that aren't in your branch, or after a native build, run `mvn clean`: they read the compiled classes, and old ones stay behind.
+
+## OpenAPI specification
+
+[`docs/openapi.yml`](../docs/openapi.yml) documents the REST API and is generated from the controllers. Regenerate it after changing them or their response types, and commit the result; CI fails if it differs:
+
+```bash
+make openapi
+```
+
+Describe operations, parameters and responses with Swagger annotations on the controllers. The API's title and version come from `@OpenAPIDefinition`.
+
+Docker isn't needed. The generator isn't part of normal builds, so Porthole never serves its own API documentation. If its temporary ports are taken, set `-Dopenapi.port=...` and `-Dopenapi.jmx-port=...`.
+
+## Native image hints
+
+The release records the [native hints](../docs/ARCHITECTURE.md#native-image-hints) itself, so a change that adds reflection or updates dependencies needs nothing from you. Record them only to build a native executable locally, which stops without them:
+
+```bash
+make -C .. runner-server-native-hints   # on a GitHub runner
+make -C .. server-native-hints          # on this machine
+```
+
+**On a runner:** this starts the `Native Hints` workflow on your current branch, waits about 6 minutes, and puts the generated file in your source tree, where git ignores it. It needs a recent `gh`, signed in. Commit and push first, because the runner records what is on GitHub, and stay on the same commit while it runs.
+
+**On this machine:** this is what the workflow runs, and needs Java 25, Maven and Docker but no GraalVM. Use it to inspect the recordings under `target/native-hints/`, or when you can't push. Your Docker version decides which API fields the application reads, so the file may differ from the runner's.
+
+The file stays when you switch branches, so record again before relying on a build.
+
+If a native build fails on a class that the integration tests don't reach, register it in `nativehints/DockerNativeHints` with `RuntimeHints` or `@RegisterReflectionForBinding`. Don't edit the generated file.
+
+New integration tests are recorded by default. Mark one `@NoNewHints` only if it starts its own application and comparing recordings shows that it adds nothing.
 
 ## IntelliJ IDEA
 
@@ -64,4 +95,3 @@ Run configurations in `.run/`:
 ## More
 
 - [How the server works](../docs/ARCHITECTURE.md#server)
-- [OpenAPI generation](../docs/DEVELOPMENT.md#regenerating-the-openapi-specification)

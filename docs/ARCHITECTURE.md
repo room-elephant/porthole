@@ -303,7 +303,7 @@ It has its own directory, `porthole-agent`, so that Spring's AOT metadata, gener
 
 `DockerNativeHints` registers by hand the Docker SDK types that Jackson uses reflectively and the agent can't observe, because no test creates them.
 
-See [Recording Native Image Hints](DEVELOPMENT.md#recording-native-image-hints) for the commands.
+See the [server README](../server/README.md#native-image-hints) for the commands.
 
 ### How recording works
 

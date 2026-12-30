@@ -20,7 +20,7 @@ make -C server test-one TEST=DashboardProjectorTest
 make -C server arch                        # ArchitectureTest, C3ArchTest, PackagesArchTest; `test` leaves them out
 make -C server it                          # ITs against the existing porthole-jvm:latest image
 make -C server format                      # Spotless apply — run before committing
-mvn -f server/pom.xml verify               # unit tests plus the JaCoCo coverage gates, which no make target or CI step runs
+mvn -f server/pom.xml verify               # unit tests plus the JaCoCo coverage gates
 make -C server dev                         # run the backend on the JVM, no client needed
 make -C server openapi                     # regenerate docs/openapi.yml
 ```
@@ -116,7 +116,7 @@ Nothing needs regenerating or committing when a change adds reflection or update
 ## Key conventions
 
 - **Format**: Spotless enforces code style. CI runs `spotless:check`; local builds skip it by default (`-Dspotless.check.skip=true`). Run `make -C server format-check` before pushing.
-- **Coverage gates**: JaCoCo requires at least 80% instruction and branch coverage per class, with additional aggregate gates; see `server/pom.xml` for exact rules and exclusions. They run only in `mvn verify` without a profile, so run that before a PR that changes Java. The client's thresholds, in `client/vite.config.js`, run with `make -C client test`.
+- **Coverage gates**: JaCoCo requires at least 80% instruction and branch coverage per class, with additional aggregate gates; see `server/pom.xml` for exact rules and exclusions. Run `mvn verify`, without a profile, before a PR that changes Java. The client's thresholds, in `client/vite.config.js`, run with `make -C client test`.
 - **Null safety**: `@NullMarked` / JSpecify annotations throughout.
 - **Caching**: Caffeine caches registry (Docker Hub / GHCR) catalogue responses, configured via `RegistryProperties`.
 - **Virtual threads**: enabled in Spring Boot for the server.
