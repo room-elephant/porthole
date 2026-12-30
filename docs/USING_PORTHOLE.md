@@ -232,7 +232,7 @@ If that leaves more than one possibility, clicking the tile opens the container'
 
 Each published port becomes `http://<published-host>:<port>/`, using the connection's [`published-host`](#docker-connections). Set it to the address your browser should use, since the default, `127.0.0.1`, works only on the Docker host itself. Porthole never guesses it from the address you opened the dashboard with.
 
-Not every published port is a web page: a database, a UDP port or an HTTPS-only port is listed as an `http://` URL too. Choose another URL, a custom one, or **No web UI** for those.
+Not every published port is a web page: a database or an HTTPS-only port is listed as an `http://` URL too. Choose another URL, a custom one, or **No web UI** for those.
 
 A stopped container keeps the URLs of the host ports it is configured with. A port that Docker picks at each start (`-p 80`, or a range such as `-p 8000-8010:80`) is only known while the container runs.
 
@@ -261,7 +261,7 @@ When a URL can't be worked out from the labels, set a custom one in the containe
 
 Porthole compares each container's image with its registry and shows a badge when there is an update. Checks run in the background for every container, including stopped and hidden ones, and never delay the dashboard.
 
-- **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, Porthole goes through all containers every `refresh-interval`, skipping those checked less than one interval ago, so a container's second check comes between one and two intervals after its first. **Settings → Check versions now** checks everything at once.
+- **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, Porthole goes through all containers every `refresh-interval`, skipping those checked less than one interval ago. **Settings → Check versions now** checks everything at once.
 - **Failures:** a failed check keeps the last known result and is tried again on a later pass. Porthole logs a warning naming the image and the reason, such as `Could not read tags of docker.io/library/nginx: Registry responded 429`, unless the registry says that the tag or repository doesn't exist.
 - **Restarts:** results are kept in memory, so a restart checks everything again.
 

@@ -1,6 +1,6 @@
 # Architecture
 
-[← Back to Development Guide](DEVELOPMENT.md)
+[← Back to README](../README.md)
 
 Porthole is one application: a Spring Boot server that also serves the React client, shipped as a native binary in one Docker image. The server keeps Docker's state in memory and answers every read from it; the client makes one read and does all filtering.
 
@@ -61,15 +61,15 @@ One diagram per slice that has adapters, and one for `versions.registry`, which 
 
 ![Registry packages](architecture/generated/versions-registry-packages.svg)
 
-Adapters point at their slice's root, and no root depends on its own adapters. `versions.registry` is the exception: its root package and each of `distribution`, `dockerhub` and `ghcr` depend on each other, drawn as red two-headed lines. The providers implement the root's `RegistryClient` and use its `TagPagination` and `RegistryRequests`, while the root's `RegistryConfiguration` constructs them. `DistributionClient` uses `TagPagination`, `TagPage` and `RegistryRequests`, which throw and catch `distribution.RegistryProtocolException`. `ArchitectureTest` forbids cycles only between slices.
+Adapters point at their slice's root, and no root depends on its own adapters. `versions.registry` is the exception, with its cycles drawn as red two-headed lines: its providers implement and use the root's types, and the root constructs them. `ArchitectureTest` forbids cycles only between slices.
 
 ### Code City
 
 ![Code City of Porthole's Java code](architecture/generated/codecity.jpg)
 
-The same code as a 3-D city, drawn by the open-source [code-city](https://github.com/victorrentea/code-city) tool. Every class is a building and every package a district. A building's footprint is its lines of code and its height its cognitive complexity; its colour is the metric the picture's COLOR control names (outgoing coupling here, so the dark red buildings depend on the most other classes). The tool reads only the sources and `git log`, and draws Java alone, not the client.
+The Java code as a city, drawn by [code-city](https://github.com/victorrentea/code-city). Each class is a building and each package a district. The footprint is lines of code, the height is cognitive complexity, and the darkest red buildings depend on the most other classes.
 
-This is a snapshot, taken by `docs/architecture/codecity.sh` before the last PR that changed Java, and no test checks it. The script needs macOS (`sips`), Google Chrome and Python 3.10+. To explore the live, interactive city, run the script and open `.codecity/out/codecity.html`; that page also highlights what the current branch changed, which the stored picture does not.
+The picture is a snapshot, refreshed by [`codecity.sh`](architecture/codecity.sh) in PRs that change Java. The script also writes an interactive version to `.codecity/out/codecity.html`.
 
 ## Tech Stack
 
@@ -85,21 +85,15 @@ This is a snapshot, taken by `docs/architecture/codecity.sh` before the last PR 
 
 `server/src/main/java/com/roomelephant/porthole/` is split into feature slices. Each slice keeps its model, services and ports in its root package, its adapters in subpackages, and its own `@ConfigurationProperties` and `@Configuration`.
 
-- `fleet/` — configured sources (`SourceCatalog`), the `DockerOperations` port, `Fleet` and its per-source `SourceMonitor`s, `SourceSnapshot` and `SnapshotListener`, and `SelfContainer` with its resolver.
-  - `fleet/docker/` — docker-java calls, container events, SDK mapping, failure translation, and managed client ownership in `DockerSourceRegistry`.
-  - `fleet/web/` — `GET /api/sources`.
-- `endpoints/` — the sealed `EndpointProvider` and its providers, Traefik rule parsing, URL rules, `Candidate` and `EndpointSelection`.
-- `versions/` — `VersionTracker` (background and manual checks, their `VersionChecks` state, retries and the result cache, told about containers by snapshots), `VersionResolver` with installed-version detection, retained observations, release selection, update policy and numeric comparison, the version and registry-evidence values, and the `RegistryOperations` port.
-  - `versions/registry/` — `RegistryOperationsAdapter` implements the port, selects `RegistryClient` providers, and caches complete raw catalogues. `TagPagination` handles complete bounded traversal. `dockerhub/` and `ghcr/` own provider integration; `distribution/` shares the authenticated tag and manifest protocol, token lifecycle and Link parsing. `RegistryProperties` (`porthole.registry.*`) and the HTTP client wiring live here.
-  - `versions/web/` — `POST /api/version-checks`.
-- `entries/` — the entry model, `EntryService`, `IconService`, `IconSweeper`, `SvgSanitizer`, and the `StateStore` and `IconFileStore` ports.
-  - `entries/store/` — `state.json` reading and writing.
-  - `entries/icons/` — uploaded icon files on disk, named by content hash.
-  - `entries/web/` — `/api/icons`.
-- `dashboard/` — `DashboardProjector`, `DisplayNames`, `DefaultIcons`, `DashboardService`, `DashboardChanges`, and the dashboard's properties and icon mappings.
-  - `dashboard/web/` — `GET /api/dashboard`, `GET /api/events` with `EventStreams`, the `/api/entries` write endpoints, and `IconUrls`.
-- `shared/` — small rules several slices use: `Hosts`, `HttpUrls`, `AtomicFiles` and `ImageReference`; `shared/web/` holds the global exception handler.
-- `nativehints/` — Spring AOT hints for library types the native-image agent cannot observe.
+| Package | Holds | Subpackages |
+|---|---|---|
+| `fleet/` | The Docker sources and their containers | `docker/`: Docker calls and events. `web/`: `/api/sources`. |
+| `endpoints/` | Finding URLs and choosing the automatic one | |
+| `versions/` | Version checks and what counts as an update | `registry/`: Docker Hub and GHCR clients. `web/`: `/api/version-checks`. |
+| `entries/` | What users save: container settings, links and icons | `store/`: `state.json`. `icons/`: uploaded files. `web/`: `/api/icons`. |
+| `dashboard/` | The dashboard built from the other slices, default names and icons, and its revision | `web/`: `/api/dashboard`, `/api/events` and `/api/entries`. |
+| `shared/` | Small rules several slices use, such as URL and image name parsing | `web/`: the global exception handler. |
+| `nativehints/` | [Native image hints](#native-image-hints) registered by hand | |
 
 ### Dependency boundaries
 
@@ -150,7 +144,7 @@ At most one endpoint is `selected`. `hasWebUi` is true when there are endpoints 
 
 `VersionTracker` is a `SnapshotListener`, so it never lists containers itself.
 
-- **When it checks:** new containers, and containers whose image ID changed, as soon as an `UP` snapshot shows them. Each source is also scanned one `porthole.versions.refresh-interval` (default `1h`) after startup and after each finished scan. A scan skips containers whose last check ended less than one interval ago, so a container's second check comes one to two intervals after its first.
+- **When it checks:** new containers, and containers whose image ID changed, as soon as an `UP` snapshot shows them. Each source is also scanned one `porthole.versions.refresh-interval` (default `1h`) after startup and after each finished scan. A scan skips containers whose last check ended less than one interval ago.
 - **Workers:** four shared workers inspect containers and images through the owning source's Docker client.
 - **Keys and pruning:** results, retry state and in-flight work use `(sourceId, containerId)`. Only an `UP` snapshot prunes that source's missing containers.
 - **Never blocking:** results stay cached while refreshing, and the dashboard only reads the cache. Registry HTTP and Docker inspection never run on a request.
@@ -179,7 +173,15 @@ What counts as an update, as users see it, is in [Version Checks](USING_PORTHOLE
 
 An entry is what the user saved about one tile: a container, identified by `container:<sourceId>:<containerName>`, or a link, identified by `link:<32 hex>`. The `entries` slice owns the model (`EntryRef`, `EntryRecord`, `Icon`, `EndpointChoice`), keeps every record in an immutable in-memory `EntryState`, and is the only writer of the [data directory](USING_PORTHOLE.md#data-directory). Source IDs and Docker names can't contain `:`, so IDs parse unambiguously; a malformed ID names no entry and is a 404.
 
-A container record holds overrides of what discovery supplies (`name`, `icon` and `endpoint`), whether the user hid it (`hidden`) and whether its update badge shows (`showUpdateBadge`, true unless turned off). A record with nothing left is removed. A link record holds its own `name`, a `{url}` endpoint and an optional `stack`. `PATCH /api/entries/{id}` is a JSON Merge Patch: a missing field keeps its value and `null` removes it, which on a container restores the discovered value and on a link's name or URL is a 400. A container's stack comes from Docker Compose, so `stack` on a container is a 400; only containers can be hidden or have an update badge, so `hidden` and `showUpdateBadge` on a link are too. A container can be patched while it isn't running, as long as its source is configured; links are deleted with `DELETE`, containers can't be.
+- **A container's record** holds overrides of what discovery supplies (`name`, `icon` and `endpoint`), whether the user hid it (`hidden`) and whether its update badge shows (`showUpdateBadge`, true unless turned off). A record with nothing left is removed.
+- **A link's record** holds its own `name`, a `{url}` endpoint, and optionally an `icon` and a `stack`.
+
+`PATCH /api/entries/{id}` is a JSON Merge Patch: a missing field keeps its value and `null` removes it.
+
+- On a container, `null` restores the discovered value. On a link's name or URL it is a 400.
+- `stack` on a container is a 400, because its stack comes from Docker Compose. `hidden` and `showUpdateBadge` on a link are a 400 too.
+- A container can be patched while it isn't running, as long as its source is configured.
+- Links are deleted with `DELETE`; containers can't be.
 
 `EntryService` runs writes one at a time. Each builds the next `EntryState`, saves it through the `StateStore` port, and publishes it only after the save succeeded, so a failed write leaves memory and file as they were. `JsonStateStore` maps every field by hand to and from `state.json` with a `schemaVersion`, using `AtomicFiles` to replace the whole file. It loads once at startup; a newer `schemaVersion` or an invalid file fails startup. A record for a source that is no longer configured is kept.
 
@@ -203,13 +205,13 @@ Because one file can back several entries, a file is never deleted when an entry
 {
   "revision": 1762596000042,
   "versionChecks": { "running": false, "lastCompletedAt": "2026-11-08T09:00:00Z" },
-  "sources": [{ "id": "walker", "name": "Walker", "status": "UP", "error": null, "lastSuccessAt": "2026-11-08T10:00:00Z" }],
+  "sources": [{ "id": "walter", "name": "Walter", "status": "UP", "error": null, "lastSuccessAt": "2026-11-08T10:00:00Z" }],
   "entries": [{
-    "id": "container:walker:smh-sonarr-1", "kind": "container", "name": "sonarr", "stack": "smh",
+    "id": "container:walter:smh-sonarr-1", "kind": "container", "name": "sonarr", "stack": "smh",
     "icon": { "url": "https://cdn.jsdelivr.net/.../sonarr.webp", "choice": null },
     "endpoints": [{ "id": "traefik:https://sonarr.example/", "source": "traefik", "url": "https://sonarr.example/", "selected": true }],
     "hasWebUi": true, "hidden": false,
-    "container": { "sourceId": "walker", "name": "smh-sonarr-1", "defaultName": "sonarr", "image": "linuxserver/sonarr:4",
+    "container": { "sourceId": "walter", "name": "smh-sonarr-1", "defaultName": "sonarr", "image": "linuxserver/sonarr:4",
       "state": "running", "status": "Up 2 hours", "self": false, "version": null,
       "showUpdateBadge": true }
   }]
@@ -244,7 +246,7 @@ retry:5000
 
 Each stream opens with the current revision. Changes are coalesced over 250 ms, a `:keepalive` comment follows every 15 seconds, and `retry: 5000` asks browsers to reconnect after 5 seconds. `EventStreams` allows at most 100 open streams and answers 503 beyond that. It closes every stream when the application stops, before the web server's graceful shutdown waits on in-flight requests.
 
-At DEBUG, `DashboardChanges` logs each revision with its cause, for example `Dashboard revision 1762596000042: lab-a: restarting state running → restarting` or `entry container:walker:app saved: …`. `make lab` turns it on; elsewhere set `LOGGING_LEVEL_COM_ROOMELEPHANT_PORTHOLE_DASHBOARD_DASHBOARDCHANGES=DEBUG`.
+At DEBUG, `DashboardChanges` logs each revision with its cause, for example `Dashboard revision 1762596000042: lab-a: restarting state running → restarting` or `entry container:walter:app saved: …`. `make lab` turns it on; elsewhere set `LOGGING_LEVEL_COM_ROOMELEPHANT_PORTHOLE_DASHBOARD_DASHBOARDCHANGES=DEBUG`.
 
 ## Client
 
