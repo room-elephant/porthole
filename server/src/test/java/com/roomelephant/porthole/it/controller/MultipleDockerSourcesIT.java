@@ -11,6 +11,7 @@ import com.roomelephant.porthole.it.infra.DashboardView;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.DashboardView.SourceView;
 import com.roomelephant.porthole.it.infra.NoNewHints;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
 import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionInfo;
@@ -24,7 +25,7 @@ import org.springframework.web.client.RestClient;
 class MultipleDockerSourcesIT {
     private WireMockServer walker, mike, registry;
     private PortholeContainer app;
-    private final RestClient http = RestClient.create();
+    private final RestClient http = PortholeClient.create();
     private static final String A = "sha256:" + "a".repeat(64), B = "sha256:" + "b".repeat(64);
     private static final String LIST = "/(?:v[0-9.]+/)?containers/json";
 

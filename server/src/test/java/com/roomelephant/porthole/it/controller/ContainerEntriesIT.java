@@ -8,6 +8,7 @@ import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.DashboardView.EndpointView;
 import com.roomelephant.porthole.it.infra.FakeDockerPorthole;
 import com.roomelephant.porthole.it.infra.NoNewHints;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -26,7 +27,7 @@ class ContainerEntriesIT {
     /** The shared app, unless the test starts its own. */
     private FakeDockerPorthole porthole;
 
-    private final RestClient http = RestClient.create();
+    private final RestClient http = PortholeClient.create();
 
     @BeforeAll
     static void startSharedApp() {

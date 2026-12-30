@@ -32,7 +32,7 @@ public abstract class IntegrationTestBase {
     protected PortholeContainer porthole;
     private Set<UUID> inventoryDefaults = Set.of();
     // Tests check 4xx responses themselves.
-    private final RestClient http = RestClient.builder()
+    private final RestClient http = PortholeClient.builder()
             .defaultStatusHandler(HttpStatusCode::is4xxClientError, (_, _) -> {})
             .build();
 

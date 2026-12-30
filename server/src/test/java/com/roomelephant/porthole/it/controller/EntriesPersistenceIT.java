@@ -10,6 +10,7 @@ import com.github.dockerjava.api.model.Volume;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.roomelephant.porthole.it.infra.NoNewHints;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -36,7 +37,7 @@ class EntriesPersistenceIT {
     private WireMockServer docker;
     private GenericContainer<?> app;
     private String volume;
-    private final RestClient http = RestClient.create();
+    private final RestClient http = PortholeClient.create();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @BeforeEach

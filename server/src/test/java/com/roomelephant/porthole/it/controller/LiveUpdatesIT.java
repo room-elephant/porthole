@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.roomelephant.porthole.it.infra.FakeDockerPorthole;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -31,7 +32,7 @@ class LiveUpdatesIT {
 
     private Thread reader;
     private final BlockingQueue<String> lines = new LinkedBlockingQueue<>();
-    private final RestClient http = RestClient.create();
+    private final RestClient http = PortholeClient.create();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @BeforeAll

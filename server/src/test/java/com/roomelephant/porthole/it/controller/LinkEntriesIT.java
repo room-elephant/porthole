@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.roomelephant.porthole.it.infra.FakeDockerPorthole;
 import com.roomelephant.porthole.it.infra.NoNewHints;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -26,7 +27,7 @@ class LinkEntriesIT {
     /** The shared app, unless the test starts its own. */
     private FakeDockerPorthole porthole;
 
-    private final RestClient http = RestClient.create();
+    private final RestClient http = PortholeClient.create();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @BeforeAll

@@ -7,9 +7,9 @@ import com.roomelephant.porthole.it.infra.DashboardView;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.DashboardView.EndpointView;
 import com.roomelephant.porthole.it.infra.NoNewHints;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.client.RestClient;
 
 @NoNewHints
 class PublishedHostOverrideIT extends ContainerAwareIntegrationTestBase {
@@ -18,7 +18,7 @@ class PublishedHostOverrideIT extends ContainerAwareIntegrationTestBase {
         try (PortholeContainer app =
                 porthole.withEnv("PORTHOLE_DOCKER_CONNECTIONS_0_PUBLISHEDHOST", "docker.example.com")) {
             app.start();
-            java.util.List<ContainerView> containers = DashboardView.parse(RestClient.create()
+            java.util.List<ContainerView> containers = DashboardView.parse(PortholeClient.create()
                             .get()
                             .uri(app.baseUrl() + DashboardView.PATH)
                             .retrieve()

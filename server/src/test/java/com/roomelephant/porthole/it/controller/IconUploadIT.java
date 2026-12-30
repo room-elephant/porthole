@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 
 import com.roomelephant.porthole.it.infra.FakeDockerPorthole;
 import com.roomelephant.porthole.it.infra.NoNewHints;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -39,7 +40,7 @@ class IconUploadIT {
     /** The shared app, unless the test starts its own. */
     private FakeDockerPorthole porthole;
 
-    private final RestClient http = RestClient.create();
+    private final RestClient http = PortholeClient.create();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @BeforeAll

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roomelephant.porthole.it.infra.DashboardView;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import com.roomelephant.porthole.it.infra.SharedPortholeTestBase;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -20,7 +21,7 @@ class DashboardEndpointIT extends SharedPortholeTestBase {
     private static final String NOT_LISTED = "container:local:not-running-yet";
     private static final MediaType MERGE_PATCH = MediaType.parseMediaType("application/merge-patch+json");
 
-    private final RestClient http = RestClient.create();
+    private final RestClient http = PortholeClient.create();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @AfterEach

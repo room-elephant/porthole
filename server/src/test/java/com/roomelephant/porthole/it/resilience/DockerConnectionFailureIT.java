@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
@@ -37,8 +38,9 @@ class DockerConnectionFailureIT {
 
     private static GenericContainer<?> porthole;
     private static String portholeBaseUrl;
-    private final RestClient http =
-            RestClient.builder().defaultStatusHandler(_ -> true, (_, _) -> {}).build();
+    private final RestClient http = PortholeClient.builder()
+            .defaultStatusHandler(_ -> true, (_, _) -> {})
+            .build();
 
     private static void start(GenericContainer<?> app) {
         porthole = app;

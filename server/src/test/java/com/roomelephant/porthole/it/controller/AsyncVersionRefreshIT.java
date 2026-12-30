@@ -11,6 +11,7 @@ import com.github.tomakehurst.wiremock.stubbing.ServeEvent;
 import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.IntegrationTestBase;
 import com.roomelephant.porthole.it.infra.NoNewHints;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import com.roomelephant.porthole.versions.UpdateKind;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
@@ -142,7 +143,7 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
     }
 
     private org.springframework.http.ResponseEntity<Void> postVersionCheck() {
-        return org.springframework.web.client.RestClient.create()
+        return PortholeClient.create()
                 .post()
                 .uri(porthole.baseUrl() + "/api/version-checks")
                 .retrieve()
