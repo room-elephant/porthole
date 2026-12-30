@@ -17,7 +17,8 @@ export default defineConfig({
     css: true,
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html', 'json-summary', 'json'],
+      // Sonar reads lcov, with paths from the repository root
+      reporter: ['text', 'html', 'json-summary', 'json', ['lcov', { projectRoot: '..' }]],
       exclude: [
         'node_modules/',
         'src/test/',
