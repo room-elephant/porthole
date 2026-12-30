@@ -100,7 +100,7 @@ describe('source sections', () => {
   expect(img).toHaveAttribute('src', 'porthole-full.webp');
   expect(img).toHaveAttribute('width', '112');
   const link = screen.getByRole('link', { name: 'Add more Docker hosts' });
-  expect(link).toHaveAttribute('href', 'https://github.com/room-elephant/porthole/blob/main/docs/CONFIGURATION.md');
+  expect(link).toHaveAttribute('href', 'https://github.com/room-elephant/porthole/blob/main/docs/USING_PORTHOLE.md#docker-connections');
   expect(link).toHaveAttribute('target', '_blank');
   expect(link).toHaveAttribute('rel', 'noopener');
  });

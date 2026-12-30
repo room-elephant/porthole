@@ -67,7 +67,7 @@ volumes:
 
 Open `http://docker.example.com:9753`. Your settings are saved in the `porthole-data` volume.
 
-Porthole must be able to reach a second host's Docker API at the address you set; expose it only on a network you trust. See [Docker connections](docs/CONFIGURATION.md#docker-connections) for the details.
+Porthole must be able to reach a second host's Docker API at the address you set; expose it only on a network you trust. See [Docker connections](docs/USING_PORTHOLE.md#docker-connections) for the details.
 
 > [!NOTE]
 > Porthole has no login of its own, so put it behind an authenticating proxy if you want one.
@@ -76,7 +76,7 @@ Porthole must be able to reach a second host's Docker API at the address you set
 
 | Guide | Description |
 |-------|-------------|
-| [Configuration](docs/CONFIGURATION.md) | Every setting, how URLs and updates are found, and what the dashboard can do |
+| [Using Porthole](docs/USING_PORTHOLE.md) | Every setting, how URLs and updates are found, and what the dashboard can do |
 | [Development](docs/DEVELOPMENT.md) | Run it locally, test it, build it and contribute |
 | [Architecture](docs/ARCHITECTURE.md) | How it works, with diagrams |
 | [OpenAPI specification](docs/openapi.yml) | The REST API |

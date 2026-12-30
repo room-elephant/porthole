@@ -1,15 +1,109 @@
-# Configuration
+# Using Porthole
 
 [← Back to README](../README.md)
 
+- [Using the dashboard](#using-the-dashboard): tiles, settings, external links, container settings, search
 - [How to configure Porthole](#how-to-configure-porthole)
 - [Docker connections](#docker-connections)
 - [Data directory](#data-directory)
 - [Endpoint discovery](#endpoint-discovery)
 - [Version checks](#version-checks)
 - [Icons](#icons)
-- [Using the dashboard](#using-the-dashboard): layout, container settings, hiding, external links
 - [Outbound connections](#outbound-connections)
+
+## Using the Dashboard
+
+### Tiles
+
+Each container with a web page has a tile. Click it to open the page.
+
+<img src="images/tile.png" alt="The tile of a restarting container, with its eight parts numbered" width="560">
+
+1. **Icon**, [found automatically](#icons) or chosen by you.
+2. **Update badge**, when the image has an [update](#version-checks).
+3. **Name**.
+4. **Host**, only when you group by stack.
+5. **⋮** opens the [container's settings](#container-settings).
+6. **Status dot**.
+7. **State**, only when it needs your attention.
+8. **Image and tag**, shortened from the left. Hover to see all of it.
+
+| Dot | State | Clicking the tile opens |
+| --- | --- | --- |
+| Green | none | Its page |
+| Yellow | Starting, Restarting | Its page |
+| Red | Unhealthy | Its page |
+| Grey | Stopped, Paused, or Offline when Porthole can't reach the host | Its settings |
+
+A tile also opens the settings when Porthole found several URLs and you haven't [chosen one](#choosing-what-a-tile-opens). Containers without a web page are small chips instead, and clicking one always opens its settings.
+
+### Settings
+
+Open them with the gear at the top. The layout and the **Show…** switches belong to your browser. Everything else you change is saved on the server, for everyone who uses this Porthole; there is no login, so anyone who can open it can change it.
+
+<img src="images/settings.png" alt="The dashboard's settings: hosts, grouping, which containers to show, hidden containers, and version checks" width="420">
+
+**Group containers by** sets the layout:
+
+- **Host › Stack** (the default): one section per Docker host, divided into its Compose stacks.
+- **Host**: one section per Docker host, without dividing it.
+- **Stack**: one section per stack. A stack that runs on several hosts appears once, and each tile names its host. Containers without a stack are under **Standalone**.
+
+**Hidden containers** lists the ones you [hid](#hiding-containers), on every host; **Unhide** puts one back. It appears only when something is hidden.
+
+#### External Links
+
+Add pages that Porthole doesn't run, like a router or a NAS. Press **+** on the External row in **Settings**. A link has a name, an `http://` or `https://` URL, and optionally an icon and a stack. To edit or delete one, use the **⋮** menu on its tile.
+
+Links appear in their own **External** section. When you group by stack, a link with a stack sits next to the containers of the stack with exactly that name. Porthole doesn't check that links work, which is what their chain badge means. You can have up to 500.
+
+### Container Settings
+
+To open a container's settings, use the **⋮** menu on its tile, or click its chip if it has no web UI. What you save there belongs to the source ID and the container name. It survives updating or recreating the container, but not renaming it in Docker.
+
+<img src="images/container-settings.png" alt="Pi-hole's settings: its status, the URLs its tile can open, an available update, and switches for the update badge and hiding" width="420">
+
+#### Name and Icon
+
+Click the pencil next to the name to change it; clear it to go back to the default. The default is the Docker name without the Compose project and replica number: `smh-sonarr-1` in project `smh` shows as `sonarr`.
+
+Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, JPEG or SVG of up to 1 MB. A chosen icon no longer follows [icon mappings](#icon-mappings), even if it is the same as the automatic one. To go back to the automatic icon, use the API: `PATCH /api/entries/{id}` with `{"icon": null}`.
+
+#### Choosing What a Tile Opens
+
+**Tile opens** lists the [discovered URLs](#endpoint-discovery), your custom URL and **No web UI**.
+
+- **A discovered URL** stays chosen while it exists. If it disappears, Porthole picks automatically until it returns.
+- **A custom URL** can be any `http://` or `https://` address without a user name or password. It is forgotten once you choose something else and close the dialog.
+- **No web UI** turns the tile into a small chip, which shows only when **Show containers without a web UI** is on.
+
+To go back to automatic selection, use the API: `PATCH /api/entries/{id}` with `{"endpoint": null}`.
+
+#### Update Badge
+
+Turn off **Show update badge** for containers you don't intend to update. The settings still show the new version, and checks continue.
+
+#### Hiding Containers
+
+Turn on **Hide from dashboard** to take a container off the dashboard and out of its counts. Bring it back from **Hidden containers** in [Settings](#settings). A search that finds nothing else lists the hidden containers it matches.
+
+Hiding tidies the dashboard; it isn't access control. The API still returns hidden containers.
+
+### Search
+
+Press `/` to jump to the search field and `Esc` to clear it. It searches names, images, hosts and URLs.
+
+### Changing Settings Through the API
+
+`PATCH /api/entries/{id}` changes a container's `name`, `icon`, `endpoint`, `hidden` or `showUpdateBadge`, and `null` restores the default. The ID is `container:<sourceId>:<containerName>`:
+
+```bash
+curl -X PATCH http://docker.example.com:9753/api/entries/container:local:my-app \
+  -H 'Content-Type: application/merge-patch+json' \
+  -d '{"hidden": true}'
+```
+
+The [OpenAPI specification](openapi.yml) describes every endpoint.
 
 ## How to Configure Porthole
 
@@ -35,7 +129,7 @@ docker run -d -p 9753:9753 \
   ghcr.io/room-elephant/porthole:latest
 ```
 
-Settings live under `porthole.docker`, `porthole.data`, `porthole.versions`, `porthole.registry`, `porthole.dashboard` and `porthole.self-container-id`. Spring Boot's own properties, such as `logging.level.*`, work too. To use another port, publish it (`-p 8080:9753`) rather than change `server.port`, because the image's health check always calls 9753.
+Settings live under `porthole.docker`, `porthole.data`, `porthole.versions`, `porthole.registry`, `porthole.dashboard` and `porthole.self-container-id`.
 
 ## Docker Connections
 
@@ -45,8 +139,8 @@ Porthole reads every entry in `porthole.docker.connections` and shows their cont
 porthole:
   docker:
     connections:
-      - id: walker
-        name: Walker
+      - id: walter
+        name: Walter
         host: unix:///var/run/docker.sock
         published-host: docker.example.com
       - id: mike
@@ -255,58 +349,6 @@ Three mappings are built in, and your file can override them: `mongo` → `mongo
 | `PORTHOLE_DASHBOARD_ICONS_PATH` | `/app/config/icons.yml` | Where the mappings file is |
 
 The icon picker always lists, and previews, icons from `cdn.jsdelivr.net`.
-
-## Using the Dashboard
-
-Press `/` to jump to the search field and `Esc` to clear it. It searches names, images, hosts and URLs.
-
-**Settings** (the gear at the top) holds the layout: how to group containers, and whether to show stopped containers, containers without a web UI, and Porthole itself. These choices belong to your browser. Everything else you change is saved on the server, for everyone who uses this Porthole. **Porthole has no login of its own**, so anyone who can open it can change its settings; put it behind an authenticating proxy if that matters.
-
-To open a container's settings, use the **⋮** menu on its tile, or click its chip if it has no web UI. What you save there belongs to the source ID and the container name. It survives updating or recreating the container, but not renaming it in Docker.
-
-### Name and Icon
-
-Click the pencil next to the name to change it; clear it to go back to the default. The default is the Docker name without the Compose project and replica number: `smh-sonarr-1` in project `smh` shows as `sonarr`.
-
-Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, JPEG or SVG of up to 1 MB. A chosen icon no longer follows [icon mappings](#icon-mappings), even if it is the same as the automatic one. To go back to the automatic icon, use the API: `PATCH /api/entries/{id}` with `{"icon": null}`.
-
-### Choosing What a Tile Opens
-
-**Tile opens** lists the [discovered URLs](#endpoint-discovery), your custom URL and **No web UI**.
-
-- **A discovered URL** stays chosen while it exists. If it disappears, Porthole picks automatically until it returns.
-- **A custom URL** can be any `http://` or `https://` address without a user name or password. It is forgotten once you choose something else and close the dialog.
-- **No web UI** turns the tile into a small chip, which shows only when **Show containers without a web UI** is on.
-
-To go back to automatic selection, use the API: `PATCH /api/entries/{id}` with `{"endpoint": null}`.
-
-### Update Badge
-
-Turn off **Show update badge** for containers you don't intend to update. The settings still show the new version, and checks continue.
-
-### Hiding Containers
-
-Turn on **Hide from dashboard** to take a container off the dashboard and out of its counts. **Settings → Hidden containers** lists what is hidden, and **Unhide** puts a container back. A search that finds nothing else lists the hidden containers it matches.
-
-Hiding tidies the dashboard; it isn't access control. The API still returns hidden containers.
-
-### External Links
-
-Add pages that Porthole doesn't run, like a router or a NAS. Press **+** on the External row in **Settings**. A link has a name, an `http://` or `https://` URL, and optionally an icon and a stack. To edit or delete one, use the **⋮** menu on its tile.
-
-Links appear in their own **External** section. When you group by stack, a link with a stack sits next to the containers of the stack with exactly that name. Porthole doesn't check that links work, which is what their chain badge means. You can have up to 500.
-
-### Changing Settings Through the API
-
-`PATCH /api/entries/{id}` changes a container's `name`, `icon`, `endpoint`, `hidden` or `showUpdateBadge`, and `null` restores the default. The ID is `container:<sourceId>:<containerName>`:
-
-```bash
-curl -X PATCH http://docker.example.com:9753/api/entries/container:local:my-app \
-  -H 'Content-Type: application/merge-patch+json' \
-  -d '{"hidden": true}'
-```
-
-The [OpenAPI specification](openapi.yml) describes every endpoint.
 
 ## Outbound Connections
 

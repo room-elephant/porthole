@@ -47,4 +47,4 @@ Keep the debugger on `127.0.0.1`: it has no login, and this container can contro
 ## More
 
 - [Runtime design and permissions](../docs/ARCHITECTURE.md#docker-runtime-design)
-- [Configuration and the data volume](../docs/CONFIGURATION.md)
+- [Configuration and the data volume](../docs/USING_PORTHOLE.md)

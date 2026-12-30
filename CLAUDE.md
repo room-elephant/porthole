@@ -121,7 +121,7 @@ Nothing needs regenerating or committing when a change adds reflection or update
 - **Caching**: Caffeine caches registry (Docker Hub / GHCR) catalogue responses, configured via `RegistryProperties`.
 - **Virtual threads**: enabled in Spring Boot for the server.
 - **OpenAPI**: `docs/openapi.yml` is generated from Swagger annotations on the controllers. Regenerate and commit it with any API change — CI checks for drift.
-- **Docs**: each fact has one home; link to it instead of repeating it. `docs/CONFIGURATION.md` is for people running Porthole (settings and what the dashboard does), `docs/ARCHITECTURE.md` for how it works, `docs/DEVELOPMENT.md` for working on it, and each component's README for its commands. The app links to `docs/CONFIGURATION.md`, so keep Docker connections near its top. Update them in the PR that changes the behavior.
+- **Docs**: each fact has one home; link to it instead of repeating it. `docs/USING_PORTHOLE.md` is for people running Porthole (settings and what the dashboard does), `docs/ARCHITECTURE.md` for how it works, `docs/DEVELOPMENT.md` for working on it, and each component's README for its commands. The app links to its Docker connections section, so keep that heading and file name. Update them in the PR that changes the behavior.
 - **IT test policy**: preserve packaged-application behavior tests under `server/src/test/java/com/roomelephant/porthole/it/` during structural refactors; they test behavior, not package layout. Update supporting infrastructure under `it/infra/` when necessary.
 
 ## CI/CD

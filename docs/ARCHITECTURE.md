@@ -157,7 +157,7 @@ At most one endpoint is `selected`. `hasWebUi` is true when there are endpoints 
 
 `POST /api/version-checks` returns 202 and checks every source, ignoring the interval, after clearing the cached tag lists and shared lookups. A request while a check runs does nothing. The dashboard's `versionChecks` reports `running` until every source's checks finish, then `lastCompletedAt`.
 
-What counts as an update, as users see it, is in [Version Checks](CONFIGURATION.md#what-counts-as-an-update). In the code:
+What counts as an update, as users see it, is in [Version Checks](USING_PORTHOLE.md#what-counts-as-an-update). In the code:
 
 - **Installed version:** the image's `<IMAGE>_VERSION` variable comes first because containers often have others, such as `GOSU_VERSION`, that aren't the application's. All variables are scanned before falling back to `VERSION`, then labels, then the tag. A build of a more precise version than the tag gives that version without the build: `nginx:1.25` labelled `1.25.3-r1` shows `1.25.3`.
 - **Two independent checks:** `ReleasePolicy` picks the highest tag numbered like the installed one, and `UpdatePolicy` compares manifests. Either can establish an update, and neither failing affects the other. Each keeps its last successful facts while the image reference and installed image ID stay the same, so a failed refresh keeps the previous result and a successful negative clears an earlier positive.
@@ -177,7 +177,7 @@ What counts as an update, as users see it, is in [Version Checks](CONFIGURATION.
 
 ### Entries
 
-An entry is what the user saved about one tile: a container, identified by `container:<sourceId>:<containerName>`, or a link, identified by `link:<32 hex>`. The `entries` slice owns the model (`EntryRef`, `EntryRecord`, `Icon`, `EndpointChoice`), keeps every record in an immutable in-memory `EntryState`, and is the only writer of the [data directory](CONFIGURATION.md#data-directory). Source IDs and Docker names can't contain `:`, so IDs parse unambiguously; a malformed ID names no entry and is a 404.
+An entry is what the user saved about one tile: a container, identified by `container:<sourceId>:<containerName>`, or a link, identified by `link:<32 hex>`. The `entries` slice owns the model (`EntryRef`, `EntryRecord`, `Icon`, `EndpointChoice`), keeps every record in an immutable in-memory `EntryState`, and is the only writer of the [data directory](USING_PORTHOLE.md#data-directory). Source IDs and Docker names can't contain `:`, so IDs parse unambiguously; a malformed ID names no entry and is a 404.
 
 A container record holds overrides of what discovery supplies (`name`, `icon` and `endpoint`), whether the user hid it (`hidden`) and whether its update badge shows (`showUpdateBadge`, true unless turned off). A record with nothing left is removed. A link record holds its own `name`, a `{url}` endpoint and an optional `stack`. `PATCH /api/entries/{id}` is a JSON Merge Patch: a missing field keeps its value and `null` removes it, which on a container restores the discovered value and on a link's name or URL is a 400. A container's stack comes from Docker Compose, so `stack` on a container is a 400; only containers can be hidden or have an update badge, so `hidden` and `showUpdateBadge` on a link are too. A container can be patched while it isn't running, as long as its source is configured; links are deleted with `DELETE`, containers can't be.
 
