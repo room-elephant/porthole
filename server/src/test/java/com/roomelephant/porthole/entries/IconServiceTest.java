@@ -71,7 +71,9 @@ class IconServiceTest {
 
     @Test
     void rejectsUnknownFormat() {
-        assertThatThrownBy(() -> icons.upload("hello".getBytes(StandardCharsets.UTF_8)))
+        byte[] text = "hello".getBytes(StandardCharsets.UTF_8);
+
+        assertThatThrownBy(() -> icons.upload(text))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Icon must be a PNG, WebP, JPEG or SVG image");
     }
@@ -106,7 +108,8 @@ class IconServiceTest {
     void newUploadAtLimitThrows() {
         for (int index = 0; index < IconService.MAX_FILES; index++) icons.upload(png(index));
 
-        assertThatThrownBy(() -> icons.upload(png(IconService.MAX_FILES)))
+        byte[] oneMore = png(IconService.MAX_FILES);
+        assertThatThrownBy(() -> icons.upload(oneMore))
                 .isInstanceOf(IconLimitReachedException.class)
                 .hasMessage("Porthole has reached its limit of 500 uploaded icons");
     }

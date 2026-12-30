@@ -17,6 +17,7 @@ class EntryRecordTest {
     private static final ContainerRef CONTAINER = new ContainerRef("walker", "app");
     private static final Custom URL = new Custom("http://192.168.50.1/");
     private static final String HASH = "a".repeat(64);
+    private static final String TOO_LONG = "a".repeat(256);
 
     @Test
     void linkRequiresNameAndCustomEndpoint() {
@@ -26,7 +27,8 @@ class EntryRecordTest {
         assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, null, null, false, true))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link needs a URL");
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, new Discovered("traefik:x"), null, false, true))
+        Discovered discovered = new Discovered("traefik:x");
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, discovered, null, false, true))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link's endpoint must be a URL");
         assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, EndpointChoice.NONE, null, false, true))
@@ -55,13 +57,13 @@ class EntryRecordTest {
     void rejectsNameOver255AndBlankName() {
         assertThatCode(() -> new EntryRecord(LINK, "a".repeat(255), null, URL, null, false, true))
                 .doesNotThrowAnyException();
-        assertThatThrownBy(() -> new EntryRecord(LINK, "a".repeat(256), null, URL, null, false, true))
+        assertThatThrownBy(() -> new EntryRecord(LINK, TOO_LONG, null, URL, null, false, true))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("name must be at most 255 characters");
         assertThatThrownBy(() -> new EntryRecord(CONTAINER, "  ", null, null, null, false, true))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("name must not be blank");
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, URL, "s".repeat(256), false, true))
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, URL, TOO_LONG, false, true))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("stack must be at most 255 characters");
     }
@@ -85,7 +87,8 @@ class EntryRecordTest {
         assertThatThrownBy(() -> new Library("Bad Name")).isInstanceOf(IllegalArgumentException.class);
         assertThatCode(() -> new Upload(HASH + ".png")).doesNotThrowAnyException();
         assertThatCode(() -> new Upload(HASH + ".svg")).doesNotThrowAnyException();
-        assertThatThrownBy(() -> new Upload("a".repeat(32) + ".png")).isInstanceOf(IllegalArgumentException.class);
+        String shortHash = "a".repeat(32) + ".png";
+        assertThatThrownBy(() -> new Upload(shortHash)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Upload(HASH + ".gif")).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -99,7 +102,7 @@ class EntryRecordTest {
     @Test
     void discoveredEndpointRequiresIdUpTo255() {
         assertThatThrownBy(() -> new Discovered(" ")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Discovered("a".repeat(256))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Discovered(TOO_LONG)).isInstanceOf(IllegalArgumentException.class);
         assertThatCode(() -> new Discovered("traefik:https://app/")).doesNotThrowAnyException();
     }
 
