@@ -227,7 +227,7 @@ This is required because the Docker Registry API expects the full path:
 | `/api/dashboard`                        | GET    | Every source's state and every entry, unfiltered, with the revision and version-check state; always 200 |
 | `/api/events`                           | GET    | Server-sent `changed` events carrying `{"revision":N}`; 503 beyond 100 open streams          |
 | `/api/entries`                          | POST   | Adds a link from `{name, url, stack?, icon?}`; 201 with the resolved entry, 507 at 500 links |
-| `/api/entries/{id}`                     | PATCH  | JSON Merge Patch of `name`, `icon`, `endpoint` and `stack`; 200 with the resolved entry, 204 for a container no source lists |
+| `/api/entries/{id}`                     | PATCH  | JSON Merge Patch of `name`, `icon`, `endpoint`, `stack`, `hidden` and `showUpdateBadge`; 200 with the resolved entry, 204 for a container no source lists |
 | `/api/entries/{id}`                     | DELETE | Deletes a link; 405 for a container                                                         |
 | `/api/icons`                            | POST   | Stores a raw PNG, WebP, JPEG or SVG body of at most 1 MB; 201 `{id}`                        |
 | `/api/icons/{id}`                       | GET    | Serves an uploaded icon with an immutable cache lifetime and `nosniff`                      |
