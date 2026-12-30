@@ -11,12 +11,11 @@ Every component has its own Makefile (`client/`, `server/`, `docker/`); the root
 ### Server
 
 ```bash
-make -C server test                        # unit tests
+make -C server test                        # unit tests plus the JaCoCo coverage gates
 make -C server test-one TEST=DashboardProjectorTest
 make -C server arch                        # ArchitectureTest, C3ArchTest, PackagesArchTest; `test` leaves them out
 make -C server it                          # ITs against the existing porthole-jvm:latest image
 make -C server format                      # Spotless apply — run before committing
-mvn -f server/pom.xml verify               # unit tests plus the JaCoCo coverage gates
 make -C server dev                         # run the backend on the JVM, no client needed
 make -C server openapi                     # regenerate docs/openapi.yml
 ```
@@ -98,7 +97,7 @@ The release records the hints itself, so nothing needs regenerating or committin
 ## Key conventions
 
 - **Format**: Spotless enforces code style. CI runs `spotless:check`; local builds skip it by default (`-Dspotless.check.skip=true`). Run `make -C server format-check` before pushing.
-- **Coverage gates**: JaCoCo requires at least 80% instruction and branch coverage per class, with additional aggregate gates; see `server/pom.xml` for exact rules and exclusions. Run `mvn verify`, without a profile, before a PR that changes Java. The client's thresholds, in `client/vite.config.js`, run with `make -C client test`.
+- **Coverage gates**: JaCoCo requires at least 80% instruction and branch coverage per class, with additional aggregate gates; see `server/pom.xml` for exact rules and exclusions. `make -C server test` checks them, here and in CI; `test-one` doesn't. The client's thresholds, in `client/vite.config.js`, run with `make -C client test`.
 - **Null safety**: `@NullMarked` / JSpecify annotations throughout.
 - **OpenAPI**: `docs/openapi.yml` is generated from Swagger annotations on the controllers. Regenerate and commit it with any API change — CI checks for drift.
 - **Docs**: each fact has one home; link to it instead of repeating it. Update them in the PR that changes the behavior.

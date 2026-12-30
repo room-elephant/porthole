@@ -18,7 +18,7 @@ package:
 	$(MVN) package -DskipTests -Dspotless.check.skip=true
 
 test:
-	$(MVN) test -Dspotless.check.skip=true
+	$(MVN) test jacoco:check@check -Dspotless.check.skip=true
 
 test-one:
 	$(MVN) test -Dtest=$(TEST) -Dspotless.check.skip=true
