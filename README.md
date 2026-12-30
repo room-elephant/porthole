@@ -65,18 +65,12 @@ volumes:
   porthole-data:
 ```
 
-If you tried the command above, first remove its container with `docker rm -f porthole`. The two don't share saved settings.
-
-```bash
-docker compose up -d
-```
-
-Open `http://docker.example.com:9753`. The `porthole-data` volume keeps your settings when you update Porthole.
+Open `http://docker.example.com:9753`. Your settings are saved in the `porthole-data` volume.
 
 Porthole must be able to reach a second host's Docker API at the address you set; expose it only on a network you trust. See [Docker connections](docs/CONFIGURATION.md#docker-connections) for the details.
 
-> [!IMPORTANT]
-> Porthole has no login of its own. Anyone who can open it can see your containers and change its settings, so put it behind an authenticating proxy before making it reachable from outside your network.
+> [!NOTE]
+> Porthole has no login of its own, so put it behind an authenticating proxy if you want one.
 
 ## Documentation
 
