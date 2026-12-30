@@ -5,8 +5,8 @@ import static com.roomelephant.porthole.entries.PatchField.removed;
 import static com.roomelephant.porthole.entries.PatchField.set;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -161,7 +161,7 @@ class EntryControllerTest {
                         .content("{\"name\":\"App\"}"))
                 .andExpect(status().isNoContent());
 
-        verify(entries, org.mockito.Mockito.times(2)).update("container:local:My.App-1", rename);
+        verify(entries, times(2)).update("container:local:My.App-1", rename);
     }
 
     @Test
@@ -201,7 +201,7 @@ class EntryControllerTest {
     void deleteLinkIs204() throws Exception {
         mockMvc.perform(delete("/api/entries/{id}", ROUTER.id())).andExpect(status().isNoContent());
 
-        verify(entries).delete(eq(ROUTER.id()));
+        verify(entries).delete(ROUTER.id());
     }
 
     @Test

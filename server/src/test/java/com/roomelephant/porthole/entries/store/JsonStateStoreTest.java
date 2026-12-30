@@ -79,8 +79,9 @@ class JsonStateStoreTest {
                 new EntryRecord(ROUTER, "Router", null, new Custom("http://192.168.50.1/"), null, false, true)));
 
         String text = Files.readString(file());
-        assertThat(text).doesNotContain("\"icon\"", "\"stack\"", "null");
-        assertThat(text).contains("\"endpoint\":{\"url\":\"http://192.168.50.1/\"}");
+        assertThat(text)
+                .doesNotContain("\"icon\"", "\"stack\"", "null")
+                .contains("\"endpoint\":{\"url\":\"http://192.168.50.1/\"}");
     }
 
     @Test

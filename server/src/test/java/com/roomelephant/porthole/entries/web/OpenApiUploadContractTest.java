@@ -21,8 +21,8 @@ class OpenApiUploadContractTest {
 
         assertThat(content).containsOnlyKeys("application/octet-stream");
         assertThat(upload).doesNotContainKey("parameters");
-        assertThat(content.get("application/octet-stream").get("schema"))
-                .isEqualTo(Map.of("type", "string", "format", "binary"));
+        assertThat(content.get("application/octet-stream"))
+                .containsEntry("schema", Map.of("type", "string", "format", "binary"));
     }
 
     @Test
@@ -44,8 +44,8 @@ class OpenApiUploadContractTest {
         var body = (Map<String, Object>)
                 paths.get("/api/entries/{id}").get("patch").get("requestBody");
         var content = (Map<String, Map<String, Object>>) body.get("content");
-        assertThat(content.get("application/merge-patch+json").get("schema"))
-                .isEqualTo(Map.of("$ref", "#/components/schemas/EntryPatch"));
+        assertThat(content.get("application/merge-patch+json"))
+                .containsEntry("schema", Map.of("$ref", "#/components/schemas/EntryPatch"));
 
         var schemas = (Map<String, Map<String, Object>>) ((Map<String, Object>) spec.get("components")).get("schemas");
         var fields =

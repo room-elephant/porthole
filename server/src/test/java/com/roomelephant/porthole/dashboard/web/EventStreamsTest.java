@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -170,7 +169,7 @@ class EventStreamsTest {
     void refusesBeforeStart() {
         EventStreams fresh = new EventStreams(changes, scheduler, 2, HEARTBEAT, RecordingEmitter::new);
 
-        assertThat(fresh.open()).isEqualTo(Optional.empty());
+        assertThat(fresh.open()).isEmpty();
     }
 
     @Test

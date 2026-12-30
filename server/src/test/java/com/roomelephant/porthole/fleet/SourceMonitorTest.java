@@ -88,7 +88,7 @@ class SourceMonitorTest {
             if (docker.listCalls.get() == 1) {
                 try {
                     new CountDownLatch(1).await();
-                } catch (InterruptedException e) {
+                } catch (InterruptedException _) {
                     interrupted.countDown();
                 }
             }
@@ -153,7 +153,7 @@ class SourceMonitorTest {
                 entered.countDown();
                 try {
                     release.await(1, TimeUnit.SECONDS);
-                } catch (InterruptedException e) {
+                } catch (InterruptedException _) {
                     Thread.currentThread().interrupt();
                 }
             }
@@ -225,7 +225,7 @@ class SourceMonitorTest {
     }
 
     @Test
-    void closeStopsPollingAndSubscription() throws Exception {
+    void closeStopsPollingAndSubscription() {
         AutoCloseable subscription = mock(AutoCloseable.class);
         docker.watcher = (_, _) -> subscription;
         start(settings(Duration.ofMillis(20), Duration.ofMillis(10)));
@@ -244,7 +244,7 @@ class SourceMonitorTest {
     }
 
     @Test
-    void closingWhileASubscriptionOpensClosesIt() throws Exception {
+    void closingWhileASubscriptionOpensClosesIt() {
         AutoCloseable subscription = mock(AutoCloseable.class);
         docker.watcher = (_, _) -> {
             monitor.close();

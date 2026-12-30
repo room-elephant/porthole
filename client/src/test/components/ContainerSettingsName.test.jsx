@@ -138,7 +138,7 @@ describe('Renaming a container from a tile', () => {
 
     write.resolve();
     await waitFor(() => expect(fetch).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText('Movies')).toBeInTheDocument());
+    expect(await screen.findByText('Movies')).toBeInTheDocument();
     expect(renameEntry).toHaveBeenCalledWith({ entryId: 'container:local:smh-sonarr-1', name: 'Movies' });
   });
 
