@@ -55,7 +55,14 @@ jobs:
       - name: Run client tests
         run: make -C client install test
 
+      # Sonar counts code as new since the last release, so it needs to know which one that is
+      - name: Find the last release
+        id: release
+        run: echo "tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*')" >> "$GITHUB_OUTPUT"
+
       - name: Scan
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        with:
+          args: -Dsonar.projectVersion=${{ steps.release.outputs.tag }}
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
