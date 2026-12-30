@@ -90,7 +90,8 @@ class IconControllerTest {
         byte[] body = new byte[IconService.MAX_BYTES + 10];
         when(request.getInputStream()).thenReturn(new StreamOf(body));
 
-        assertThatThrownBy(() -> new IconController(icons).upload(request)).isInstanceOf(IconTooLargeException.class);
+        IconController controller = new IconController(icons);
+        assertThatThrownBy(() -> controller.upload(request)).isInstanceOf(IconTooLargeException.class);
 
         verify(icons, never()).upload(any());
     }

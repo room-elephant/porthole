@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Stream;
+import org.assertj.core.api.AbstractThrowableAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.json.JsonMapper;
@@ -33,6 +34,11 @@ class JsonStateStoreTest {
 
     private JsonStateStore store() {
         return new JsonStateStore(file(), JsonMapper.builder().build());
+    }
+
+    private AbstractThrowableAssert<?, ? extends Throwable> assertLoadFails() {
+        JsonStateStore store = store();
+        return assertThatThrownBy(store::load).isInstanceOf(IllegalStateException.class);
     }
 
     private void write(String json) throws IOException {
@@ -103,51 +109,49 @@ class JsonStateStoreTest {
     void failsOnSchemaVersionAboveBuild() throws IOException {
         write("{\"schemaVersion\":2,\"entries\":[]}");
 
-        assertThatThrownBy(() -> store().load())
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("schemaVersion 2");
+        assertLoadFails().hasMessageContaining("schemaVersion 2");
     }
 
     @Test
     void failsOnMissingSchemaVersion() throws IOException {
         write("{\"entries\":[]}");
 
-        assertThatThrownBy(() -> store().load()).isInstanceOf(IllegalStateException.class);
+        assertLoadFails();
     }
 
     @Test
     void failsOnSchemaVersionBelowOne() throws IOException {
         write("{\"schemaVersion\":0,\"entries\":[]}");
 
-        assertThatThrownBy(() -> store().load()).isInstanceOf(IllegalStateException.class);
+        assertLoadFails();
     }
 
     @Test
     void failsOnMissingEntries() throws IOException {
         write("{\"schemaVersion\":1}");
 
-        assertThatThrownBy(() -> store().load()).isInstanceOf(IllegalStateException.class);
+        assertLoadFails();
     }
 
     @Test
     void failsOnInvalidJson() throws IOException {
         write("{\"schemaVersion\":1,");
 
-        assertThatThrownBy(() -> store().load()).isInstanceOf(IllegalStateException.class);
+        assertLoadFails();
     }
 
     @Test
     void failsOnEmptyFile() throws IOException {
         write("");
 
-        assertThatThrownBy(() -> store().load()).isInstanceOf(IllegalStateException.class);
+        assertLoadFails();
     }
 
     @Test
     void failsOnNonObjectDocument() throws IOException {
         write("[]");
 
-        assertThatThrownBy(() -> store().load()).isInstanceOf(IllegalStateException.class);
+        assertLoadFails();
     }
 
     @Test
@@ -155,16 +159,14 @@ class JsonStateStoreTest {
         write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"" + ROUTER.id()
                 + "\",\"endpoint\":{\"url\":\"http://x/\"}}]}");
 
-        assertThatThrownBy(() -> store().load())
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("A link needs a name");
+        assertLoadFails().hasMessageContaining("A link needs a name");
     }
 
     @Test
     void failsOnMalformedId() throws IOException {
         write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"thing:x\",\"name\":\"x\"}]}");
 
-        assertThatThrownBy(() -> store().load()).isInstanceOf(IllegalStateException.class);
+        assertLoadFails();
     }
 
     @Test
@@ -172,30 +174,28 @@ class JsonStateStoreTest {
         write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:a\",\"name\":\"x\"},"
                 + "{\"id\":\"container:walker:a\",\"name\":\"y\"}]}");
 
-        assertThatThrownBy(() -> store().load())
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Duplicate entry id");
+        assertLoadFails().hasMessageContaining("Duplicate entry id");
     }
 
     @Test
     void failsOnUnknownEndpointShape() throws IOException {
         write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:a\",\"endpoint\":{\"foo\":1}}]}");
 
-        assertThatThrownBy(() -> store().load()).isInstanceOf(IllegalStateException.class);
+        assertLoadFails();
     }
 
     @Test
     void failsOnUnknownIconShape() throws IOException {
         write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:a\",\"icon\":{\"emoji\":\"x\"}}]}");
 
-        assertThatThrownBy(() -> store().load()).isInstanceOf(IllegalStateException.class);
+        assertLoadFails();
     }
 
     @Test
     void failsOnNonStringName() throws IOException {
         write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:a\",\"name\":3}]}");
 
-        assertThatThrownBy(() -> store().load()).isInstanceOf(IllegalStateException.class);
+        assertLoadFails();
     }
 
     @Test
@@ -263,9 +263,7 @@ class JsonStateStoreTest {
     void failsOnHiddenThatIsNotABoolean() throws IOException {
         write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:db\",\"hidden\":\"yes\"}]}");
 
-        assertThatThrownBy(() -> store().load())
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("hidden must be a boolean");
+        assertLoadFails().hasMessageContaining("hidden must be a boolean");
     }
 
     @Test
@@ -293,8 +291,6 @@ class JsonStateStoreTest {
     void failsOnShowUpdateBadgeThatIsNotABoolean() throws IOException {
         write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:db\",\"showUpdateBadge\":\"no\"}]}");
 
-        assertThatThrownBy(() -> store().load())
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("showUpdateBadge must be a boolean");
+        assertLoadFails().hasMessageContaining("showUpdateBadge must be a boolean");
     }
 }

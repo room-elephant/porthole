@@ -28,8 +28,8 @@ class SourceCatalogTest {
     @Test
     void rejectsEmptyAndDuplicateIds() {
         assertThatThrownBy(() -> new SourceCatalog(List.of())).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new SourceCatalog(List.of(source("a"), source("a"))))
-                .isInstanceOf(IllegalArgumentException.class);
+        List<Source> duplicates = List.of(source("a"), source("a"));
+        assertThatThrownBy(() -> new SourceCatalog(duplicates)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

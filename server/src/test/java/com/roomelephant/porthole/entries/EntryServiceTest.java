@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.assertj.core.api.AbstractThrowableAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -55,6 +56,14 @@ class EntryServiceTest {
         return new EntryService(store, icons, DockerTestSources.catalog("walker"), List.of(listener));
     }
 
+    private AbstractThrowableAssert<?, ? extends Throwable> assertUpdateFails(String id, EntryPatch patch) {
+        return assertThatThrownBy(() -> entries.update(id, patch));
+    }
+
+    private AbstractThrowableAssert<?, ? extends Throwable> assertCreateLinkFails(LinkDraft draft) {
+        return assertThatThrownBy(() -> entries.createLink(draft));
+    }
+
     private final CountingListener listener = new CountingListener();
 
     private static final class CountingListener implements EntryListener {
@@ -80,8 +89,7 @@ class EntryServiceTest {
 
     @Test
     void doesNotNotifyWhenAWriteIsRejected() {
-        assertThatThrownBy(() -> entries.update("link:" + "0".repeat(32), nameOnly(set("x"))))
-                .isInstanceOf(EntryNotFoundException.class);
+        assertUpdateFails("link:" + "0".repeat(32), nameOnly(set("x"))).isInstanceOf(EntryNotFoundException.class);
         assertThatThrownBy(() -> entries.delete(APP)).isInstanceOf(EntryNotDeletableException.class);
 
         assertThat(listener.calls).isZero();
@@ -146,13 +154,13 @@ class EntryServiceTest {
 
     @Test
     void createLinkRejectsMissingNameOrBadUrl() {
-        assertThatThrownBy(() -> entries.createLink(new LinkDraft(null, ROUTER_URL, null, null)))
+        assertCreateLinkFails(new LinkDraft(null, ROUTER_URL, null, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link needs a name");
-        assertThatThrownBy(() -> entries.createLink(new LinkDraft("Router", null, null, null)))
+        assertCreateLinkFails(new LinkDraft("Router", null, null, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link needs a URL");
-        assertThatThrownBy(() -> entries.createLink(new LinkDraft("Router", "ftp://x", null, null)))
+        assertCreateLinkFails(new LinkDraft("Router", "ftp://x", null, null))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(entries.state().entries()).isEmpty();
     }
@@ -174,8 +182,7 @@ class EntryServiceTest {
         LinkRef ref = entries.createLink(new LinkDraft("Router", ROUTER_URL, null, new Upload(id)));
 
         assertThat(entries.state().find(ref).orElseThrow().icon()).isEqualTo(new Upload(id));
-        assertThatThrownBy(() -> entries.createLink(
-                        new LinkDraft("Router", ROUTER_URL, null, new Upload("e".repeat(64) + ".png"))))
+        assertCreateLinkFails(new LinkDraft("Router", ROUTER_URL, null, new Upload("e".repeat(64) + ".png")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Unknown icon " + "e".repeat(64) + ".png");
     }
@@ -227,17 +234,17 @@ class EntryServiceTest {
 
     @Test
     void patchContainerUnknownSourceIs404() {
-        assertThatThrownBy(() -> entries.update("container:gone:app", nameOnly(set("App"))))
+        assertUpdateFails("container:gone:app", nameOnly(set("App")))
                 .isInstanceOf(EntryNotFoundException.class)
                 .hasMessage("No entry container:gone:app");
     }
 
     @Test
     void patchContainerStackIsRejected() {
-        assertThatThrownBy(() -> entries.update(APP, patch(absent(), absent(), absent(), set("base"))))
+        assertUpdateFails(APP, patch(absent(), absent(), absent(), set("base")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Containers take their stack from Docker Compose");
-        assertThatThrownBy(() -> entries.update(APP, patch(absent(), absent(), absent(), removed())))
+        assertUpdateFails(APP, patch(absent(), absent(), absent(), removed()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Containers take their stack from Docker Compose");
     }
@@ -246,10 +253,10 @@ class EntryServiceTest {
     void patchLinkNullNameOrEndpointIsRejected() {
         String id = router().id();
 
-        assertThatThrownBy(() -> entries.update(id, nameOnly(removed())))
+        assertUpdateFails(id, nameOnly(removed()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link needs a name");
-        assertThatThrownBy(() -> entries.update(id, patch(absent(), absent(), removed(), absent())))
+        assertUpdateFails(id, patch(absent(), absent(), removed(), absent()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link needs a URL");
     }
@@ -258,10 +265,10 @@ class EntryServiceTest {
     void patchLinkDiscoveredOrNoneEndpointIsRejected() {
         String id = router().id();
 
-        assertThatThrownBy(() -> entries.update(id, patch(absent(), absent(), set(new Discovered("x")), absent())))
+        assertUpdateFails(id, patch(absent(), absent(), set(new Discovered("x")), absent()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link's endpoint must be a URL");
-        assertThatThrownBy(() -> entries.update(id, patch(absent(), absent(), set(EndpointChoice.NONE), absent())))
+        assertUpdateFails(id, patch(absent(), absent(), set(EndpointChoice.NONE), absent()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link's endpoint must be a URL");
     }
@@ -291,22 +298,21 @@ class EntryServiceTest {
     void patchUnknownLinkIs404() {
         String id = "link:" + "0".repeat(32);
 
-        assertThatThrownBy(() -> entries.update(id, nameOnly(set("x"))))
+        assertUpdateFails(id, nameOnly(set("x")))
                 .isInstanceOf(EntryNotFoundException.class)
                 .hasMessage("No entry " + id);
     }
 
     @Test
     void patchMalformedIdIs404() {
-        assertThatThrownBy(() -> entries.update("nonsense", nameOnly(set("x"))))
-                .isInstanceOf(EntryNotFoundException.class);
+        assertUpdateFails("nonsense", nameOnly(set("x"))).isInstanceOf(EntryNotFoundException.class);
     }
 
     @Test
     void patchWithUnknownUploadIsRejected() {
         String missing = "f".repeat(64) + ".png";
 
-        assertThatThrownBy(() -> entries.update(APP, patch(absent(), set(new Upload(missing)), absent(), absent())))
+        assertUpdateFails(APP, patch(absent(), set(new Upload(missing)), absent(), absent()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Unknown icon " + missing);
     }
@@ -359,7 +365,9 @@ class EntryServiceTest {
 
     @Test
     void deleteUnknownLinkIs404() {
-        assertThatThrownBy(() -> entries.delete("link:" + "0".repeat(32))).isInstanceOf(EntryNotFoundException.class);
+        String id = "link:" + "0".repeat(32);
+
+        assertThatThrownBy(() -> entries.delete(id)).isInstanceOf(EntryNotFoundException.class);
     }
 
     @Test
@@ -369,7 +377,7 @@ class EntryServiceTest {
         EntryState state = entries.state();
         store.failNext = true;
 
-        assertThatThrownBy(() -> entries.update(APP, nameOnly(set("Renamed"))))
+        assertUpdateFails(APP, nameOnly(set("Renamed")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Failed to save entries");
 
@@ -470,7 +478,7 @@ class EntryServiceTest {
     void linkRejectsHiddenPatch() {
         String id = router().id();
         for (PatchField<Boolean> hidden : List.of(set(true), set(false), PatchField.<Boolean>removed())) {
-            assertThatThrownBy(() -> entries.update(id, hiddenOnly(hidden)))
+            assertUpdateFails(id, hiddenOnly(hidden))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Links can't be hidden");
         }
@@ -511,7 +519,7 @@ class EntryServiceTest {
     void linkRejectsUpdateBadgePatch() {
         String id = router().id();
         for (PatchField<Boolean> badge : List.of(set(true), set(false), PatchField.<Boolean>removed())) {
-            assertThatThrownBy(() -> entries.update(id, badgeOnly(badge)))
+            assertUpdateFails(id, badgeOnly(badge))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Links have no update badge");
         }

@@ -53,7 +53,9 @@ class EntryStateTest {
 
     @Test
     void rejectsDuplicateRefs() {
-        assertThatThrownBy(() -> new EntryState(List.of(link("a"), link("b"))))
+        List<EntryRecord> duplicates = List.of(link("a"), link("b"));
+
+        assertThatThrownBy(() -> new EntryState(duplicates))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Duplicate entry id: " + ROUTER.id());
     }
@@ -78,8 +80,8 @@ class EntryStateTest {
 
     @Test
     void entriesAreImmutable() {
-        EntryState state = EntryState.EMPTY.with(link("Router"));
+        List<EntryRecord> entries = EntryState.EMPTY.with(link("Router")).entries();
 
-        assertThatThrownBy(() -> state.entries().clear()).isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(entries::clear).isInstanceOf(UnsupportedOperationException.class);
     }
 }
