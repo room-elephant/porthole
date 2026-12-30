@@ -46,7 +46,8 @@ jobs:
         run: make test
 
       - name: Generate unit test coverage report
-        if: ${{ inputs.upload_coverage }}
+        # Also when the coverage gates fail. Without a report, the build or a test failed.
+        if: ${{ !cancelled() && inputs.upload_coverage && hashFiles('server/target/site/jacoco/jacoco.csv') != '' }}
         run: |
           echo "## Unit Test Coverage Report" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY

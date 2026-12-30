@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -15,9 +16,21 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.js'],
     css: true,
+    reporters: [
+      'default',
+      // Vitest adds this one by itself only when no reporters are set
+      ...(process.env.GITHUB_ACTIONS ? ['github-actions'] : []),
+      ['vitest-sonar-reporter', {
+        outputFile: 'coverage/sonar-tests.xml',
+        silent: true,
+        // Sonar reads paths from the repository root
+        onWritePath: path => `client/${path}`
+      }]
+    ],
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html', 'json-summary', 'json'],
+      // Sonar reads lcov, with paths from the repository root too
+      reporter: ['text', 'html', 'json-summary', 'json', ['lcovonly', { projectRoot: '..' }]],
       exclude: [
         'node_modules/',
         'src/test/',
