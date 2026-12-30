@@ -20,7 +20,7 @@ function emptyMessage(showAll, showStopped) {
   return 'Docker is running but no containers exist. Start some containers to see them here.';
 }
 
-const DOCS_URL = 'https://github.com/room-elephant/porthole/blob/main/docs/CONFIGURATION.md';
+const DOCS_URL = 'https://github.com/room-elephant/porthole/blob/main/docs/USING_PORTHOLE.md#docker-connections';
 
 /** `hiddenCount` is how many containers would show here if the user hadn't hidden them. */
 export function EmptyState({ showAll, showStopped, hostName, hiddenCount = 0 }) {

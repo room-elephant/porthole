@@ -26,7 +26,7 @@ workspace "Porthole" "A Docker dashboard that finds running containers and the p
         group "Registries and icons" {
             dockerhub = softwareSystem "Docker Hub" "Image tags and manifests" "External"
             ghcr = softwareSystem "GitHub Container Registry" "Image tags and manifests of public packages" "External"
-            cdn = softwareSystem "Dashboard Icons on jsDelivr" "The default service icons" "External"
+            cdn = softwareSystem "Dashboard Icons on jsDelivr" "Service icons and the library to choose them from" "External"
         }
 
         porthole = softwareSystem "Porthole" "Shows every container of every configured Docker host, with its page, icon and version" {
@@ -47,14 +47,14 @@ workspace "Porthole" "A Docker dashboard that finds running containers and the p
         porthole -> docker "Lists containers, follows events, inspects images"
         porthole -> dockerhub "Reads tags and manifests"
         porthole -> ghcr "Reads tags and manifests"
-        porthole -> cdn "Points the browser at default icons"
+        porthole -> cdn "Points the browser at icons"
         docker -> services "Runs"
 
         # C2
         owner -> browser "Uses the dashboard"
         browser -> server "Reads the dashboard, saves entries, uploads icons" "HTTP / JSON"
         server -> browser "Signals a new dashboard revision" "Server-sent events"
-        browser -> cdn "Loads default icons" "HTTPS"
+        browser -> cdn "Loads icons and the icon library" "HTTPS"
         server -> docker "Lists containers, follows events, inspects images" "Docker Engine API over socket or TCP"
         server -> dockerhub "Reads tags and manifests" "HTTPS, registry v2 API"
         server -> ghcr "Reads tags and manifests" "HTTPS, registry v2 API"

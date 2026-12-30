@@ -1,0 +1,367 @@
+# Using Porthole
+
+[← Back to README](../README.md)
+
+- [Using the dashboard](#using-the-dashboard): tiles, settings, external links, container settings, search
+- [How to configure Porthole](#how-to-configure-porthole)
+- [Docker connections](#docker-connections)
+- [Data directory](#data-directory)
+- [Endpoint discovery](#endpoint-discovery)
+- [Version checks](#version-checks)
+- [Icons](#icons)
+- [Outbound connections](#outbound-connections)
+
+## Using the Dashboard
+
+### Tiles
+
+Each container with a web page has a tile. Click it to open the page.
+
+<img src="images/tile.png" alt="The tile of a restarting container, with its eight parts numbered" width="560">
+
+1. **Icon**, [found automatically](#icons) or chosen by you.
+2. **Update badge**, when the image has an [update](#version-checks).
+3. **Name**.
+4. **Host**, only when you group by stack.
+5. **⋮** opens the [container's settings](#container-settings).
+6. **Status dot**.
+7. **State**, only when it needs your attention.
+8. **Image and tag**, shortened from the left. Hover to see all of it.
+
+| Dot | State | Clicking the tile opens |
+| --- | --- | --- |
+| Green | none | Its page |
+| Yellow | Starting, Restarting | Its page |
+| Red | Unhealthy | Its page |
+| Grey | Stopped, Paused, or Offline when Porthole can't reach the host | Its settings |
+
+A tile also opens the settings when Porthole found several URLs and you haven't [chosen one](#choosing-what-a-tile-opens). Containers without a web page are small chips instead, and clicking one always opens its settings. Chips and stopped containers appear only when you turn them on in [Settings](#settings).
+
+### Settings
+
+Open them with the gear at the top. The layout and the **Show…** switches belong to your browser. Everything else you change is saved on the server, for everyone who uses this Porthole; there is no login, so anyone who can open it can change it.
+
+<img src="images/settings.png" alt="The dashboard's settings: hosts, grouping, which containers to show, hidden containers, and version checks" width="420">
+
+**Group containers by** sets the layout:
+
+- **Host › Stack** (the default): one section per Docker host, divided into its Compose stacks.
+- **Host**: one section per Docker host, without dividing it.
+- **Stack**: one section per stack. A stack that runs on several hosts appears once, and each tile names its host. Containers without a stack are under **Standalone**.
+
+Three switches choose which containers appear:
+
+- **Show stopped containers** (off by default): stopped ones appear with a dashed outline.
+- **Show containers without a web UI** (off by default): these appear as small chips.
+- **Show Porthole itself** (on by default).
+
+**Hidden containers** lists the ones you [hid](#hiding-containers), on every host; **Unhide** puts one back. It appears only when something is hidden.
+
+#### External Links
+
+Add pages that Porthole doesn't run, like a router or a NAS. Press **+** on the External row in **Settings**. A link has a name, an `http://` or `https://` URL, and optionally an icon and a stack. To edit or delete one, use the **⋮** menu on its tile.
+
+Links appear in their own **External** section. When you group by stack there is no such section: a link with a stack sits next to the containers of the stack with exactly that name, and the others are under **Standalone**. Porthole doesn't check that links work, which is what their chain badge means. You can have up to 500.
+
+### Container Settings
+
+To open a container's settings, use the **⋮** menu on its tile, or click its chip if it has no web UI. What you save there belongs to the source ID and the container name. It survives updating or recreating the container, but not renaming it in Docker.
+
+<img src="images/container-settings.png" alt="Pi-hole's settings: its status, the URLs its tile can open, an available update, and switches for the update badge and hiding" width="420">
+
+#### Name and Icon
+
+Click the pencil next to the name to change it; clear it to go back to the default. The default is the Docker name without the Compose project and replica number: `smh-sonarr-1` in project `smh` shows as `sonarr`.
+
+Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, JPEG or SVG of up to 1 MB. A chosen icon no longer follows [icon mappings](#icon-mappings), even if it is the same as the automatic one. To go back to the automatic icon, use the API: `PATCH /api/entries/{id}` with `{"icon": null}`.
+
+#### Choosing What a Tile Opens
+
+**Tile opens** lists the [discovered URLs](#endpoint-discovery), your custom URL and **No web UI**.
+
+- **A discovered URL** stays chosen while it exists. If it disappears, Porthole picks automatically until it returns.
+- **A custom URL** can be any `http://` or `https://` address without a user name or password. It is forgotten once you choose something else and close the dialog.
+- **No web UI** turns the tile into a small chip, which shows only when **Show containers without a web UI** is on.
+
+To go back to automatic selection, use the API: `PATCH /api/entries/{id}` with `{"endpoint": null}`.
+
+#### Update Badge
+
+Turn off **Show update badge** for containers you don't intend to update. The settings still show the new version, and checks continue.
+
+#### Hiding Containers
+
+Turn on **Hide from dashboard** to take a container off the dashboard and out of its counts. Bring it back from **Hidden containers** in [Settings](#settings). A search that finds nothing else lists the hidden containers it matches.
+
+Hiding tidies the dashboard; it isn't access control. The API still returns hidden containers.
+
+### Search
+
+Press `/` to jump to the search field and `Esc` to clear it. It searches names, images, hosts and URLs.
+
+### Changing Settings Through the API
+
+`PATCH /api/entries/{id}` changes a container's `name`, `icon`, `endpoint`, `hidden` or `showUpdateBadge`, and `null` restores the default. The ID is `container:<sourceId>:<containerName>`:
+
+```bash
+curl -X PATCH http://docker.example.com:9753/api/entries/container:local:my-app \
+  -H 'Content-Type: application/merge-patch+json' \
+  -d '{"hidden": true}'
+```
+
+The [OpenAPI specification](openapi.yml) describes every endpoint.
+
+## How to Configure Porthole
+
+Everything has a default, so Porthole starts with nothing but the Docker socket mounted. Change settings with environment variables or with a YAML file, then restart Porthole; it reads its configuration only at startup.
+
+**Environment variables** use the property name in upper case, with dots turned into underscores and hyphens removed: `porthole.registry.cache.version-max-size` becomes `PORTHOLE_REGISTRY_CACHE_VERSIONMAXSIZE`. They win over YAML.
+
+**YAML files** go in `/app/config/` inside the container:
+
+| File | Holds |
+| --- | --- |
+| `application.yml` | Any `porthole.*` property on this page, except `porthole.data.dir`: the image sets `PORTHOLE_DATA_DIR`, which wins, so change that variable instead. The one in the image only repeats the defaults for version checks, the registry and the icon CDN. |
+| `icons.yml` | [Icon mappings](#icon-mappings). Empty in the image. |
+
+Mount the whole directory or a single file:
+
+```bash
+docker run -d -p 9753:9753 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v porthole-data:/app/data \
+  -v $(pwd)/application.yml:/app/config/application.yml \
+  --name porthole \
+  ghcr.io/room-elephant/porthole:latest
+```
+
+Settings live under `porthole.docker`, `porthole.data`, `porthole.versions`, `porthole.registry`, `porthole.dashboard` and `porthole.self-container-id`.
+
+## Docker Connections
+
+Porthole reads every entry in `porthole.docker.connections` and shows their containers together. The default is one connection named `Local` on `unix:///var/run/docker.sock`.
+
+```yaml
+porthole:
+  docker:
+    connections:
+      - id: walter
+        name: Walter
+        host: unix:///var/run/docker.sock
+        published-host: docker.example.com
+      - id: mike
+        name: Mike
+        host: tcp://docker2.example.com:2375
+        published-host: docker2.example.com
+```
+
+The same as environment variables, with one index per connection:
+
+| Variable | Property | Description |
+| --- | --- | --- |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_ID` | `id` | Required and unique. Lowercase letters, digits, `_` and `-`, starting with a letter or digit. |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_NAME` | `name` | Required. The name shown on the dashboard. |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_HOST` | `host` | Required. `unix:///path/to/socket` or `tcp://hostname:port`. |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_PUBLISHEDHOST` | `published-host` | Hostname or IP for [published-port links](#published-ports), without scheme, port or path. Default `127.0.0.1`. |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_CONNECTIONTIMEOUT` | `connection-timeout` | Default `5s`. |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_RESPONSETIMEOUT` | `response-timeout` | Default `60s`. |
+
+- **Your list replaces the default one.** Give every connection its `id`, `name` and `host`, even to change only the published host. An empty list, an invalid entry or an unknown YAML property under `porthole.docker` stops Porthole from starting. A misspelled variable for an optional setting is ignored, so check its name if the setting has no effect.
+- **Keep IDs stable.** Saved container settings belong to the source ID and the container name. Changing the `name` is safe; changing the `id` starts with no settings.
+- **Remote hosts must already be reachable** from the Porthole container, through a TCP address or a mounted socket. Porthole doesn't open SSH connections (`ssh://` isn't supported) and has no TLS or credential settings, so expose a remote Docker API only on a trusted network, for example through a socket proxy.
+- **Sockets need permissions.** The image gives its user access to `/var/run/docker.sock`. For a socket mounted anywhere else, arrange access for UID `65532` yourself.
+
+### Source Monitoring
+
+Porthole watches every source in the background and answers from memory, so a slow or unreachable host never delays the page or stops Porthole from starting. It lists each source every `poll-interval`, and again within about half a second when Docker reports a container starting, stopping or changing. Hosts that block Docker's event stream, as some socket proxies do, are still listed every `poll-interval`.
+
+When a listing fails, the source becomes `DOWN` or `ERROR` and Porthole keeps retrying. Its last known containers stay on the dashboard until `snapshot-retention` has passed since the last successful listing. A listing that takes longer than the connection and response timeouts together fails with "Docker request timed out".
+
+| Property | Environment variable | Default |
+| --- | --- | --- |
+| `porthole.docker.poll-interval` | `PORTHOLE_DOCKER_POLLINTERVAL` | `30s` |
+| `porthole.docker.snapshot-retention` | `PORTHOLE_DOCKER_SNAPSHOTRETENTION` | `24h` |
+
+To watch your Docker hosts from an uptime tool, use `GET /api/sources`. It always answers 200, with each source's `id`, `name`, `status`, `error` and `lastSuccessAt`. Porthole's health endpoints (`/actuator/health`, and `/actuator/health/liveness` for the image's `HEALTHCHECK`) report only on Porthole itself.
+
+### Porthole's Own Container
+
+Porthole recognizes the container it runs in, gives it Porthole's logo, and lets you hide it with **Show Porthole itself**. It finds its container ID at startup, and logs it, from the first of these that has one: `porthole.self-container-id`, `/proc/self/mountinfo`, `/proc/self/cgroup`, or a `HOSTNAME` of 12 to 64 lowercase hex characters.
+
+Set `PORTHOLE_SELFCONTAINERID` only if that fails, typically because Compose sets `hostname:` and `/proc` doesn't show the ID. Use the full 64-character ID if Porthole reaches its own Docker host over `tcp://`: a shorter one matches only on `unix://` connections.
+
+## Data Directory
+
+Porthole keeps what users save (container settings, links and uploaded icons) in `/app/data`. **Mount a named volume or a host directory there.** Without one, Docker creates an anonymous volume that survives restarts, but `docker compose down` or `docker rm` followed by a new container starts empty.
+
+```yaml
+services:
+  porthole:
+    image: ghcr.io/room-elephant/porthole:latest
+    ports:
+      - "9753:9753"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - porthole-data:/app/data
+
+volumes:
+  porthole-data:
+```
+
+A named volume gets the right owner by itself. A host directory must be writable by UID/GID `65532`, the directory itself included, because saves replace the file; the entrypoint doesn't change the owner of your files.
+
+The directory holds:
+
+- **`state.json`**: only what users chose, such as a name, an icon or a hidden container, never what Porthole discovers. Settings of a container that is gone, or whose source you removed, are kept for when it returns.
+- **`icons/`**: uploaded icons, at most 500, each stored once however many tiles use it. One that nothing uses is removed after an hour.
+
+Porthole reads `state.json` once, at startup, and every save replaces the whole file, so stop Porthole before editing it by hand and start it afterwards. If the file is invalid or was written by a newer Porthole, Porthole doesn't start, rather than lose your settings. Never share a data directory between two running instances.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORTHOLE_DATA_DIR` | `/app/data` in the image, `data` elsewhere | Where `state.json` and `icons/` live |
+| `PORTHOLE_DATA_ICONSWEEPINTERVAL` | `15m` | How often unused uploads are looked for |
+| `PORTHOLE_DATA_UNREFERENCEDICONAGE` | `1h` | How long an unused upload is kept |
+
+## Endpoint Discovery
+
+Porthole finds the URLs a container's tile can open from two places: Traefik labels and published ports. It never requests them, so a URL being listed doesn't mean that a page answers there.
+
+When you haven't chosen one, Porthole opens:
+
+1. the Traefik URL, if there is only one, or the only one at the root path `/` if there are several;
+2. without Traefik URLs, the published port, if there is only one.
+
+If that leaves more than one possibility, clicking the tile opens the container's settings so that you can [choose](#choosing-what-a-tile-opens).
+
+### Published Ports
+
+Each published port becomes `http://<published-host>:<port>/`, using the connection's [`published-host`](#docker-connections). Set it to the address your browser should use, since the default, `127.0.0.1`, works only on the Docker host itself. Porthole never guesses it from the address you opened the dashboard with.
+
+Not every published port is a web page: a database or an HTTPS-only port is listed as an `http://` URL too. Choose another URL, a custom one, or **No web UI** for those.
+
+A stopped container keeps the URLs of the host ports it is configured with. A port that Docker picks at each start (`-p 80`, or a range such as `-p 8000-8010:80`) is only known while the container runs.
+
+### Traefik Labels
+
+Porthole reads router labels from the containers. It doesn't connect to Traefik.
+
+```yaml
+labels:
+  traefik.http.routers.app.rule: 'Host(`app.example.com`)'
+  traefik.http.routers.app.tls: 'true'
+  traefik.http.routers.files.rule: 'Host(`files.example.com`) && PathPrefix(`/dl/`)'
+  traefik.http.routers.files.tls: 'true'
+```
+
+These give `https://app.example.com/` and `https://files.example.com/dl/`.
+
+- **Rules:** one `Host` with one literal value, optionally joined with `&&` to one `Path` or `PathPrefix`. Parentheses, backticks and double quotes are fine. A rule with anything else, such as `||`, `!`, a regular expression, several hosts or another matcher, is skipped entirely.
+- **HTTPS:** used when the router has `tls=true` or any `tls.*` label, such as `tls.certresolver`, unless it also has `tls=false`. TLS that is only set on a Traefik entrypoint isn't visible in the labels, so those URLs start with `http://`.
+- **Ports:** URLs use the standard ports 80 and 443. The backend port and entrypoint names don't change them.
+- **`traefik.enable=false`** turns off Traefik URLs for a container and keeps its published ports.
+
+When a URL can't be worked out from the labels, set a custom one in the container's settings.
+
+## Version Checks
+
+Porthole compares each container's image with its registry and shows a badge when there is an update. Checks run in the background for every container, including stopped and hidden ones, and never delay the dashboard.
+
+- **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, Porthole goes through all containers every `refresh-interval`, skipping those checked less than one interval ago. **Settings → Check versions now** checks everything at once.
+- **Failures:** a failed check keeps the last known result and is tried again on a later pass. Porthole logs a warning naming the image and the reason, such as `Could not read tags of docker.io/library/nginx: Registry responded 429`, unless the registry says that the tag or repository doesn't exist.
+- **Restarts:** results are kept in memory, so a restart checks everything again.
+
+### Which Images Are Checked
+
+Public images on **Docker Hub**, **GitHub Container Registry** (`ghcr.io`) and **LinuxServer.io** (`lscr.io/linuxserver/…`, which is read from Docker Hub). No login is needed, and Porthole doesn't use Docker credentials.
+
+Not checked: private images, other registries, images pinned by digest, and images built or retagged locally.
+
+### What Counts as an Update
+
+| Update | Badge appears when | In the API |
+| --- | --- | --- |
+| Newer version | The registry has a higher version than the one running | `NEWER_VERSION` |
+| Same version, rebuilt image | The tag points to a new image that states the same version | `REBUILT` |
+| The image behind the tag was updated | The tag points to a new image whose version is unknown, lower or not comparable | `CHANGED` |
+
+**Installed version.** Taken from the first of these that has one: the `<IMAGE>_VERSION` variable (such as `MONGO_VERSION`), the `VERSION` variable, the `org.opencontainers.image.version` or `version` label, the image tag. Images inherit variables and labels from their base image, so when the tag is made of two or more numbers, a variable or label only counts if it agrees with it: `1.25.3` for `nginx:1.25`. With any other tag, such as `7` or `latest`, the first one found is used.
+
+**Higher release tags.** For an image with a numeric tag, such as `4.0.5` or `v1.25`, Porthole looks for the highest tag numbered the same way:
+
+- Only tags made of two or more numbers count, optionally after a `v`. Tags such as `1.25-alpine`, `2.0.0-beta.1` or `7` are ignored.
+- Only tags with as many numbers as yours count: `4.0.5` is compared with `4.1.5` but not with `5.14`. Tags that start with a year, such as `2021.11.18`, count only if yours does too. If a project changes how it numbers releases, change the tag by hand once.
+- The highest one wins across major versions. There is no setting to stay on one major version.
+
+**Changed images.** For any tag, `latest` included, Porthole also compares the digest behind the tag with the image you run. If it changed and there is no higher release tag, Porthole reads the version that the new image states, in its variables or labels, to tell the kinds of update apart:
+
+- A higher number is a newer version. The same number is a rebuild if the suffixes match too, ignoring build numbers (`-r1`, `-ls377`), the architecture and `+` metadata.
+- With a tag that isn't numeric, the repository must also have a tag that starts with each version, or with a shorter or more precise form of it: `1.25-alpine` confirms `1.25.3`. Otherwise the number may be the base image's, such as Ubuntu's `24.04`.
+- A version that only repeats a two-number tag, such as `1.25`, doesn't say which patch is behind it, so it doesn't count.
+
+For multi-platform images the digest covers every platform, so a change to another platform's image also shows as an update.
+
+### Version Check Settings
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORTHOLE_VERSIONS_REFRESHINTERVAL` | `1h` | Time between passes over all containers |
+| `PORTHOLE_REGISTRY_CACHE_TTL` | `1h` | How long a repository's tag list is reused. Lower it together with the refresh interval to notice releases sooner. |
+| `PORTHOLE_REGISTRY_CACHE_VERSIONMAXSIZE` | `100` | How many repositories' tag lists are kept |
+| `PORTHOLE_REGISTRY_TIMEOUT_CONNECT` | `5s` | Connection timeout for registry requests |
+| `PORTHOLE_REGISTRY_TIMEOUT_READ` | `10s` | Read timeout for a registry request, and the total time for reading one repository's tag list |
+
+To send registry requests through a proxy that you trust, change where they go. Both URLs of a registry must keep the shape of the defaults, including how they end:
+
+| Variable | Default |
+| --- | --- |
+| `PORTHOLE_REGISTRY_DOCKERHUB_REGISTRYURL` | `https://registry-1.docker.io/v2/` |
+| `PORTHOLE_REGISTRY_DOCKERHUB_AUTHURL` | `https://auth.docker.io/token?service=registry.docker.io&scope=repository:` |
+| `PORTHOLE_REGISTRY_GHCR_REGISTRYURL` | `https://ghcr.io/v2/` |
+| `PORTHOLE_REGISTRY_GHCR_AUTHURL` | `https://ghcr.io/token?service=ghcr.io&scope=repository:` |
+
+This changes only the address. It doesn't add support for another registry.
+
+## Icons
+
+A tile's icon is the first of these that applies:
+
+1. The icon [chosen in the container's settings](#name-and-icon).
+2. Porthole's own logo, for Porthole's container.
+3. The [mapping](#icon-mappings) for the image name.
+4. The [Dashboard Icons](https://dashboardicons.com) entry with the image's name.
+
+If the icon doesn't load, the tile shows Docker's logo, which always comes from `cdn.jsdelivr.net`.
+
+### Icon Mappings
+
+Map an image to another icon when its name isn't the icon's name. Put an `icons.yml` in [`/app/config/`](#how-to-configure-porthole):
+
+```yaml
+my-custom-app: react
+transmission-openvpn: transmission
+```
+
+The key is the last part of the image name, without registry, owner or tag: `transmission-openvpn` for `ghcr.io/example/transmission-openvpn:5`. The value is the name of an icon in [Dashboard Icons](https://dashboardicons.com).
+
+Three mappings are built in, and your file can override them: `mongo` → `mongodb`, `postgres` → `postgresql`, `cassandra` → `apache-cassandra`.
+
+### Icon Settings
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORTHOLE_DASHBOARD_ICONS_URL` | `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp` | Where icons are loaded from |
+| `PORTHOLE_DASHBOARD_ICONS_EXTENSION` | `.webp` | File extension of those icons |
+| `PORTHOLE_DASHBOARD_ICONS_PATH` | `/app/config/icons.yml` | Where the mappings file is |
+
+The icon picker always lists, and previews, icons from `cdn.jsdelivr.net`.
+
+## Outbound Connections
+
+Useful to know behind a firewall or without internet. Porthole works without any of them, minus the feature named.
+
+| From | To | For |
+| --- | --- | --- |
+| The Porthole container | `registry-1.docker.io`, `auth.docker.io`, `ghcr.io`, and the storage hosts these redirect to | Version checks |
+| Your browser | `cdn.jsdelivr.net` | Icons and the icon library. Uploaded icons don't need it. |
+| Your browser | `fonts.googleapis.com`, `fonts.gstatic.com` | The dashboard's fonts; it falls back to your system's |

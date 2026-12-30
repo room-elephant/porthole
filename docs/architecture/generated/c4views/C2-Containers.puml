@@ -28,7 +28,7 @@ Person(Homelabowner, "Homelab owner", $descr="Opens the services their container
 System(DockerEngines, "Docker Engines", $descr="One or more Docker daemons, each a configured source, reached by socket or TCP", $tags="Software System,External", $link="")
 System(DockerHub, "Docker Hub", $descr="Image tags and manifests", $tags="Software System,External", $link="")
 System(GitHubContainerRegistry, "GitHub Container Registry", $descr="Image tags and manifests of public packages", $tags="Software System,External", $link="")
-System(DashboardIconsonjsDelivr, "Dashboard Icons on jsDelivr", $descr="The default service icons", $tags="Software System,External", $link="")
+System(DashboardIconsonjsDelivr, "Dashboard Icons on jsDelivr", $descr="Service icons and the library to choose them from", $tags="Software System,External", $link="")
 
 System_Boundary("Porthole_boundary", "Porthole", $tags="Software System") {
   ContainerDb(Porthole.Datadirectory, "Data directory", $techn="Local filesystem, PORTHOLE_DATA_DIR", $descr="state.json with every saved entry, and the uploaded icon files", $tags="Container,Database", $link="")
@@ -40,7 +40,7 @@ System_Boundary("Porthole_boundary", "Porthole", $tags="Software System") {
 Rel(Homelabowner, Porthole.Browserapplication, "Uses the dashboard", $techn="", $tags="Relationship", $link="")
 Rel(Porthole.Browserapplication, Porthole.Applicationserver, "Reads the dashboard, saves entries, uploads icons", $techn="HTTP / JSON", $tags="Relationship", $link="")
 Rel(Porthole.Applicationserver, Porthole.Browserapplication, "Signals a new dashboard revision", $techn="Server-sent events", $tags="Relationship", $link="")
-Rel(Porthole.Browserapplication, DashboardIconsonjsDelivr, "Loads default icons", $techn="HTTPS", $tags="Relationship", $link="")
+Rel(Porthole.Browserapplication, DashboardIconsonjsDelivr, "Loads icons and the icon library", $techn="HTTPS", $tags="Relationship", $link="")
 Rel(Porthole.Applicationserver, DockerEngines, "Lists containers, follows events, inspects images", $techn="Docker Engine API over socket or TCP", $tags="Relationship", $link="")
 Rel(Porthole.Applicationserver, DockerHub, "Reads tags and manifests", $techn="HTTPS, registry v2 API", $tags="Relationship", $link="")
 Rel(Porthole.Applicationserver, GitHubContainerRegistry, "Reads tags and manifests", $techn="HTTPS, registry v2 API", $tags="Relationship", $link="")

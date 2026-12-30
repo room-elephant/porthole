@@ -8,115 +8,80 @@
 
 ![Porthole Screenshot](docs/images/screenshot.png)
 
-Porthole serves as the ultimate shortcut page for your self-hosted Docker environment, automatically detecting running applications, their published ports, and Traefik URLs. It centralizes all your services into one beautiful dashboard, ensuring you never have to memorize a port number again.
+Porthole is the shortcut page for your self-hosted Docker environment. It finds your running applications, their published ports and their Traefik URLs, gives each one an icon, and puts them all in one dashboard, so you never have to memorize a port number again.
 
 For a short overview, see the [Porthole page](https://roomelephant.com/projects/porthole/) on roomelephant.com.
 
-It resolves container icons automatically 
-
 ## Features
 
-- 🕵️‍♂️ **Auto-Discovery**: Lists running containers with published-port or Traefik endpoints, including services without published ports.
-- 🎨 **Automated Icons**: Maps container image names to icons using [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons).
-- 🔄 **Update Detection**: Checks Docker Hub, LinuxServer.io (`lscr.io`) and public GitHub Container Registry images for newer versions and digest changes.
-- 🖥️ **Multiple Docker Hosts**: Fetches configured Docker connections together and separates hosts and Compose projects in the dashboard.
+- 🕵️‍♂️ **Auto-Discovery**: Finds running containers and the URLs they serve, from published ports and Traefik labels. The dashboard follows changes as they happen.
+- 🖥️ **Multiple Docker Hosts**: Shows several Docker hosts together, grouped by host, by Compose stack, or both.
+- 🔄 **Update Detection**: Checks Docker Hub, LinuxServer.io (`lscr.io`) and public GitHub Container Registry images for newer versions and rebuilt images.
+- 🎨 **Automatic Icons**: Matches images to [Dashboard Icons](https://dashboardicons.com). Choose another one, or upload your own.
+- 🚦 **Status Indicators**: Shows each container's state and health: green for running, yellow for starting, red for unhealthy, grey for stopped.
 - 🔗 **External Links**: Add your own pages, like a router or a NAS, next to your containers.
-- ⚙️ **Per-Container Settings**: Choose a service URL and an icon, from the library or your own upload, and configure update checking for each container.
-- 🚦 **Status Indicators**: Shows container health with color-coded semaphore (green/yellow/red).
-- 🐳 **Docker Native**: Runs as a single, lightweight Docker container.
-- 🛠 **Customizable**: Override icon mappings via a simple YAML configuration.
-
-## Service URLs
-
-Porthole discovers full URLs from Docker published ports and literal Traefik HTTP router labels. Clicking a tile prefers Traefik; when several Traefik URLs exist, a unique root route wins. Ambiguous choices open settings. A saved URL choice takes precedence and is remembered by endpoint ID.
-
-The gear icon groups candidates under **Traefik URLs**, **Published Ports**, and any additional provider sections. Published ports use each connection’s `published-host`; connections fall back to `127.0.0.1` when `published-host` is omitted. See [endpoint configuration and rule support](docs/CONFIGURATION.md#endpoint-discovery).
+- ⚙️ **Per-Container Settings**: Rename a container, choose what its tile opens, turn off its update badge, or hide it. Settings are saved on the server and shared by every browser.
+- 🐳 **Docker Native**: Runs as a single, lightweight container for `amd64` and `arm64`.
 
 ## Quick Start
 
-### Docker run — one host
-
-Replace `docker.example.com` with your Docker host's IP address or hostname:
+### Docker run — try it on this machine
 
 ```bash
 docker run -d \
   -p 9753:9753 \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  -e PORTHOLE_DOCKER_CONNECTIONS_0_ID=local \
-  -e PORTHOLE_DOCKER_CONNECTIONS_0_NAME=Local \
-  -e PORTHOLE_DOCKER_CONNECTIONS_0_HOST=unix:///var/run/docker.sock \
-  -e PORTHOLE_DOCKER_CONNECTIONS_0_PUBLISHEDHOST=docker.example.com \
+  -v porthole-data:/app/data \
   --name porthole \
   ghcr.io/room-elephant/porthole:latest
 ```
 
-Open `http://docker.example.com:9753`. Published-port links use the configured host address.
+Open `http://localhost:9753`. Links to published ports point to `127.0.0.1`, so they work only on this machine. To open Porthole from other devices, use Docker Compose below.
 
-### Docker Compose — two hosts
+### Docker Compose — keep it running
 
-Create a `compose.yml` to discover containers on the local Docker host and a second host.
-Replace `docker.example.com` and `docker2.example.com` with their respective addresses:
+Create a `compose.yml`, replacing `docker.example.com` with your Docker host's IP address or hostname. To show a second Docker host too, uncomment its four lines and set its address:
 
 ```yaml
 services:
   porthole:
     image: ghcr.io/room-elephant/porthole:latest
+    restart: unless-stopped
     ports:
       - "9753:9753"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - porthole-data:/app/data
     environment:
       PORTHOLE_DOCKER_CONNECTIONS_0_ID: local
       PORTHOLE_DOCKER_CONNECTIONS_0_NAME: Local
       PORTHOLE_DOCKER_CONNECTIONS_0_HOST: unix:///var/run/docker.sock
       PORTHOLE_DOCKER_CONNECTIONS_0_PUBLISHEDHOST: docker.example.com
-      PORTHOLE_DOCKER_CONNECTIONS_1_ID: remote
-      PORTHOLE_DOCKER_CONNECTIONS_1_NAME: Remote
-      PORTHOLE_DOCKER_CONNECTIONS_1_HOST: tcp://docker2.example.com:2375
-      PORTHOLE_DOCKER_CONNECTIONS_1_PUBLISHEDHOST: docker2.example.com
+      # PORTHOLE_DOCKER_CONNECTIONS_1_ID: remote
+      # PORTHOLE_DOCKER_CONNECTIONS_1_NAME: Remote
+      # PORTHOLE_DOCKER_CONNECTIONS_1_HOST: tcp://docker2.example.com:2375
+      # PORTHOLE_DOCKER_CONNECTIONS_1_PUBLISHEDHOST: docker2.example.com
+
+volumes:
+  porthole-data:
 ```
 
-The second host's Docker API must already be reachable from Porthole at the configured
-TCP address. See [Docker connections](docs/CONFIGURATION.md#docker-connections) for
-connection requirements and alternatives.
+Start it and open `http://docker.example.com:9753`. Your settings are saved in the `porthole-data` volume.
 
-```bash
-docker compose up -d
-```
+Porthole must be able to reach a second host's Docker API at the address you set; expose it only on a network you trust. See [Docker connections](docs/USING_PORTHOLE.md#docker-connections) for the details.
 
-Open `http://docker.example.com:9753`. Both hosts appear in the dashboard, with
-published-port links using each host's configured address. Each connection requires
-its own `ID`, `NAME`, and `HOST`; a configured list replaces the default connection.
-
-## Configuration
-
-**Custom Icons**: Create an `icons.yml` file to map container images to [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) slugs:
-
-```yaml
-my-custom-app: react
-postgres: postgresql
-```
-
-Mount the entire config directory or individual files:
-
-```bash
-docker run -d -p 9753:9753 \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -v $(pwd)/config:/app/config \
-  --name porthole \
-  ghcr.io/room-elephant/porthole:latest
-```
-
-See [Configuration Guide](docs/CONFIGURATION.md) for all options.
+> [!NOTE]
+> Porthole has no login of its own, so put it behind an authenticating proxy if you want one.
 
 ## Documentation
 
 | Guide | Description |
 |-------|-------------|
-| [Configuration](docs/CONFIGURATION.md) | Customize icons, Docker host, registry settings, and more |
-| [Development](docs/DEVELOPMENT.md) | Build from source, run tests, and contribute |
-| [OpenAPI specification](docs/openapi.yml) | Generated REST API paths, parameters, and response schemas |
+| [Using Porthole](docs/USING_PORTHOLE.md) | Every setting, how URLs and updates are found, and what the dashboard can do |
+| [Development](docs/DEVELOPMENT.md) | Run it locally, test it, build it and contribute |
+| [Architecture](docs/ARCHITECTURE.md) | How it works, with diagrams |
+| [OpenAPI specification](docs/openapi.yml) | The REST API |
 
 ## License
 
-MIT
+[MIT](LICENSE)

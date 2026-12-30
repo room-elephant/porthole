@@ -21,7 +21,7 @@
 fleet       = component "Fleet"            "Configured sources, one SourceMonitor each polling and following events, snapshots kept in memory; GET /api/sources" "Java; docker-java adapter"          "pkg:fleet.**"
 endpoints   = component "Endpoints"        "Traefik and published-port providers, candidates and automatic selection"                                         "Java"                              "pkg:endpoints.**"
 versions    = component "Versions"         "Background version checks from snapshots, their cache, and the Docker Hub and GHCR clients; POST /api/version-checks" "Java; registry v2 HTTP clients"   "pkg:versions.**"
-entries     = component "Entries"          "Saved names, icons, endpoint choices and links, state.json and uploaded icons; /api/icons"                         "Java; JSON file store"             "pkg:entries.**"
+entries     = component "Entries"          "What users save about containers and links, state.json and uploaded icons; /api/icons"                              "Java; JSON file store"             "pkg:entries.**"
 dashboard   = component "Dashboard"        "Projects snapshots, entries and versions into the dashboard, counts revisions; /api/dashboard, /api/events, /api/entries" "Java; Spring MVC, SSE"     "pkg:dashboard.**"
 shared      = component "Shared rules"     "Hosts, HTTP URLs, atomic files, image references and the exception handler"                                       "Java"                              "pkg:shared.**"
 nativehints = component "Native hints"     "Reflection hints for library types the native-image agent cannot observe"                                         "Spring AOT"                        "pkg:nativehints.**"
