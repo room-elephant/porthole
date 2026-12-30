@@ -23,7 +23,7 @@ To check the coverage gates in `pom.xml`, run `mvn verify`.
 
 ### Integration tests
 
-The tests in `src/test/java/com/roomelephant/porthole/it` run the packaged application from the `porthole-jvm:latest` image, so rebuild it whenever server code changes:
+The tests in `src/test/java/com/roomelephant/porthole/it` run the packaged application in a container and use it from outside, reading the API as JSON. They use the `porthole-jvm:latest` image, so rebuild it whenever server code changes:
 
 ```bash
 make -C .. server-it   # package the server, rebuild the image and run the tests
@@ -38,7 +38,18 @@ To run the same tests against another image, such as one with the [native execut
 make it MVN='mvn -Dporthole.it.image=porthole:native'
 ```
 
-See [Integration Tests](../docs/ARCHITECTURE.md#integration-tests) for how they are organized. The release runs them against the native image on both architectures.
+The release does this with the native image, on both architectures.
+
+A test picks its application by what it needs:
+
+| Base | Application |
+|---|---|
+| `SharedPortholeTestBase` | One for all its tests, reading the local Docker engine. Tests undo what they save. |
+| `FakeDockerPorthole` | One per class, reading a fake Docker server |
+| `IntegrationTestBase` | One per test, with WireMock as the registry, for tests that restart it, need other settings or stub the registry |
+| `ContainerAwareIntegrationTestBase` | As above, and starts real containers to discover |
+
+`PortholeContainer` starts the image, and `DashboardView` reads the dashboard's JSON. The tests check behavior, not package layout, so they survive refactors. A package change reaches them only through `it/infra/` and the few production types they import: `VersionInfo`, `UpdateKind` and `ImageReference`.
 
 ## Build
 
@@ -83,6 +94,13 @@ The file stays when you switch branches, so record again before relying on a bui
 If a native build fails on a class that the integration tests don't reach, register it in `nativehints/DockerNativeHints` with `RuntimeHints` or `@RegisterReflectionForBinding`. Don't edit the generated file.
 
 New integration tests are recorded by default. Mark one `@NoNewHints` only if it starts its own application and comparing recordings shows that it adds nothing.
+
+### How recording works
+
+- **Where:** `native-hints.yml` records on `ubuntu-24.04` with a fixed Docker version. The GraalVM versions in `docker/Dockerfile.jvm` and `NativeHintsMerger` are fixed too, and change together. One `amd64` recording serves both architectures.
+- **What:** the Maven profile `generate-native-hints` runs the integration tests, except those marked `@NoNewHints`. `PortholeContainer` attaches the agent to every application it starts, each with its own directory under `target/native-hints/`.
+- **Merging:** after the tests pass, `NativeHintsMerger` checks that every application wrote its metadata and released its `.lock`, merges them with GraalVM's `native-image-configure`, and only then replaces the file. Failed tests, a missing recording or a lock leave the old file alone.
+- **`Previous native hint recordings are still locked`** means that an agent of an earlier run may still be writing. Stop its container before deleting `target/native-hints/`.
 
 ## IntelliJ IDEA
 

@@ -11,7 +11,6 @@ Porthole is one application: a Spring Boot server that also serves the React cli
 - [API endpoints](#api-endpoints)
 - [Build process](#build-process) and [native image hints](#native-image-hints)
 - [Docker runtime design](#docker-runtime-design)
-- [Integration tests](#integration-tests)
 - [CI/CD pipelines](#cicd-pipelines)
 
 ```
@@ -250,8 +249,6 @@ At DEBUG, `DashboardChanges` logs each revision with its cause, for example `Das
 
 ## Client
 
-`client/src/` holds `App.jsx`, `api.js` (API and icon library requests), `components/`, `hooks/` (queries, saves and browser state) and `utils/` (pure functions, and the expired-login check in `session.js`).
-
 **Reading.** `useDashboard` keeps one React Query entry, `['dashboard']`. `splitDashboard` turns the response into container and link views, `isShown` applies the toggles and hiding, and `buildSections` applies the host filter, the search and the grouping. `App` renders the sections.
 
 **Staying current.** `useDashboardEvents` refetches when an event's revision differs from the cached one, which also covers reconnecting after a restart. If the browser gives up on the stream, it is reopened after 30 seconds. The dashboard is also polled every 5 minutes, so a lost stream only delays changes.
@@ -305,14 +302,7 @@ It has its own directory, `porthole-agent`, so that Spring's AOT metadata, gener
 
 `DockerNativeHints` registers by hand the Docker SDK types that Jackson uses reflectively and the agent can't observe, because no test creates them.
 
-See the [server README](../server/README.md#native-image-hints) for the commands.
-
-### How recording works
-
-- **Where:** `native-hints.yml` records on `ubuntu-24.04` with a fixed Docker version, because that version decides which API fields the application reads. The GraalVM versions in `docker/Dockerfile.jvm` and `NativeHintsMerger` are fixed too, and change together. One `amd64` recording serves both architectures.
-- **What:** the Maven profile `generate-native-hints` runs the integration tests, except those marked `@NoNewHints`. `PortholeContainer` attaches the agent to every application it starts, each with its own directory under `server/target/native-hints/`.
-- **Merging:** after the tests pass, `NativeHintsMerger` checks that every application wrote its metadata and released its `.lock`, merges them with GraalVM's `native-image-configure`, and only then replaces the file. Failed tests, a missing recording or a lock leave the old file alone.
-- **`Previous native hint recordings are still locked`** means that an agent of an earlier run may still be writing. Stop its container before deleting `server/target/native-hints/`.
+See the [server README](../server/README.md#native-image-hints) for how to record them.
 
 ## Docker Runtime Design
 
@@ -333,37 +323,6 @@ No privileged group is baked into the image. Other mounted sockets, and the owne
 > [!NOTE]
 > Access to `/var/run/docker.sock` is effectively control over the host's Docker daemon, whichever user the application runs as.
 
-### JVM Image
-
-`docker/Dockerfile.jvm` runs the JAR, for integration tests and local use. The tests start it about 40 times, so it is built for fast startup: a training run during the image build records an [AOT cache](https://openjdk.org/jeps/514), and the application runs with the C1 compiler only. Both are set in `JDK_JAVA_OPTIONS`. Hint recording clears that variable, because the agent doesn't see classes that come from the cache, and runs the single JAR instead of the unpacked application, which starts twice as fast with the agent attached.
-
-## Integration Tests
-
-The tests under `server/src/test/java/com/roomelephant/porthole/it` run the packaged application in a container and use it from outside, reading the API as JSON. They test behavior, not package layout, so they survive refactors. A package change reaches them only through `it/infra/` and the few production types they import: `VersionInfo`, `UpdateKind` and `ImageReference`. See [the server README](../server/README.md#test) for how to run them.
-
-A test picks its application by what it needs:
-
-| Base | Application |
-|---|---|
-| `SharedPortholeTestBase` | One for all its tests, reading the local Docker engine. Tests undo what they save. |
-| `FakeDockerPorthole` | One per class, reading a fake Docker server |
-| `IntegrationTestBase` | One per test, with WireMock as the registry, for tests that restart it, need other settings or stub the registry |
-| `ContainerAwareIntegrationTestBase` | As above, and starts real containers to discover |
-
-`PortholeContainer` starts the image, and `DashboardView` reads the dashboard's JSON.
-
-### JVM vs Native Integration Tests
-
-The same tests run twice, and neither run replaces the other:
-
-| | CI (`reusable-server.yml`) | Release (`native-it` job) |
-|---|---|---|
-| **Runtime** | JAR (`docker/Dockerfile.jvm`) | Native binary (`docker/Dockerfile`), on both architectures |
-| **Trigger** | PRs and pushes to `main` that touch the server | Every release tag |
-| **Catches** | Logic and API bugs, fast | Missing hints and other AOT failures |
-
-A feature can pass on the JVM and still fail in native: a class that isn't registered for reflection simply isn't there at runtime.
-
 ## CI/CD Pipelines
 
 ### CI Workflow
@@ -383,7 +342,7 @@ Each runs on PRs and on pushes to `main` that touch its paths:
 1. **server-check, client-check, docker-check:** the same checks as CI.
 2. **native-hints:** records the hints from the tagged code, in parallel with the checks. `native-hints.yml` can also be started by hand; run it on `main` before tagging to find a failing recording early.
 3. **build-binary** *(amd64, arm64)*: compiles the native executable from the client artifact and the recorded hints.
-4. **native-it** *(amd64, arm64)*: builds the production image and runs every integration test against it. A failure stops the release.
+4. **native-it** *(amd64, arm64)*: builds the production image and runs every integration test against it. CI runs the same tests on the JVM, which can't catch a class missing from the [native hints](#native-image-hints). A failure stops the release.
 5. **push-image** *(amd64, arm64)*: pushes each architecture's image to GHCR.
 6. **manifest:** combines them under the version tag, and `latest` for stable releases, and creates the GitHub Release with the binaries and their hints attached.
 

@@ -18,6 +18,12 @@ make jvm-image   # porthole-jvm:latest, from the JAR in server/target
 
 Package the server first, with `make -C ../server package`, or `make -C .. bundle` to include the dashboard. To build the production image, see [Docker Image](../docs/DEVELOPMENT.md#docker-image).
 
+### How the JVM image starts fast
+
+The integration tests start it about 40 times, so a training run during the image build records an [AOT cache](https://openjdk.org/jeps/514), and the application runs with the C1 compiler only. Both are set in `JDK_JAVA_OPTIONS`.
+
+Recording native hints clears that variable, because the agent doesn't see classes that come from the cache. It also runs the single JAR instead of the unpacked application, which starts twice as fast with the agent attached.
+
 ## Test the Entrypoint
 
 ```bash
