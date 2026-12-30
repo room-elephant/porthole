@@ -331,7 +331,15 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
                             .map(Map.Entry::getKey)
                             .toList())
                     .containsExactlyInAnyOrder(
-                            "sourceId", "name", "defaultName", "image", "state", "status", "self", "version");
+                            "sourceId",
+                            "name",
+                            "defaultName",
+                            "image",
+                            "state",
+                            "status",
+                            "self",
+                            "version",
+                            "showUpdateBadge");
             assertThat(entry.path("hasWebUi").isBoolean()).isTrue();
             long selected = entry.path("endpoints")
                     .valueStream()

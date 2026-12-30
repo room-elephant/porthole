@@ -114,7 +114,12 @@ public record EntryResponse(
             boolean self,
 
             @Schema(description = "Cached version check result; null until checked", nullable = true) @Nullable
-            VersionInfo version) {
+            VersionInfo version,
+
+            @Schema(
+                    description = "Whether the user wants a badge for an update. Only affects the badge: version always"
+                            + " reports the update.")
+            boolean showUpdateBadge) {
         static ContainerResponse from(ContainerFacts facts) {
             return new ContainerResponse(
                     facts.sourceId(),
@@ -124,7 +129,8 @@ public record EntryResponse(
                     facts.state(),
                     facts.status(),
                     facts.self(),
-                    facts.version());
+                    facts.version(),
+                    facts.showUpdateBadge());
         }
     }
 }
