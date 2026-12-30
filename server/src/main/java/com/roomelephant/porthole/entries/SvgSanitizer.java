@@ -13,6 +13,7 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Rebuilds an uploaded SVG from an allowlist, so only known drawing elements and attributes reach the disk. Anything
@@ -285,7 +286,7 @@ public final class SvgSanitizer {
         boolean hrefWritten = false;
         for (int i = 0; i < reader.getAttributeCount(); i++) {
             String name = reader.getAttributeLocalName(i);
-            String namespace = reader.getAttributeNamespace(i);
+            @Nullable String namespace = reader.getAttributeNamespace(i);
             String value = reader.getAttributeValue(i);
             if (isHref(name, namespace)) {
                 if (!hrefWritten && isSafeHref(element, value)) {
@@ -300,11 +301,11 @@ public final class SvgSanitizer {
         }
     }
 
-    private static boolean isHref(String name, String namespace) {
+    private static boolean isHref(String name, @Nullable String namespace) {
         return HREF.equals(name) && (isPlain(namespace) || XLINK_NAMESPACE.equals(namespace));
     }
 
-    private static boolean isPlain(String namespace) {
+    private static boolean isPlain(@Nullable String namespace) {
         return namespace == null || namespace.isEmpty();
     }
 

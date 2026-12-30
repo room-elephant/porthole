@@ -253,15 +253,10 @@ class VersionObservationTest {
 
     @Test
     void missingIdentityCannotCarryEvidence() {
-        when(registry.listTags(IMAGE))
-                .thenReturn(
-                        new RegistryLookup.Available<>(new TagCatalogue(List.of("2.0"))),
-                        new RegistryLookup.Unavailable<>("offline"));
-        when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true), unavailable());
+        when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("2.0"))));
+        when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true));
         var first = service.resolve(KEY, null);
         when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection("nginx:1.0", null, List.of(), Map.of()));
-        when(docker.inspectImage("local", null))
-                .thenReturn(new ImageInspection(List.of("nginx@" + A), "linux", "arm64", List.of(), Map.of()));
         assertNull(service.resolve(KEY, first).toVersionInfo().update());
     }
 

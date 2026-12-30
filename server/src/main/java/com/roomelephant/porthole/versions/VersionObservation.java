@@ -26,8 +26,8 @@ public record VersionObservation(
         installedDigests = List.copyOf(installedDigests);
     }
 
-    boolean belongsTo(@Nullable String reference, @Nullable String id) {
-        return id != null && !id.isBlank() && id.equals(imageId) && Objects.equals(reference, image);
+    boolean belongsTo(@Nullable String reference, String id) {
+        return !id.isBlank() && id.equals(imageId) && Objects.equals(reference, image);
     }
 
     VersionObservation withReplacement(ImageMetadata metadata) {
