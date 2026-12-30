@@ -87,8 +87,7 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
         startPorthole();
         try {
             assertThat(entered.await(20, TimeUnit.SECONDS)).isTrue();
-            var response = new org.springframework.web.client.RestTemplate()
-                    .postForEntity(porthole.baseUrl() + "/api/version-checks", null, String.class);
+            var response = postVersionCheck();
             assertThat(response.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.ACCEPTED);
             ContainerView container = listedFixture();
             assertThat(container.version()).isNull();
@@ -106,8 +105,7 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
                 .withEnv("PORTHOLE_REGISTRY_CACHE_VERSIONMAXSIZE", "1000");
         assertThat(fetchCachedVersion(fixture.getContainerId()).latestVersion()).isEqualTo("2.0.0");
         wireMockClient().stubFor(get(urlEqualTo(TAGS)).atPriority(1).willReturn(okJson("{\"tags\":[\"3.0.0\"]}")));
-        var response = new org.springframework.web.client.RestTemplate()
-                .postForEntity(porthole.baseUrl() + "/api/version-checks", null, String.class);
+        var response = postVersionCheck();
         assertThat(response.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.ACCEPTED);
         await().atMost(Duration.ofSeconds(10))
                 .untilAsserted(() ->
@@ -141,5 +139,13 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
                 .filter(c -> c.name().equals(name))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    private org.springframework.http.ResponseEntity<Void> postVersionCheck() {
+        return org.springframework.web.client.RestClient.create()
+                .post()
+                .uri(porthole.baseUrl() + "/api/version-checks")
+                .retrieve()
+                .toBodilessEntity();
     }
 }

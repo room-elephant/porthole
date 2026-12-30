@@ -11,9 +11,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.*;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -27,7 +26,7 @@ class LinkEntriesIT {
     /** The shared app, unless the test starts its own. */
     private FakeDockerPorthole porthole;
 
-    private final RestTemplate http = new RestTemplate(new JdkClientHttpRequestFactory());
+    private final RestClient http = RestClient.create();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @BeforeAll
@@ -49,24 +48,27 @@ class LinkEntriesIT {
     void removeLinks() {
         if (porthole != shared) porthole.close();
         porthole = shared;
-        for (JsonNode link : links())
-            http.delete(url("/api/entries/" + link.path("id").asString()));
+        for (JsonNode link : links()) delete(link.path("id").asString());
     }
 
     private String url(String path) {
         return porthole.url() + path;
     }
 
-    private static HttpEntity<Object> body(Object body, MediaType type) {
-        var headers = new HttpHeaders();
-        headers.setContentType(type);
-        return new HttpEntity<>(body, headers);
+    private ResponseEntity<String> post(String path, Object body, MediaType type) {
+        return http.post()
+                .uri(url(path))
+                .contentType(type)
+                .body(body)
+                .retrieve()
+                .toEntity(String.class);
     }
 
     /** The link entries, in the shape the old links list had. */
     private JsonNode links() {
         var links = mapper.createArrayNode();
-        for (JsonNode entry : mapper.readTree(http.getForObject(url("/api/dashboard"), String.class))
+        for (JsonNode entry : mapper.readTree(
+                        http.get().uri(url("/api/dashboard")).retrieve().body(String.class))
                 .path("entries")) {
             if (!entry.path("kind").asString().equals("link")) continue;
             var link = links.addObject();
@@ -80,17 +82,26 @@ class LinkEntriesIT {
     }
 
     private String create() {
-        var response = http.postForEntity(url("/api/entries"), body(ROUTER, MediaType.APPLICATION_JSON), String.class);
+        var response = post("/api/entries", ROUTER, MediaType.APPLICATION_JSON);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         return mapper.readTree(response.getBody()).path("id").asString();
     }
 
     private ResponseEntity<String> patch(String id, String patch) {
-        return http.exchange(url("/api/entries/" + id), HttpMethod.PATCH, body(patch, MERGE_PATCH), String.class);
+        return http.patch()
+                .uri(url("/api/entries/" + id))
+                .contentType(MERGE_PATCH)
+                .body(patch)
+                .retrieve()
+                .toEntity(String.class);
+    }
+
+    private void delete(String id) {
+        http.delete().uri(url("/api/entries/" + id)).retrieve().toBodilessEntity();
     }
 
     private String upload() {
-        var response = http.postForEntity(url("/api/icons"), body(PNG, MediaType.IMAGE_PNG), String.class);
+        var response = post("/api/icons", PNG, MediaType.IMAGE_PNG);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         return mapper.readTree(response.getBody()).path("id").asString();
     }
@@ -115,7 +126,7 @@ class LinkEntriesIT {
         assertThat(links().get(0).path("url").asString()).isEqualTo("https://gw/");
         assertThat(links().get(0).path("stack").isNull()).isTrue();
 
-        http.delete(url("/api/entries/" + id));
+        delete(id);
         assertThat(links()).isEmpty();
     }
 
@@ -124,7 +135,7 @@ class LinkEntriesIT {
         String icon = upload();
         String request = "{\"name\":\"NAS\",\"url\":\"http://nas/\",\"icon\":{\"upload\":\"" + icon + "\"}}";
 
-        http.postForEntity(url("/api/entries"), body(request, MediaType.APPLICATION_JSON), String.class);
+        post("/api/entries", request, MediaType.APPLICATION_JSON);
 
         assertThat(links().get(0).path("iconUrl").asString()).isEqualTo("/api/icons/" + icon);
     }
@@ -133,8 +144,7 @@ class LinkEntriesIT {
     void rejectsJavascriptUrl() {
         String request = "{\"name\":\"Bad\",\"url\":\"javascript:alert(1)\"}";
 
-        assertThatThrownBy(() -> http.postForEntity(
-                        url("/api/entries"), body(request, MediaType.APPLICATION_JSON), String.class))
+        assertThatThrownBy(() -> post("/api/entries", request, MediaType.APPLICATION_JSON))
                 .isInstanceOf(HttpClientErrorException.BadRequest.class);
 
         assertThat(links()).isEmpty();
@@ -154,15 +164,14 @@ class LinkEntriesIT {
     void unknownLinkIs404() {
         String missing = "link:0123456789abcdef0123456789abcdef";
 
-        assertThatThrownBy(() -> http.delete(url("/api/entries/" + missing)))
-                .isInstanceOf(HttpClientErrorException.NotFound.class);
+        assertThatThrownBy(() -> delete(missing)).isInstanceOf(HttpClientErrorException.NotFound.class);
         assertThatThrownBy(() -> patch(missing, "{\"name\":\"x\"}"))
                 .isInstanceOf(HttpClientErrorException.NotFound.class);
     }
 
     @Test
     void containerEntriesCannotBeDeleted() {
-        assertThatThrownBy(() -> http.delete(url("/api/entries/container:walker:app")))
+        assertThatThrownBy(() -> delete("container:walker:app"))
                 .isInstanceOfSatisfying(HttpClientErrorException.class, error -> {
                     assertThat(error.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
                     assertThat(error.getResponseHeaders().getFirst("Allow")).isEqualTo("PATCH");
@@ -180,7 +189,7 @@ class LinkEntriesIT {
         patch(id, "{\"icon\":{\"upload\":\"" + icon + "\"}}");
         String iconUrl = links().get(0).path("iconUrl").asString();
         assertThat(iconUrl).isEqualTo("/api/icons/" + icon).matches("/api/icons/[0-9a-f]{64}\\.png");
-        var image = http.getForEntity(url(iconUrl), byte[].class);
+        var image = http.get().uri(url(iconUrl)).retrieve().toEntity(byte[].class);
         assertThat(image.getBody()).isEqualTo(PNG);
         assertThat(image.getHeaders().getContentType()).isEqualTo(MediaType.IMAGE_PNG);
 
@@ -203,7 +212,8 @@ class LinkEntriesIT {
     void linksDontAppearAsSources() {
         create();
 
-        JsonNode inventory = mapper.readTree(http.getForObject(url("/api/dashboard"), String.class));
+        JsonNode inventory =
+                mapper.readTree(http.get().uri(url("/api/dashboard")).retrieve().body(String.class));
 
         assertThat(inventory.path("sources")).hasSize(1);
         assertThat(inventory.path("sources").get(0).path("id").asString()).isEqualTo("walker");

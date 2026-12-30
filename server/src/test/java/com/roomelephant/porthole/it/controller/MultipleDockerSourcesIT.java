@@ -19,12 +19,12 @@ import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 class MultipleDockerSourcesIT {
     private WireMockServer walker, mike, registry;
     private PortholeContainer app;
-    private final RestTemplate http = new RestTemplate();
+    private final RestClient http = RestClient.create();
     private static final String A = "sha256:" + "a".repeat(64), B = "sha256:" + "b".repeat(64);
     private static final String LIST = "/(?:v[0-9.]+/)?containers/json";
 
@@ -85,7 +85,8 @@ class MultipleDockerSourcesIT {
     }
 
     private DashboardView inventory() {
-        return DashboardView.parse(http.getForObject(app.baseUrl() + DashboardView.PATH, String.class));
+        return DashboardView.parse(
+                http.get().uri(app.baseUrl() + DashboardView.PATH).retrieve().body(String.class));
     }
 
     @AfterEach
@@ -145,7 +146,7 @@ class MultipleDockerSourcesIT {
         registry.stubFor(get(urlEqualTo("/storage/config"))
                 .willReturn(okJson("{\"config\":{\"Env\":[\"NGINX_VERSION=" + replacement + "\"]}}")));
 
-        http.postForEntity(app.baseUrl() + "/api/version-checks", null, String.class);
+        http.post().uri(app.baseUrl() + "/api/version-checks").retrieve().toBodilessEntity();
 
         await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
             registry.verify(moreThanOrExactly(1), getRequestedFor(urlEqualTo("/v2/library/nginx/blobs/" + config)));

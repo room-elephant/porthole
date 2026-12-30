@@ -17,12 +17,9 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -34,7 +31,7 @@ class LiveUpdatesIT {
 
     private Thread reader;
     private final BlockingQueue<String> lines = new LinkedBlockingQueue<>();
-    private final RestTemplate http = new RestTemplate(new JdkClientHttpRequestFactory());
+    private final RestClient http = RestClient.create();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @BeforeAll
@@ -57,7 +54,7 @@ class LiveUpdatesIT {
     }
 
     private JsonNode dashboard() {
-        return mapper.readTree(http.getForObject(url("/api/dashboard"), String.class));
+        return mapper.readTree(http.get().uri(url("/api/dashboard")).retrieve().body(String.class));
     }
 
     /** Opens the stream and copies its lines to {@link #lines} on a background thread. */
@@ -112,9 +109,12 @@ class LiveUpdatesIT {
         long opened = nextRevision(Duration.ofSeconds(5));
         await().atMost(Duration.ofSeconds(5)).until(() -> lines.contains("retry:5000"));
 
-        var headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        assertThat(http.postForEntity(url("/api/entries"), new HttpEntity<>(ROUTER, headers), String.class)
+        assertThat(http.post()
+                        .uri(url("/api/entries"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(ROUTER)
+                        .retrieve()
+                        .toBodilessEntity()
                         .getStatusCode())
                 .isEqualTo(HttpStatus.CREATED);
 
@@ -128,7 +128,10 @@ class LiveUpdatesIT {
         assertThat(dashboard().path("versionChecks").path("lastCompletedAt").isNull())
                 .isTrue();
 
-        assertThat(http.postForEntity(url("/api/version-checks"), null, String.class)
+        assertThat(http.post()
+                        .uri(url("/api/version-checks"))
+                        .retrieve()
+                        .toBodilessEntity()
                         .getStatusCode())
                 .isEqualTo(HttpStatus.ACCEPTED);
 

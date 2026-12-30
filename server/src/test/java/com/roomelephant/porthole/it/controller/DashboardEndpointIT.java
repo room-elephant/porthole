@@ -8,50 +8,54 @@ import com.roomelephant.porthole.it.infra.SharedPortholeTestBase;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 class DashboardEndpointIT extends SharedPortholeTestBase {
     private static final String TEST_APP = "container:local:" + TEST_APP_CONTAINER_NAME;
     private static final String NOT_LISTED = "container:local:not-running-yet";
+    private static final MediaType MERGE_PATCH = MediaType.parseMediaType("application/merge-patch+json");
 
-    private final RestTemplate http = new RestTemplate(new JdkClientHttpRequestFactory());
+    private final RestClient http = RestClient.create();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @AfterEach
     void removeSavedEntries() {
-        for (DashboardView.LinkView link : dashboard().links()) http.delete(url("/api/entries/" + link.id()));
-        for (String id : List.of(TEST_APP, NOT_LISTED))
-            http.exchange(
-                    url("/api/entries/" + id),
-                    HttpMethod.PATCH,
-                    json("{\"name\":null}", "application/merge-patch+json"),
-                    String.class);
+        for (DashboardView.LinkView link : dashboard().links())
+            http.delete().uri(url("/api/entries/" + link.id())).retrieve().toBodilessEntity();
+        for (String id : List.of(TEST_APP, NOT_LISTED)) patch(id, "{\"name\":null}");
     }
 
     private String url(String path) {
         return porthole.baseUrl() + path;
     }
 
-    private static HttpEntity<String> json(String body, String type) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.parseMediaType(type));
-        return new HttpEntity<>(body, headers);
+    private ResponseEntity<String> createLink(String body) {
+        return http.post()
+                .uri(url("/api/entries"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .toEntity(String.class);
+    }
+
+    private ResponseEntity<String> patch(String id, String body) {
+        return http.patch()
+                .uri(url("/api/entries/" + id))
+                .contentType(MERGE_PATCH)
+                .body(body)
+                .retrieve()
+                .toEntity(String.class);
     }
 
     @Test
     void dashboardListsContainersAndLinks() {
         String request = "{\"name\":\"Router\",\"url\":\"http://192.168.50.1/\",\"stack\":\"base\"}";
-        ResponseEntity<String> created =
-                http.postForEntity(url("/api/entries"), json(request, "application/json"), String.class);
+        ResponseEntity<String> created = createLink(request);
 
         DashboardView dashboard = dashboard();
 
@@ -73,8 +77,7 @@ class DashboardEndpointIT extends SharedPortholeTestBase {
     void postReturnsTheResolvedLink() {
         String request = "{\"name\":\"NAS\",\"url\":\"http://nas/\",\"icon\":{\"library\":\"synology\"}}";
 
-        ResponseEntity<String> response =
-                http.postForEntity(url("/api/entries"), json(request, "application/json"), String.class);
+        ResponseEntity<String> response = createLink(request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         JsonNode link = mapper.readTree(response.getBody());
@@ -88,11 +91,7 @@ class DashboardEndpointIT extends SharedPortholeTestBase {
     void patchReturnsResolvedEntry() {
         String id = TEST_APP;
 
-        ResponseEntity<String> response = http.exchange(
-                url("/api/entries/" + id),
-                HttpMethod.PATCH,
-                json("{\"name\":\"Renamed app\"}", "application/merge-patch+json"),
-                String.class);
+        ResponseEntity<String> response = patch(id, "{\"name\":\"Renamed app\"}");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode entry = mapper.readTree(response.getBody());
@@ -107,11 +106,7 @@ class DashboardEndpointIT extends SharedPortholeTestBase {
 
     @Test
     void patchOfAContainerNoSourceListsIs204() {
-        ResponseEntity<String> response = http.exchange(
-                url("/api/entries/" + NOT_LISTED),
-                HttpMethod.PATCH,
-                json("{\"name\":\"Later\"}", "application/merge-patch+json"),
-                String.class);
+        ResponseEntity<String> response = patch(NOT_LISTED, "{\"name\":\"Later\"}");
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
     }

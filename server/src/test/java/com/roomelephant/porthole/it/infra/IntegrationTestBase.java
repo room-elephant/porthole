@@ -18,8 +18,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.testcontainers.DockerClientFactory;
 
 /**
@@ -30,7 +31,10 @@ public abstract class IntegrationTestBase {
     private WireMockServer wireMockServer;
     protected PortholeContainer porthole;
     private Set<UUID> inventoryDefaults = Set.of();
-    private final RestTemplate restTemplate = createRestTemplate();
+    // Tests check 4xx responses themselves.
+    private final RestClient http = RestClient.builder()
+            .defaultStatusHandler(HttpStatusCode::is4xxClientError, (_, _) -> {})
+            .build();
 
     @BeforeEach
     protected void setUpApplication() {
@@ -122,7 +126,7 @@ public abstract class IntegrationTestBase {
 
     protected <T> @NotNull ResponseEntity<T> fetch(String url, Class<T> responseType) {
         startPorthole();
-        return restTemplate.getForEntity(porthole.baseUrl() + url, responseType);
+        return http.get().uri(porthole.baseUrl() + url).retrieve().toEntity(responseType);
     }
 
     /** The whole dashboard, unfiltered. */
@@ -153,11 +157,5 @@ public abstract class IntegrationTestBase {
             result.set(version);
         });
         return result.get();
-    }
-
-    private static RestTemplate createRestTemplate() {
-        var template = new RestTemplate();
-        template.setErrorHandler(response -> response.getStatusCode().is5xxServerError());
-        return template;
     }
 }

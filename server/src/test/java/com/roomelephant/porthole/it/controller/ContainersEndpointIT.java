@@ -266,15 +266,12 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
     void shouldIgnoreRequestHostForDefaultPublishedPortUrls() {
         startPorthole();
         for (String hostname : java.util.List.of("localhost", "127.0.0.1")) {
-            var headers = new org.springframework.http.HttpHeaders();
-            headers.set("X-Forwarded-Host", "forwarded.example.com");
-            String body = new org.springframework.web.client.RestTemplate()
-                    .exchange(
-                            "http://" + hostname + ":" + porthole.getMappedPort(9753) + DashboardView.PATH,
-                            org.springframework.http.HttpMethod.GET,
-                            new org.springframework.http.HttpEntity<>(headers),
-                            String.class)
-                    .getBody();
+            String body = org.springframework.web.client.RestClient.create()
+                    .get()
+                    .uri("http://" + hostname + ":" + porthole.getMappedPort(9753) + DashboardView.PATH)
+                    .header("X-Forwarded-Host", "forwarded.example.com")
+                    .retrieve()
+                    .body(String.class);
             assertThat(body).isNotNull();
             var container = DashboardView.parse(body).containers().stream()
                     .filter(candidate -> candidate.name().equals(TEST_APP_CONTAINER_NAME))

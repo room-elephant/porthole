@@ -19,9 +19,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.*;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.output.ToStringConsumer;
@@ -37,7 +36,7 @@ class EntriesPersistenceIT {
     private WireMockServer docker;
     private GenericContainer<?> app;
     private String volume;
-    private final RestTemplate http = new RestTemplate(new JdkClientHttpRequestFactory());
+    private final RestClient http = RestClient.create();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @BeforeEach
@@ -87,10 +86,22 @@ class EntriesPersistenceIT {
         return "http://localhost:" + app.getMappedPort(PortholeContainer.PORTHOLE_PORT) + path;
     }
 
-    private static HttpEntity<Object> body(Object body, MediaType type) {
-        var headers = new HttpHeaders();
-        headers.setContentType(type);
-        return new HttpEntity<>(body, headers);
+    private ResponseEntity<String> post(String path, Object body, MediaType type) {
+        return http.post()
+                .uri(url(path))
+                .contentType(type)
+                .body(body)
+                .retrieve()
+                .toEntity(String.class);
+    }
+
+    private ResponseEntity<String> patch(String id, String body) {
+        return http.patch()
+                .uri(url("/api/entries/" + id))
+                .contentType(MERGE_PATCH)
+                .body(body)
+                .retrieve()
+                .toEntity(String.class);
     }
 
     private String id(ResponseEntity<String> response) {
@@ -99,7 +110,7 @@ class EntriesPersistenceIT {
     }
 
     private JsonNode container() {
-        return mapper.readTree(http.getForObject(url("/api/dashboard"), String.class))
+        return mapper.readTree(http.get().uri(url("/api/dashboard")).retrieve().body(String.class))
                 .path("entries")
                 .get(0);
     }
@@ -107,20 +118,14 @@ class EntriesPersistenceIT {
     @Test
     @NoNewHints
     void entriesAndIconsSurviveRestart() throws Exception {
-        String icon = id(http.postForEntity(url("/api/icons"), body(PNG, MediaType.IMAGE_PNG), String.class));
+        String icon = id(post("/api/icons", PNG, MediaType.IMAGE_PNG));
         String patch = "{\"icon\":{\"upload\":\"" + icon
                 + "\"},\"endpoint\":{\"url\":\"https://app.example/\"},\"hidden\":true,\"showUpdateBadge\":false}";
-        http.exchange(
-                url("/api/entries/container:walker:shared-app"),
-                HttpMethod.PATCH,
-                body(patch, MERGE_PATCH),
-                String.class);
-        String link = id(http.postForEntity(
-                url("/api/entries"),
-                body(
-                        "{\"name\":\"Router\",\"url\":\"http://192.168.50.1/\",\"stack\":\"base\"}",
-                        MediaType.APPLICATION_JSON),
-                String.class));
+        patch("container:walker:shared-app", patch);
+        String link = id(post(
+                "/api/entries",
+                "{\"name\":\"Router\",\"url\":\"http://192.168.50.1/\",\"stack\":\"base\"}",
+                MediaType.APPLICATION_JSON));
 
         app.stop();
         app = application();
@@ -129,45 +134,34 @@ class EntriesPersistenceIT {
         assertThat(container().path("id").asString()).isEqualTo("container:walker:shared-app");
         assertThat(container().path("icon").path("url").asString()).isEqualTo("/api/icons/" + icon);
         assertThat(container().path("endpoints").get(0).path("url").asString()).isEqualTo("https://app.example/");
-        JsonNode linkEntry = mapper.readTree(http.getForObject(url("/api/dashboard"), String.class))
+        JsonNode linkEntry = mapper.readTree(
+                        http.get().uri(url("/api/dashboard")).retrieve().body(String.class))
                 .path("entries")
                 .get(1);
         assertThat(linkEntry.path("id").asString()).isEqualTo(link);
         assertThat(linkEntry.path("stack").asString()).isEqualTo("base");
-        assertThat(http.getForEntity(url("/api/icons/" + icon), byte[].class).getBody())
+        assertThat(http.get()
+                        .uri(url("/api/icons/" + icon))
+                        .retrieve()
+                        .toEntity(byte[].class)
+                        .getBody())
                 .isEqualTo(PNG);
         String state = app.execInContainer("cat", "/app/data/state.json").getStdout();
         assertThat(mapper.readTree(state).path("schemaVersion").asInt()).isEqualTo(1);
 
         assertThat(container().path("hidden").asBoolean()).isTrue();
         assertThat(linkEntry.path("hidden").asBoolean()).isFalse();
-        http.exchange(
-                url("/api/entries/container:walker:shared-app"),
-                HttpMethod.PATCH,
-                body("{\"hidden\":null}", MERGE_PATCH),
-                String.class);
+        patch("container:walker:shared-app", "{\"hidden\":null}");
         assertThat(container().path("hidden").asBoolean()).isFalse();
-        assertThatThrownBy(() -> http.exchange(
-                        url("/api/entries/" + link),
-                        HttpMethod.PATCH,
-                        body("{\"hidden\":true}", MERGE_PATCH),
-                        String.class))
+        assertThatThrownBy(() -> patch(link, "{\"hidden\":true}"))
                 .isInstanceOf(HttpClientErrorException.BadRequest.class);
 
         assertThat(container().path("container").path("showUpdateBadge").asBoolean(true))
                 .isFalse();
-        http.exchange(
-                url("/api/entries/container:walker:shared-app"),
-                HttpMethod.PATCH,
-                body("{\"showUpdateBadge\":null}", MERGE_PATCH),
-                String.class);
+        patch("container:walker:shared-app", "{\"showUpdateBadge\":null}");
         assertThat(container().path("container").path("showUpdateBadge").asBoolean(false))
                 .isTrue();
-        assertThatThrownBy(() -> http.exchange(
-                        url("/api/entries/" + link),
-                        HttpMethod.PATCH,
-                        body("{\"showUpdateBadge\":false}", MERGE_PATCH),
-                        String.class))
+        assertThatThrownBy(() -> patch(link, "{\"showUpdateBadge\":false}"))
                 .isInstanceOf(HttpClientErrorException.BadRequest.class);
     }
 
