@@ -248,7 +248,7 @@ At DEBUG, `DashboardChanges` logs each revision with its cause, for example `Das
 
 ## Client
 
-`client/src/` holds `App.jsx`, `api.js` (API and icon library requests), `components/`, `hooks/` (queries, saves and browser state) and `utils/` (pure functions).
+`client/src/` holds `App.jsx`, `api.js` (API and icon library requests), `components/`, `hooks/` (queries, saves and browser state) and `utils/` (pure functions, and the expired-login check in `session.js`).
 
 **Reading.** `useDashboard` keeps one React Query entry, `['dashboard']`. `splitDashboard` turns the response into container and link views, `isShown` applies the toggles and hiding, and `buildSections` applies the host filter, the search and the grouping. `App` renders the sections.
 
@@ -260,7 +260,7 @@ At DEBUG, `DashboardChanges` logs each revision with its cause, for example `Das
 
 **External** exists only in the client: it isn't in `sources`, and it appears when there is at least one link. Its filter value `_external` can't clash with a source ID, which can't start with `_`.
 
-**Browser storage** holds only layout preferences: the grouping and the three **Show…** toggles, under the `porthole_` keys in `constants.js`.
+**Browser storage** holds only layout preferences: the grouping and the three **Show…** toggles, under the `porthole_` keys in `constants.js`. The one exception is `porthole_sessionReload` in `sessionStorage`, which stops an expired login from reloading the page more than once.
 
 **Expired logins.** Behind a proxy that requires a login, an expired session answers background requests with a redirect to the login page, which they can't follow. When the stream or an API call fails, `utils/session.js` checks `/api/dashboard` for a redirect and, if it finds one, reloads the page once so that the proxy can log the user in again. A hidden tab reloads when it is next shown.
 
@@ -337,7 +337,7 @@ No privileged group is baked into the image. Other mounted sockets, and the owne
 
 ## Integration Tests
 
-The tests under `server/src/test/java/com/roomelephant/porthole/it` run the packaged application in a container and use it from outside, reading the API as JSON rather than through production types. They test behavior, not package layout, so they survive refactors; only `it/infra/` follows package changes. See [the server README](../server/README.md#test) for how to run them.
+The tests under `server/src/test/java/com/roomelephant/porthole/it` run the packaged application in a container and use it from outside, reading the API as JSON. They test behavior, not package layout, so they survive refactors. A package change reaches them only through `it/infra/` and the few production types they import: `VersionInfo`, `UpdateKind` and `ImageReference`. See [the server README](../server/README.md#test) for how to run them.
 
 A test picks its application by what it needs:
 

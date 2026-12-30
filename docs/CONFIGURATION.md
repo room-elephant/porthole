@@ -66,7 +66,7 @@ The same as environment variables, with one index per connection:
 | `PORTHOLE_DOCKER_CONNECTIONS_0_CONNECTIONTIMEOUT` | `connection-timeout` | Default `5s`. |
 | `PORTHOLE_DOCKER_CONNECTIONS_0_RESPONSETIMEOUT` | `response-timeout` | Default `60s`. |
 
-- **Your list replaces the default one.** Give every connection its `id`, `name` and `host`, even to change only the published host. An empty list, an invalid entry or an unknown property under `porthole.docker` stops Porthole from starting.
+- **Your list replaces the default one.** Give every connection its `id`, `name` and `host`, even to change only the published host. An empty list, an invalid entry or an unknown YAML property under `porthole.docker` stops Porthole from starting. A misspelled variable for an optional setting is ignored, so check its name if the setting has no effect.
 - **Keep IDs stable.** Saved container settings belong to the source ID and the container name. Changing the `name` is safe; changing the `id` starts with no settings.
 - **Remote hosts must already be reachable** from the Porthole container, through a TCP address or a mounted socket. Porthole doesn't open SSH connections (`ssh://` isn't supported) and has no TLS or credential settings, so expose a remote Docker API only on a trusted network, for example through a socket proxy.
 - **Sockets need permissions.** The image gives its user access to `/var/run/docker.sock`. For a socket mounted anywhere else, arrange access for UID `65532` yourself.
@@ -231,7 +231,7 @@ A tile's icon is the first of these that applies:
 3. The [mapping](#icon-mappings) for the image name.
 4. The [Dashboard Icons](https://dashboardicons.com) entry with the image's name.
 
-If the icon doesn't load, the tile shows Docker's logo.
+If the icon doesn't load, the tile shows Docker's logo, which always comes from `cdn.jsdelivr.net`.
 
 ### Icon Mappings
 

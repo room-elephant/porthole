@@ -11,7 +11,7 @@ make dev       # http://localhost:5173, with live reload
 
 `make dev` proxies `/api` and `/actuator` to a server on port 9753, so start one with `make -C ../server dev`. `make lab` from the repository root starts both, against [fake Docker hosts](../docs/DEVELOPMENT.md#trying-the-app-locally).
 
-Use Node.js 24.15 or newer; `.nvmrc` has the version for `nvm use`.
+Use Node.js 24 (24.15 or newer) or 26 and later; jsdom, which the tests use, doesn't support 25. `.nvmrc` has the version for `nvm use`.
 
 ## Test and Build
 
@@ -32,7 +32,7 @@ While you work, `npm test` runs the tests and repeats them when files change. `n
 | `constants.js` | API paths, browser storage keys, icon library URLs |
 | `components/` | One component per file |
 | `hooks/` | The dashboard query, live updates, saves and browser state |
-| `utils/` | Pure functions: filtering, grouping, status, URLs, icons |
+| `utils/` | Pure functions: filtering, grouping, status, URLs, icons. `session.js` is the exception: it reloads the page when a login has expired. |
 | `index.css` | All styles, with the colours as variables at the top |
 | `test/` | Tests, in the same folders as the code |
 

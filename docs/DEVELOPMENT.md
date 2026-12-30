@@ -7,7 +7,7 @@ How to run, test and build Porthole locally. For how it works, see [Architecture
 ## Prerequisites
 
 - Java 25 and Maven
-- Node.js 24.15+ and npm
+- Node.js 24 (24.15 or newer) or 26+, and npm
 - Docker
 
 Each component has its own Makefile; `make help` lists the targets that span several.
@@ -73,7 +73,9 @@ To delete the cached images: `docker volume rm porthole-lab_lab-a-data porthole-
    | Client code | `make -C client lint test` |
    | The images or the entrypoint | `make -C docker test` |
 
-3. If Java under `server/` changed, run `docs/architecture/codecity.sh` and commit the picture. It needs macOS, Chrome and Python 3.10+.
+3. If Java under `server/` changed, also do what CI doesn't:
+   - Run `mvn -f server/pom.xml verify`, which checks the coverage gates.
+   - Run `docs/architecture/codecity.sh` and commit the picture. It needs macOS, Chrome and Python 3.10+.
 4. Open a PR with a label from [`.github/release.yml`](../.github/release.yml), which files it in the release notes.
 
 ## Building from Source
