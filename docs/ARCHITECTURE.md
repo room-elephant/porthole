@@ -143,7 +143,7 @@ At most one endpoint is `selected`. `hasWebUi` is true when there are endpoints 
 
 `VersionTracker` is a `SnapshotListener`, so it never lists containers itself.
 
-- **When it checks:** new containers, and containers whose image ID changed, as soon as an `UP` snapshot shows them. Each source is also scanned one `porthole.versions.refresh-interval` (default `1h`) after startup and after each finished scan. A scan skips containers whose last check ended less than one interval ago.
+- **When it checks:** new containers, and containers whose image ID changed, as soon as an `UP` snapshot shows them. After that, each is checked again one `porthole.versions.refresh-interval` (default `1h`) after its last check ended. A scan of each source starts the checks that are due. It runs every minute, or every interval if that is shorter, and doesn't wait for the checks.
 - **Workers:** four shared workers inspect containers and images through the owning source's Docker client.
 - **Keys and pruning:** results, retry state and in-flight work use `(sourceId, containerId)`. Only an `UP` snapshot prunes that source's missing containers.
 - **Never blocking:** results stay cached while refreshing, and the dashboard only reads the cache. Registry HTTP and Docker inspection never run on a request.

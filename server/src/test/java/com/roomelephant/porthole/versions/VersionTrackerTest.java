@@ -9,6 +9,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
+import org.mockito.ArgumentCaptor;
 
 class VersionTrackerTest {
     private static final Duration INTERVAL = Duration.ofHours(1);
@@ -34,10 +35,14 @@ class VersionTrackerTest {
     }
 
     private VersionTracker service(SourceCatalog catalog) {
+        return service(catalog, INTERVAL);
+    }
+
+    private VersionTracker service(SourceCatalog catalog, Duration interval) {
         return new VersionTracker(
                 catalog,
                 resolver,
-                new VersionProperties(INTERVAL),
+                new VersionProperties(interval),
                 List.of(change -> {
                     notifications++;
                     changes.add(change);
@@ -185,12 +190,60 @@ class VersionTrackerTest {
     }
 
     @Test
-    void readinessSchedulesOneFixedDelayScanPerSourceAfterAnInterval() {
+    void readinessSchedulesOneScanPerSourceEveryMinute() {
         service.start();
         service.start();
-        verify(scheduler, times(2))
+        verifyScans(2, Duration.ofMinutes(1));
+    }
+
+    @Test
+    void scansAsOftenAsAnIntervalShorterThanAMinute() {
+        service(DockerTestSources.catalog("local"), Duration.ofSeconds(5)).start();
+        verifyScans(1, Duration.ofSeconds(5));
+    }
+
+    private Runnable verifyScans(int count, Duration period) {
+        var scan = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler, times(count))
                 .scheduleWithFixedDelay(
-                        any(Runnable.class), eq(INTERVAL.toNanos()), eq(INTERVAL.toNanos()), eq(TimeUnit.NANOSECONDS));
+                        scan.capture(), eq(period.toNanos()), eq(period.toNanos()), eq(TimeUnit.NANOSECONDS));
+        return scan.getValue();
+    }
+
+    @Test
+    void aContainerFirstCheckedAfterStartupIsCheckedAgainWithinAMinuteOfBeingDue() {
+        resolves(A, old, fresh);
+        service = service(DockerTestSources.catalog("local"));
+        service.start();
+        Runnable scan = verifyScans(1, Duration.ofMinutes(1));
+        clock.advance(Duration.ofSeconds(5));
+        service.onSnapshot(up("local", "a"));
+        workers.runAll();
+
+        clock.advance(INTERVAL.minusSeconds(5));
+        scan.run();
+        assertThat(workers.tasks).as("not due yet").isEmpty();
+
+        clock.advance(Duration.ofMinutes(1));
+        scan.run();
+        assertThat(workers.tasks).hasSize(1);
+        workers.runAll();
+        assertThat(service.cachedVersion(A)).isEqualTo(fresh);
+    }
+
+    @Test
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void aScanNeitherWaitsForChecksNorRepeatsThem() {
+        resolves(A, old);
+        service = service(DockerTestSources.catalog("local"));
+        service.start();
+        Runnable scan = verifyScans(1, Duration.ofMinutes(1));
+        service.onSnapshot(up("local", "a"));
+
+        scan.run();
+        scan.run();
+
+        assertThat(workers.tasks).hasSize(1);
     }
 
     @Test

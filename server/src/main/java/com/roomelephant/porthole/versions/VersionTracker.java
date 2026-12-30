@@ -9,6 +9,7 @@ import com.roomelephant.porthole.fleet.SourceCatalog;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,6 +41,8 @@ import org.springframework.stereotype.Service;
 @NullMarked
 public class VersionTracker implements SnapshotListener, AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(VersionTracker.class);
+    // How late a due check can start. Finding the due containers reads only memory, so scanning often is cheap.
+    private static final Duration SCAN_PERIOD = Duration.ofMinutes(1);
 
     private final SourceCatalog catalog;
     private final VersionResolver versionResolver;
@@ -94,15 +97,14 @@ public class VersionTracker implements SnapshotListener, AutoCloseable {
         this.coordinators = coordinators;
     }
 
-    /** Re-checks due containers one interval after readiness and after each completed scan. */
+    /** Looks for due containers every minute, or every interval if that is shorter, without waiting for their checks. */
     @EventListener(ApplicationReadyEvent.class)
     public synchronized void start() {
         if (started || closed) return;
         started = true;
-        long interval = properties.refreshInterval().toNanos();
+        long period = Math.min(properties.refreshInterval().toNanos(), SCAN_PERIOD.toNanos());
         for (Source source : catalog.sources())
-            scheduler.scheduleWithFixedDelay(
-                    () -> rescan(source.id(), false).join(), interval, interval, TimeUnit.NANOSECONDS);
+            scheduler.scheduleWithFixedDelay(() -> rescan(source.id(), false), period, period, TimeUnit.NANOSECONDS);
     }
 
     public synchronized @Nullable VersionInfo cachedVersion(ContainerKey key) {
