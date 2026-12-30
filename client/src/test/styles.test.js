@@ -24,6 +24,7 @@ describe('index.css', () => {
       const animated = css.search(new RegExp(`^${RegExp.escape(selector)} \\{[^}]*animation:`, 'm'));
       expect(animated).toBeGreaterThan(-1);
       const reduced = css.slice(animated).matchAll(/@media \(prefers-reduced-motion: reduce\) \{(.*?\})\s*\}/gs);
-      expect([...reduced].map(([, rules]) => rules).join('')).toContain(selector);
+      expect([...reduced].map(([, rules]) => rules).join(''))
+        .toMatch(new RegExp(`${RegExp.escape(selector)}[^{}]*\\{[^}]*animation(-duration)?:`));
     });
 });
