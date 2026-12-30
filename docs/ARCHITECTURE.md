@@ -56,7 +56,7 @@ Adapters point at their slice's root, and no root depends on its own adapters. `
 - **Framework**: React
 - **Bundler**: Vite
 - **Styling**: Vanilla CSS (Modern, Variables-based)
-- **State**: React Query inventory with shared endpoint choices; LocalStorage for layout and update notifications
+- **State**: React Query inventory with every saved container setting; LocalStorage for layout only
 - **Testing**: Vitest + React Testing Library
 
 ## Build Process
@@ -227,7 +227,7 @@ This is required because the Docker Registry API expects the full path:
 | `/api/dashboard`                        | GET    | Every source's state and every entry, unfiltered, with the revision and version-check state; always 200 |
 | `/api/events`                           | GET    | Server-sent `changed` events carrying `{"revision":N}`; 503 beyond 100 open streams          |
 | `/api/entries`                          | POST   | Adds a link from `{name, url, stack?, icon?}`; 201 with the resolved entry, 507 at 500 links |
-| `/api/entries/{id}`                     | PATCH  | JSON Merge Patch of `name`, `icon`, `endpoint` and `stack`; 200 with the resolved entry, 204 for a container no source lists |
+| `/api/entries/{id}`                     | PATCH  | JSON Merge Patch of `name`, `icon`, `endpoint`, `stack`, `hidden` and `showUpdateBadge`; 200 with the resolved entry, 204 for a container no source lists |
 | `/api/entries/{id}`                     | DELETE | Deletes a link; 405 for a container                                                         |
 | `/api/icons`                            | POST   | Stores a raw PNG, WebP, JPEG or SVG body of at most 1 MB; 201 `{id}`                        |
 | `/api/icons/{id}`                       | GET    | Serves an uploaded icon with an immutable cache lifetime and `nosniff`                      |
@@ -239,7 +239,7 @@ This is required because the Docker Registry API expects the full path:
 
 An entry is what the user saved about one tile: a container, identified by `container:<sourceId>:<containerName>`, or a link, identified by `link:<32 hex>`. The `entries` slice owns the model (`EntryRef`, `EntryRecord`, `Icon`, `EndpointChoice`), keeps every record in an immutable in-memory `EntryState`, and is the only writer of the [data directory](CONFIGURATION.md#data-directory). Source IDs and Docker names can't contain `:`, so IDs parse unambiguously; a malformed ID names no entry and is a 404.
 
-A container record holds overrides of what discovery supplies (`name`, `icon` and `endpoint`) and whether the user hid it (`hidden`). A record with nothing left is removed. A link record holds its own `name`, a `{url}` endpoint and an optional `stack`. `PATCH /api/entries/{id}` is a JSON Merge Patch: a missing field keeps its value and `null` removes it, which on a container restores the discovered value and on a link's name or URL is a 400. A container's stack comes from Docker Compose, so `stack` on a container is a 400; only containers can be hidden, so `hidden` on a link is one too. A container can be patched while it isn't running, as long as its source is configured; links are deleted with `DELETE`, containers can't be.
+A container record holds overrides of what discovery supplies (`name`, `icon` and `endpoint`), whether the user hid it (`hidden`) and whether its update badge shows (`showUpdateBadge`, true unless turned off). A record with nothing left is removed. A link record holds its own `name`, a `{url}` endpoint and an optional `stack`. `PATCH /api/entries/{id}` is a JSON Merge Patch: a missing field keeps its value and `null` removes it, which on a container restores the discovered value and on a link's name or URL is a 400. A container's stack comes from Docker Compose, so `stack` on a container is a 400; only containers can be hidden or have an update badge, so `hidden` and `showUpdateBadge` on a link are too. A container can be patched while it isn't running, as long as its source is configured; links are deleted with `DELETE`, containers can't be.
 
 `EntryService` runs writes one at a time. Each builds the next `EntryState`, saves it through the `StateStore` port, and publishes it only after the save succeeded, so a failed write leaves memory and file as they were. `JsonStateStore` maps every field by hand to and from `state.json` with a `schemaVersion`, using `AtomicFiles` to replace the whole file. It loads once at startup; a newer `schemaVersion` or an invalid file fails startup. A record for a source that is no longer configured is kept.
 
@@ -276,7 +276,8 @@ The External source exists only in the client: it isn't in the `sources` array, 
     "endpoints": [{ "id": "traefik:https://sonarr.example/", "source": "traefik", "url": "https://sonarr.example/", "selected": true }],
     "hasWebUi": true, "hidden": false,
     "container": { "sourceId": "walker", "name": "smh-sonarr-1", "defaultName": "sonarr", "image": "linuxserver/sonarr:4",
-      "state": "running", "status": "Up 2 hours", "self": false, "version": null }
+      "state": "running", "status": "Up 2 hours", "self": false, "version": null,
+      "showUpdateBadge": true }
   }]
 }
 ```
@@ -289,7 +290,7 @@ It includes every container a source lists or still retains after a failure, sto
 2. discovers endpoint candidates with the `endpoints` slice;
 3. applies the saved entry: its name, its icon, and its endpoint choice over the automatic one;
 4. picks the default icon with `DefaultIcons`, or Porthole's own logo for the container Porthole runs in;
-5. attaches the cached version for `(sourceId, containerId)`.
+5. attaches the cached version for `(sourceId, containerId)`, in full even when the user turned the update badge off, because settings still list the new version.
 
 Icon URLs are built only in `dashboard/web/IconUrls`.
 
@@ -358,7 +359,7 @@ Health endpoints report only Porthole itself. The image's `HEALTHCHECK` calls `/
 
 A container's endpoint choice is the `endpoint` field of its entry: `{"id": candidate}` for a discovered endpoint, `{"url": url}` for a custom URL, or `"none"`. A discovered choice stores only the candidate ID, which already names its provider, never a resolved URL. Clients save a choice with `PATCH /api/entries/{id}`, and `"endpoint": null` restores automatic selection.
 
-The browser keeps one `['dashboard']` query. After a successful PATCH, a dashboard GET confirms the resolved state; the PATCH response confirms storage, and the browser never navigates from it. Older reads are canceled so stale results can't undo the confirmation. Save controls serialize changes and stay pending through confirmation. If the PATCH succeeds and the GET fails, settings report that the choice was saved but couldn't be refreshed, and retry repeats only the GET. Layout and update notifications stay in browser storage, keyed by entry ID. See [the data directory](CONFIGURATION.md#data-directory) for paths, named volumes, and nonroot bind-mount permissions.
+The browser keeps one `['dashboard']` query. After a successful PATCH, a dashboard GET confirms the resolved state; the PATCH response confirms storage, and the browser never navigates from it. Older reads are canceled so stale results can't undo the confirmation. Save controls serialize changes and stay pending through confirmation. If the PATCH succeeds and the GET fails, settings report that the choice was saved but couldn't be refreshed, and retry repeats only the GET. Only layout preferences stay in browser storage. See [the data directory](CONFIGURATION.md#data-directory) for paths, named volumes, and nonroot bind-mount permissions.
 
 ## Directory Structure
 

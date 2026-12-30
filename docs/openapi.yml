@@ -97,11 +97,12 @@ paths:
       tags:
       - Entries
     patch:
-      description: "JSON Merge Patch of name, icon, endpoint and stack. A missing\
-        \ field is kept and null removes the override. A link needs a name and a URL,\
-        \ and only links have a stack. endpoint is {\"id\": candidate} or \"none\"\
-        \ for containers, or {\"url\": url} for either. A container is accepted whether\
-        \ or not it is currently running, if its source is configured."
+      description: "JSON Merge Patch of name, icon, endpoint, stack, hidden and showUpdateBadge.\
+        \ A missing field is kept and null removes the override. A link needs a name\
+        \ and a URL, and only links have a stack. Only containers have hidden and\
+        \ showUpdateBadge. endpoint is {\"id\": candidate} or \"none\" for containers,\
+        \ or {\"url\": url} for either. A container is accepted whether or not it\
+        \ is currently running, if its source is configured."
       operationId: updateEntry
       parameters:
       - in: path
@@ -303,6 +304,10 @@ components:
         self:
           type: boolean
           description: Whether this is the container Porthole runs in
+        showUpdateBadge:
+          type: boolean
+          description: "Whether the user wants a badge for an update. Only affects\
+            \ the badge: version always reports the update."
         sourceId:
           type: string
         state:
@@ -431,6 +436,12 @@ components:
           - string
           - "null"
           description: "Name shown on the tile, 1–255 characters. Required for links."
+        showUpdateBadge:
+          type:
+          - boolean
+          - "null"
+          description: Whether to show a badge when the container has an update; null
+            for true. Containers only.
         stack:
           type:
           - string

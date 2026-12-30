@@ -25,19 +25,21 @@ class EntryPatchReaderTest {
 
     @Test
     void absentMeansAbsent() {
-        assertThat(read("{}")).isEqualTo(new EntryPatch(absent(), absent(), absent(), absent(), absent()));
+        assertThat(read("{}")).isEqualTo(new EntryPatch(absent(), absent(), absent(), absent(), absent(), absent()));
     }
 
     @Test
     void nullMeansRemoved() {
-        assertThat(read("{\"name\":null,\"icon\":null,\"endpoint\":null,\"stack\":null,\"hidden\":null}"))
-                .isEqualTo(new EntryPatch(removed(), removed(), removed(), removed(), removed()));
+        assertThat(
+                        read(
+                                "{\"name\":null,\"icon\":null,\"endpoint\":null,\"stack\":null,\"hidden\":null,\"showUpdateBadge\":null}"))
+                .isEqualTo(new EntryPatch(removed(), removed(), removed(), removed(), removed(), removed()));
     }
 
     @Test
     void readsNameAndStack() {
         assertThat(read("{\"name\":\"App\",\"stack\":\"base\"}"))
-                .isEqualTo(new EntryPatch(set("App"), absent(), absent(), set("base"), absent()));
+                .isEqualTo(new EntryPatch(set("App"), absent(), absent(), set("base"), absent(), absent()));
     }
 
     @Test
@@ -78,7 +80,9 @@ class EntryPatchReaderTest {
                 "{\"name\":3}",
                 "{\"stack\":true}",
                 "{\"hidden\":\"yes\"}",
-                "{\"hidden\":1}"
+                "{\"hidden\":1}",
+                "{\"showUpdateBadge\":\"no\"}",
+                "{\"showUpdateBadge\":0}"
             })
     void rejectsMalformedValues(String json) {
         assertThatThrownBy(() -> read(json)).isInstanceOf(IllegalArgumentException.class);
@@ -109,5 +113,21 @@ class EntryPatchReaderTest {
     void readsHidden() {
         assertThat(read("{\"hidden\":true}").hidden()).isEqualTo(set(true));
         assertThat(read("{\"hidden\":false}").hidden()).isEqualTo(set(false));
+    }
+
+    @Test
+    void readsShowUpdateBadge() {
+        assertThat(read("{\"showUpdateBadge\":true}").showUpdateBadge()).isEqualTo(set(true));
+        assertThat(read("{\"showUpdateBadge\":false}").showUpdateBadge()).isEqualTo(set(false));
+    }
+
+    @Test
+    void namesTheBooleanFieldThatIsWrong() {
+        assertThatThrownBy(() -> read("{\"showUpdateBadge\":\"no\"}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("showUpdateBadge must be true, false or null");
+        assertThatThrownBy(() -> read("{\"hidden\":1}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("hidden must be true, false or null");
     }
 }

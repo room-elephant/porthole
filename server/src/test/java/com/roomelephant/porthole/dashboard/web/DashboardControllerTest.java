@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.roomelephant.porthole.dashboard.ContainerFacts;
 import com.roomelephant.porthole.dashboard.Dashboard;
 import com.roomelephant.porthole.dashboard.DashboardEntry;
 import com.roomelephant.porthole.dashboard.DashboardService;
@@ -166,5 +167,35 @@ class DashboardControllerTest {
         mockMvc.perform(get("/api/dashboard"))
                 .andExpect(jsonPath("$.entries[0].hidden").value(true))
                 .andExpect(jsonPath("$.entries[1].hidden").value(false));
+    }
+
+    @Test
+    void reportsTheUpdateWhenItsBadgeIsOff() throws Exception {
+        DashboardEntry sonarr = WebFixtures.sonarr();
+        ContainerFacts facts = sonarr.container();
+        ContainerFacts badgeOff = new ContainerFacts(
+                facts.sourceId(),
+                facts.name(),
+                facts.defaultName(),
+                facts.image(),
+                facts.state(),
+                facts.status(),
+                facts.self(),
+                facts.version(),
+                false);
+        serve(new DashboardEntry(
+                sonarr.ref(),
+                sonarr.name(),
+                sonarr.stack(),
+                sonarr.icon(),
+                null,
+                sonarr.endpoints(),
+                true,
+                false,
+                badgeOff));
+
+        mockMvc.perform(get("/api/dashboard"))
+                .andExpect(jsonPath("$.entries[0].container.showUpdateBadge").value(false))
+                .andExpect(jsonPath("$.entries[0].container.version.update").value("NEWER_VERSION"));
     }
 }

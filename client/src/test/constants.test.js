@@ -1,12 +1,5 @@
 import {describe,it,expect} from 'vitest';
 import {STORAGE_KEYS,ASSETS} from '../constants';
-describe('scoped preference keys', () => {
- it('keys update preferences by entry ID', () => {
-  expect(STORAGE_KEYS.VERSION_CHECK('container:a:b')).toBe('version_check_v3_container:a:b');
-  expect(STORAGE_KEYS.VERSION_CHECK('container:a:b')).not.toBe(STORAGE_KEYS.VERSION_CHECK('container:a:c'));
- });
-});
-
 describe('showSelf key', () => {
  it('uses the porthole_showSelf storage key', () => {
   expect(STORAGE_KEYS.SHOW_SELF).toBe('porthole_showSelf');

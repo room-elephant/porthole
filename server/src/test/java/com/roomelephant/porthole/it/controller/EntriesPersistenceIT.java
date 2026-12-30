@@ -109,7 +109,7 @@ class EntriesPersistenceIT {
     void entriesAndIconsSurviveRestart() throws Exception {
         String icon = id(http.postForEntity(url("/api/icons"), body(PNG, MediaType.IMAGE_PNG), String.class));
         String patch = "{\"icon\":{\"upload\":\"" + icon
-                + "\"},\"endpoint\":{\"url\":\"https://app.example/\"},\"hidden\":true}";
+                + "\"},\"endpoint\":{\"url\":\"https://app.example/\"},\"hidden\":true,\"showUpdateBadge\":false}";
         http.exchange(
                 url("/api/entries/container:walker:shared-app"),
                 HttpMethod.PATCH,
@@ -151,6 +151,22 @@ class EntriesPersistenceIT {
                         url("/api/entries/" + link),
                         HttpMethod.PATCH,
                         body("{\"hidden\":true}", MERGE_PATCH),
+                        String.class))
+                .isInstanceOf(HttpClientErrorException.BadRequest.class);
+
+        assertThat(container().path("container").path("showUpdateBadge").asBoolean(true))
+                .isFalse();
+        http.exchange(
+                url("/api/entries/container:walker:shared-app"),
+                HttpMethod.PATCH,
+                body("{\"showUpdateBadge\":null}", MERGE_PATCH),
+                String.class);
+        assertThat(container().path("container").path("showUpdateBadge").asBoolean(false))
+                .isTrue();
+        assertThatThrownBy(() -> http.exchange(
+                        url("/api/entries/" + link),
+                        HttpMethod.PATCH,
+                        body("{\"showUpdateBadge\":false}", MERGE_PATCH),
                         String.class))
                 .isInstanceOf(HttpClientErrorException.BadRequest.class);
     }

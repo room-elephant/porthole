@@ -7,8 +7,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What the user saved for one entry. For a container every field is an optional override of what Docker discovery
- * supplies, and the container can be hidden from the dashboard; a link has its own name and URL. Values are trimmed and
- * checked on construction.
+ * supplies, and the container can be hidden from the dashboard or have its update badge turned off; a link has its own
+ * name and URL. Values are trimmed and checked on construction.
  */
 @NullMarked
 public record EntryRecord(
@@ -17,9 +17,11 @@ public record EntryRecord(
         @Nullable Icon icon,
         @Nullable EndpointChoice endpoint,
         @Nullable String stack,
-        boolean hidden) {
+        boolean hidden,
+        boolean showUpdateBadge) {
     static final int MAX_TEXT_LENGTH = 255;
     static final String LINK_HIDDEN = "Links can't be hidden";
+    static final String LINK_UPDATE_BADGE = "Links have no update badge";
 
     public EntryRecord {
         name = name == null ? null : requireName(name);
@@ -31,6 +33,7 @@ public record EntryRecord(
                 if (!(endpoint instanceof EndpointChoice.Custom))
                     throw new IllegalArgumentException("A link's endpoint must be a URL");
                 if (hidden) throw new IllegalArgumentException(LINK_HIDDEN);
+                if (!showUpdateBadge) throw new IllegalArgumentException(LINK_UPDATE_BADGE);
             }
             case ContainerRef _ -> {
                 if (stack != null)
@@ -41,12 +44,17 @@ public record EntryRecord(
 
     /** A container record with no overrides. */
     public static EntryRecord container(ContainerRef ref) {
-        return new EntryRecord(ref, null, null, null, null, false);
+        return new EntryRecord(ref, null, null, null, null, false, true);
     }
 
     /** A container record that overrides nothing; it is not stored. */
     public boolean isEmpty() {
-        return ref instanceof ContainerRef && name == null && icon == null && endpoint == null && !hidden;
+        return ref instanceof ContainerRef
+                && name == null
+                && icon == null
+                && endpoint == null
+                && !hidden
+                && showUpdateBadge;
     }
 
     private static String requireName(String value) {

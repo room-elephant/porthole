@@ -25,6 +25,10 @@ interface EntryPatchSchema {
     @Nullable
     Boolean getHidden();
 
+    @Schema(description = "Whether to show a badge when the container has an update; null for true. Containers only.")
+    @Nullable
+    Boolean getShowUpdateBadge();
+
     @Schema(implementation = IconChoice.class)
     @Nullable
     Object getIcon();

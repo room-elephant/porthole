@@ -96,7 +96,8 @@ public final class JsonStateStore implements StateStore {
                 readIcon(entry.get("icon")),
                 readEndpoint(entry.get("endpoint")),
                 optionalString(entry, "stack"),
-                optionalBoolean(entry, "hidden"));
+                optionalBoolean(entry, "hidden", false),
+                optionalBoolean(entry, "showUpdateBadge", true));
     }
 
     private static @Nullable Icon readIcon(@Nullable JsonNode icon) {
@@ -141,9 +142,9 @@ public final class JsonStateStore implements StateStore {
         return value.stringValue();
     }
 
-    private static boolean optionalBoolean(JsonNode entry, String field) {
+    private static boolean optionalBoolean(JsonNode entry, String field, boolean absent) {
         JsonNode value = entry.get(field);
-        if (value == null) return false;
+        if (value == null) return absent;
         if (!value.isBoolean()) throw new IllegalArgumentException(field + " must be a boolean");
         return value.booleanValue();
     }
@@ -160,6 +161,7 @@ public final class JsonStateStore implements StateStore {
             writeEndpoint(entry, record.endpoint());
             if (record.stack() != null) entry.put("stack", record.stack());
             if (record.hidden()) entry.put("hidden", true);
+            if (!record.showUpdateBadge()) entry.put("showUpdateBadge", false);
         }
         return root;
     }

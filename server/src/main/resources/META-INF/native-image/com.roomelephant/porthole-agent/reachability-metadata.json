@@ -1571,6 +1571,10 @@
           "parameterTypes": []
         },
         {
+          "name": "showUpdateBadge",
+          "parameterTypes": []
+        },
+        {
           "name": "sourceId",
           "parameterTypes": []
         },

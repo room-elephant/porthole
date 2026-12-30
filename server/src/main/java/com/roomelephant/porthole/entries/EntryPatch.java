@@ -9,4 +9,5 @@ public record EntryPatch(
         PatchField<Icon> icon,
         PatchField<EndpointChoice> endpoint,
         PatchField<String> stack,
-        PatchField<Boolean> hidden) {}
+        PatchField<Boolean> hidden,
+        PatchField<Boolean> showUpdateBadge) {}

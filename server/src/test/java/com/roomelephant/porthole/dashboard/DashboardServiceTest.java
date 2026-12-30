@@ -39,7 +39,8 @@ class DashboardServiceTest {
         when(fleet.snapshots())
                 .thenReturn(List.of(SourceSnapshot.initial(WALKER).succeeded(List.of(app), Instant.EPOCH)));
         ContainerRef ref = new ContainerRef("walker", "app");
-        when(entries.state()).thenReturn(EntryState.EMPTY.with(new EntryRecord(ref, "App", null, null, null, false)));
+        when(entries.state())
+                .thenReturn(EntryState.EMPTY.with(new EntryRecord(ref, "App", null, null, null, false, true)));
         VersionInfo version = new VersionInfo("1", "2", UpdateKind.NEWER_VERSION);
         when(versions.cachedVersion(new ContainerKey("walker", "app-id"))).thenReturn(version);
         DashboardChanges changes = mock(DashboardChanges.class);

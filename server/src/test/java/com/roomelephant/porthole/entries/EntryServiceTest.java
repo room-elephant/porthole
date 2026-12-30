@@ -110,7 +110,7 @@ class EntryServiceTest {
             PatchField<Icon> icon,
             PatchField<EndpointChoice> endpoint,
             PatchField<String> stack) {
-        return new EntryPatch(name, icon, endpoint, stack, absent());
+        return new EntryPatch(name, icon, endpoint, stack, absent(), absent());
     }
 
     private static EntryPatch nameOnly(PatchField<String> name) {
@@ -129,7 +129,7 @@ class EntryServiceTest {
     void createsLinkAndPersists() {
         LinkRef ref = router();
 
-        EntryRecord expected = new EntryRecord(ref, "Router", null, new Custom(ROUTER_URL), "base", false);
+        EntryRecord expected = new EntryRecord(ref, "Router", null, new Custom(ROUTER_URL), "base", false, true);
         assertThat(entries.state().find(ref)).contains(expected);
         assertThat(reloaded().find(ref)).contains(expected);
     }
@@ -189,13 +189,13 @@ class EntryServiceTest {
                 APP, patch(set("App"), set(new Upload(upload)), set(new Discovered("traefik:https://app/")), absent()));
         assertThat(reloaded().find(ref))
                 .contains(new EntryRecord(
-                        ref, "App", new Upload(upload), new Discovered("traefik:https://app/"), null, false));
+                        ref, "App", new Upload(upload), new Discovered("traefik:https://app/"), null, false, true));
 
         entries.update(
                 APP, patch(absent(), set(new Library("coredns")), set(new Custom("https://x.example/")), absent()));
         assertThat(entries.state().find(ref))
                 .contains(new EntryRecord(
-                        ref, "App", new Library("coredns"), new Custom("https://x.example/"), null, false));
+                        ref, "App", new Library("coredns"), new Custom("https://x.example/"), null, false, true));
 
         entries.update(APP, patch(absent(), absent(), set(EndpointChoice.NONE), absent()));
         assertThat(entries.state().find(ref).orElseThrow().endpoint()).isEqualTo(EndpointChoice.NONE);
@@ -273,7 +273,7 @@ class EntryServiceTest {
         entries.update(ref.id(), patch(set("Gateway"), absent(), set(new Custom("https://gw.example/")), set("net")));
 
         assertThat(reloaded().find(ref))
-                .contains(new EntryRecord(ref, "Gateway", null, new Custom("https://gw.example/"), "net", false));
+                .contains(new EntryRecord(ref, "Gateway", null, new Custom("https://gw.example/"), "net", false, true));
     }
 
     @Test
@@ -333,8 +333,8 @@ class EntryServiceTest {
         entries.update(ref.id(), nameOnly(set("Gateway")));
 
         assertThat(entries.state().find(ref))
-                .contains(
-                        new EntryRecord(ref, "Gateway", new Library("router"), new Custom(ROUTER_URL), "base", false));
+                .contains(new EntryRecord(
+                        ref, "Gateway", new Library("router"), new Custom(ROUTER_URL), "base", false, true));
     }
 
     @Test
@@ -387,7 +387,7 @@ class EntryServiceTest {
     void startsWithEntriesForUnconfiguredSources() {
         stateStore()
                 .save(EntryState.EMPTY.with(
-                        new EntryRecord(new ContainerRef("gone", "app"), "App", null, null, null, false)));
+                        new EntryRecord(new ContainerRef("gone", "app"), "App", null, null, null, false, true)));
 
         EntryService restarted = service();
 
@@ -440,7 +440,7 @@ class EntryServiceTest {
     }
 
     private static EntryPatch hiddenOnly(PatchField<Boolean> hidden) {
-        return new EntryPatch(absent(), absent(), absent(), absent(), hidden);
+        return new EntryPatch(absent(), absent(), absent(), absent(), hidden, absent());
     }
 
     @Test
@@ -463,7 +463,7 @@ class EntryServiceTest {
         entries.update(APP, nameOnly(set("Renamed")));
 
         ContainerRef ref = new ContainerRef("walker", "app");
-        assertThat(reloaded().find(ref)).contains(new EntryRecord(ref, "Renamed", null, null, null, true));
+        assertThat(reloaded().find(ref)).contains(new EntryRecord(ref, "Renamed", null, null, null, true, true));
     }
 
     @Test
@@ -473,6 +473,47 @@ class EntryServiceTest {
             assertThatThrownBy(() -> entries.update(id, hiddenOnly(hidden)))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Links can't be hidden");
+        }
+    }
+
+    private static EntryPatch badgeOnly(PatchField<Boolean> showUpdateBadge) {
+        return new EntryPatch(absent(), absent(), absent(), absent(), absent(), showUpdateBadge);
+    }
+
+    @Test
+    void turnsTheUpdateBadgeOffAndOn() {
+        ContainerRef ref = new ContainerRef("walker", "app");
+        for (PatchField<Boolean> on : List.of(PatchField.<Boolean>removed(), set(true))) {
+            entries.update(APP, badgeOnly(set(false)));
+            assertThat(entries.state().find(ref))
+                    .map(EntryRecord::showUpdateBadge)
+                    .contains(false);
+            assertThat(reloaded().find(ref)).map(EntryRecord::showUpdateBadge).contains(false);
+
+            entries.update(APP, badgeOnly(on));
+            assertThat(entries.state().find(ref)).isEmpty();
+        }
+    }
+
+    @Test
+    void badgeAndHiddenAreIndependent() {
+        ContainerRef ref = new ContainerRef("walker", "app");
+        entries.update(APP, badgeOnly(set(false)));
+        entries.update(APP, hiddenOnly(set(true)));
+        entries.update(APP, nameOnly(set("App")));
+        assertThat(reloaded().find(ref)).contains(new EntryRecord(ref, "App", null, null, null, true, false));
+
+        entries.update(APP, hiddenOnly(set(false)));
+        assertThat(reloaded().find(ref)).contains(new EntryRecord(ref, "App", null, null, null, false, false));
+    }
+
+    @Test
+    void linkRejectsUpdateBadgePatch() {
+        String id = router().id();
+        for (PatchField<Boolean> badge : List.of(set(true), set(false), PatchField.<Boolean>removed())) {
+            assertThatThrownBy(() -> entries.update(id, badgeOnly(badge)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Links have no update badge");
         }
     }
 }

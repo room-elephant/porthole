@@ -19,6 +19,7 @@ const containerEntry = (overrides = {}) => ({
     status: 'Up 2 hours',
     self: false,
     version: { currentVersion: '4.0.1', latestVersion: '4.0.2', update: 'NEWER_VERSION' },
+    showUpdateBadge: false,
   },
   ...overrides,
 });
@@ -55,6 +56,7 @@ describe('dashboard', () => {
       version: { currentVersion: '4.0.1', latestVersion: '4.0.2', update: 'NEWER_VERSION' },
       self: false,
       hidden: false,
+      showUpdateBadge: false,
     });
   });
 

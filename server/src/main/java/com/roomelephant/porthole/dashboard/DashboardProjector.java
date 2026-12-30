@@ -112,7 +112,8 @@ public class DashboardProjector {
                 container.state(),
                 container.status(),
                 isSelf,
-                versions.find(new ContainerKey(source.id(), id)));
+                versions.find(new ContainerKey(source.id(), id)),
+                saved == null || saved.showUpdateBadge());
         IconSource icon = savedIcon != null
                 ? iconSource(savedIcon)
                 : isSelf ? new IconSource.Self() : new IconSource.Library(icons.nameFor(container.image()));

@@ -7,6 +7,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * @param name the Docker container name
  * @param defaultName the name shown when the user saved none, after Compose prefixes and collisions
+ * @param showUpdateBadge whether the user wants a badge for an update; {@code version} reports it either way
  */
 @NullMarked
 public record ContainerFacts(
@@ -17,4 +18,5 @@ public record ContainerFacts(
         @Nullable String state,
         @Nullable String status,
         boolean self,
-        @Nullable VersionInfo version) {}
+        @Nullable VersionInfo version,
+        boolean showUpdateBadge) {}

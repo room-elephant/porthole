@@ -33,7 +33,7 @@ vi.mock('../utils/session', () => ({
 }));
 
 // Import after mocking
-const { fetchDashboard, fetchIconLibrary, startVersionCheck, patchEntry, toEndpointPatch, selectContainerEndpoint, uploadIcon, selectEntryIcon, uploadEntryIcon, renameEntry, setEntryHidden, createLink, updateLink, deleteEntry } = await import('../api');
+const { fetchDashboard, fetchIconLibrary, startVersionCheck, patchEntry, toEndpointPatch, selectContainerEndpoint, uploadIcon, selectEntryIcon, uploadEntryIcon, renameEntry, setEntryHidden, setEntryShowUpdateBadge, createLink, updateLink, deleteEntry } = await import('../api');
 const [, onResponseError] = mockAxiosInstance.interceptors.response.use.mock.calls[0];
 
 const MERGE_PATCH = { headers: { 'Content-Type': 'application/merge-patch+json' } };
@@ -90,6 +90,12 @@ describe('api', () => {
     mockPatch.mockResolvedValue({ status: 204 });
     expect(await setEntryHidden({ entryId: 'container:walker:app', hidden: true })).toBeUndefined();
     expect(mockPatch).toHaveBeenCalledWith('/api/entries/container%3Awalker%3Aapp', { hidden: true }, MERGE_PATCH);
+  });
+
+  it('turns the update badge of an entry on and off', async () => {
+    mockPatch.mockResolvedValue({ status: 204 });
+    expect(await setEntryShowUpdateBadge({ entryId: 'container:walker:app', showUpdateBadge: false })).toBeUndefined();
+    expect(mockPatch).toHaveBeenCalledWith('/api/entries/container%3Awalker%3Aapp', { showUpdateBadge: false }, MERGE_PATCH);
   });
 
   it('saves a library icon on an entry', async () => {

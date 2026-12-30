@@ -79,10 +79,12 @@ public class EntryController {
     @Operation(
             operationId = "updateEntry",
             summary = "Change an entry",
-            description = "JSON Merge Patch of name, icon, endpoint and stack. A missing field is kept and null "
-                    + "removes the override. A link needs a name and a URL, and only links have a stack. "
-                    + "endpoint is {\"id\": candidate} or \"none\" for containers, or {\"url\": url} for either. "
-                    + "A container is accepted whether or not it is currently running, if its source is configured.",
+            description =
+                    "JSON Merge Patch of name, icon, endpoint, stack, hidden and showUpdateBadge. A missing field is "
+                            + "kept and null removes the override. A link needs a name and a URL, and only links have a "
+                            + "stack. Only containers have hidden and showUpdateBadge. "
+                            + "endpoint is {\"id\": candidate} or \"none\" for containers, or {\"url\": url} for either. "
+                            + "A container is accepted whether or not it is currently running, if its source is configured.",
             requestBody =
                     @io.swagger.v3.oas.annotations.parameters.RequestBody(
                             required = true,

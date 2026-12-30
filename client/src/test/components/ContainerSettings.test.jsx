@@ -15,10 +15,9 @@ describe('ContainerSettings', () => {
     status: { kind: 'ok', dot: 'ok', label: '' },
     showUpdate: false,
     selectedEndpointId: 'published-port:80',
-    checkUpdates: true,
     onClose: vi.fn(),
     onSelectEndpoint: vi.fn(),
-    onToggleCheckUpdates: vi.fn(),
+    updateBadge: { setShown: vi.fn(), isSaving: false, saveError: null, refreshError: null },
     icon: {
       selectIcon: vi.fn(),
       uploadIcon: vi.fn(),
@@ -113,36 +112,35 @@ describe('ContainerSettings', () => {
 
     const toggle = screen.getByRole('checkbox', { name: 'Show update badge' });
     expect(toggle).toHaveAccessibleName('Show update badge');
-    expect(toggle).toHaveAccessibleDescription('Checks keep running either way; this only hides the badge.');
+    expect(toggle).toHaveAccessibleDescription('Applies to every browser. The new version is still listed here.');
   });
 
-  it('should have toggle checked when checkUpdates is true', () => {
-    render(<ContainerSettings {...defaultProps} checkUpdates={true} />);
+  it('reflects the saved badge setting and asks to change it', () => {
+    const view = render(<ContainerSettings {...defaultProps} />);
+    const toggle = screen.getByRole('checkbox', { name: 'Show update badge' });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(defaultProps.updateBadge.setShown).toHaveBeenLastCalledWith(false);
 
-    const checkbox = screen.getByRole('checkbox', { name: 'Show update badge' });
-    expect(checkbox).toBeChecked();
+    view.rerender(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, showUpdateBadge: false }} />);
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(defaultProps.updateBadge.setShown).toHaveBeenLastCalledWith(true);
   });
 
-  it('should have toggle unchecked when checkUpdates is false', () => {
-    render(<ContainerSettings {...defaultProps} checkUpdates={false} />);
-
-    const checkbox = screen.getByRole('checkbox', { name: 'Show update badge' });
-    expect(checkbox).not.toBeChecked();
+  it('marks the badge toggle busy while saving, without disabling it', () => {
+    render(<ContainerSettings {...defaultProps} updateBadge={{ ...defaultProps.updateBadge, isSaving: true }} />);
+    const toggle = screen.getByRole('checkbox', { name: 'Show update badge' });
+    expect(toggle).toHaveAttribute('aria-busy', 'true');
+    expect(toggle).toBeEnabled();
   });
 
-  it('should call onToggleCheckUpdates when toggle is changed', () => {
-    const onToggleCheckUpdates = vi.fn();
-    render(
-      <ContainerSettings
-        {...defaultProps}
-        checkUpdates={false}
-        onToggleCheckUpdates={onToggleCheckUpdates}
-      />
-    );
-
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
-
-    expect(onToggleCheckUpdates).toHaveBeenCalledWith(true);
+  it.each([
+    ['saveError', 'Could not save: Disk full'],
+    ['refreshError', 'Saved, but containers could not be refreshed. Reload to see the change.'],
+  ])('shows a badge %s', (kind, message) => {
+    render(<ContainerSettings {...defaultProps} updateBadge={{ ...defaultProps.updateBadge, [kind]: new Error('Disk full') }} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
   });
 
   it('should call onClose when modal is closed', () => {
@@ -159,12 +157,6 @@ describe('ContainerSettings', () => {
 
     expect(screen.queryByText('Port')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Image' })).toBeInTheDocument();
-  });
-
-  it('should render description text', () => {
-    render(<ContainerSettings {...defaultProps} />);
-
-    expect(screen.getByText(/this only hides the badge/)).toBeInTheDocument();
   });
 
   it('lists endpoints with Traefik/Port tags in order, then No web UI', () => {
