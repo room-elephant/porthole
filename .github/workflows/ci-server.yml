@@ -7,11 +7,23 @@ on:
       - 'server/**'
       - 'docs/openapi.yml'
       - 'docs/architecture/**'
+      # What the JVM image is built from
+      - '.dockerignore'
+      - 'docker/Dockerfile.jvm'
+      - 'docker/Makefile'
+      - 'docker/entrypoint.sh'
+      - 'docker/templates/**'
   pull_request:
     paths:
       - 'server/**'
       - 'docs/openapi.yml'
       - 'docs/architecture/**'
+      # What the JVM image is built from
+      - '.dockerignore'
+      - 'docker/Dockerfile.jvm'
+      - 'docker/Makefile'
+      - 'docker/entrypoint.sh'
+      - 'docker/templates/**'
       - '.github/workflows/ci-server.yml'
       - '.github/workflows/reusable-server.yml'
 

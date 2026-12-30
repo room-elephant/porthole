@@ -335,6 +335,8 @@ Each runs on PRs and on pushes to `main` that touch its paths:
 | `ci-client.yml` | `client/` | Lint, tests with coverage thresholds, build |
 | `ci-docker.yml` | `docker/` | Builds the production image around an empty file instead of the binary, and tests the entrypoint |
 
+`ci-server.yml` also runs when a file that goes into the JVM image changes, such as `docker/Dockerfile.jvm` or the entrypoint, because it builds that image and tests it.
+
 ### Release Workflow
 
 `release.yml` runs when a version tag such as `v1.0.0` is pushed:
