@@ -13,9 +13,9 @@ concurrency:
 jobs:
   sonar:
     name: Analyze with Sonar
-    # PRs from forks and Dependabot don't get SONAR_TOKEN.
+    # Forks, and PRs from forks and Dependabot, don't get SONAR_TOKEN.
     if: >-
-      github.event_name == 'push' ||
+      (github.event_name == 'push' && github.repository == 'room-elephant/porthole') ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        github.event.pull_request.user.login != 'dependabot[bot]')
     runs-on: ubuntu-latest
