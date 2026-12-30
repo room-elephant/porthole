@@ -1507,7 +1507,7 @@ input:checked + .toggle-slider::before {
 @media (prefers-reduced-motion: reduce) {
   .host-status .status-spinner,
   .status-row .status-spinner {
-    animation-duration: 3s;
+    animation: none;
   }
 }
 
