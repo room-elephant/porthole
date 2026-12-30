@@ -76,6 +76,7 @@ export default memo(ContainerTile, (prevProps, nextProps) => {
         prev.version?.currentVersion === next.version?.currentVersion &&
         prev.version?.latestVersion === next.version?.latestVersion &&
         prev.version?.update === next.version?.update &&
+        prev.showUpdateBadge === next.showUpdateBadge &&
         arraysEqual(prev.endpoints, next.endpoints)
     );
 });

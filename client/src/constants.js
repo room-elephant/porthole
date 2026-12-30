@@ -3,7 +3,6 @@ export const STORAGE_KEYS = {
   SHOW_STOPPED: 'porthole_showStopped',
   SHOW_SELF: 'porthole_showSelf',
   GROUP_BY: 'porthole_groupBy',
-  VERSION_CHECK: entryId => `version_check_v3_${entryId}`,
 };
 
 export const GROUP_BY = { HOST_STACK: 'host-stack', HOST: 'host', STACK: 'stack' };

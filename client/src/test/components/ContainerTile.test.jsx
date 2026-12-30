@@ -5,13 +5,17 @@ import userEvent from '@testing-library/user-event';
 import ContainerTile from '../../components/ContainerTile';
 import { createMockContainer, publishedEndpoint, renderCardWithSettings, inventoryWithSelection } from '../testUtils';
 
-import { selectContainerEndpoint } from '../../api';
-vi.mock('../../api', () => ({ selectContainerEndpoint: vi.fn() }));
+import { selectContainerEndpoint, setEntryShowUpdateBadge } from '../../api';
+vi.mock('../../api', () => ({ selectContainerEndpoint: vi.fn(), setEntryShowUpdateBadge: vi.fn() }));
 
 let savedSelections;
+let savedBadge;
 const renderLiveInventory = (children, containers) => {
   const initial = { sources: [], containers };
-  return renderCardWithSettings(children, initial, () => savedSelections.reduce(inventoryWithSelection, initial));
+  return renderCardWithSettings(children, initial, () => {
+    const saved = savedSelections.reduce(inventoryWithSelection, initial);
+    return { ...saved, containers: saved.containers.map(container => ({ ...container, ...savedBadge })) };
+  });
 };
 const renderLiveTile = container => renderLiveInventory(({ containers }, open) => <ContainerTile container={containers[0]} onOpenSettings={open} />, [container]);
 
@@ -33,6 +37,8 @@ describe('ContainerTile', () => {
     vi.clearAllMocks();
     localStorage.clear();
     savedSelections = [];
+    savedBadge = {};
+    setEntryShowUpdateBadge.mockImplementation(async ({ showUpdateBadge }) => { savedBadge = { showUpdateBadge }; });
     selectContainerEndpoint.mockImplementation(async request => { savedSelections.push(request); });
   });
 
@@ -276,12 +282,12 @@ describe('ContainerTile', () => {
       expect(window.open).not.toHaveBeenCalled();
     });
 
-    it('allows settings and version controls on a tile without endpoints', () => {
+    it('allows settings and version controls on a tile without endpoints', async () => {
       renderLiveTile(createMockContainer({ endpoints: [], hasEndpoints: false }));
       expect(screen.queryByRole('link')).not.toBeInTheDocument();
       fireEvent.click(screen.getAllByRole('button', { name: settingsName })[0]);
       fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
-      expect(localStorage.getItem('version_check_v3_container:local:test-container')).toBe('false');
+      await waitFor(() => expect(setEntryShowUpdateBadge).toHaveBeenCalledWith({ entryId: 'container:local:test-container', showUpdateBadge: false }));
     });
   });
 
@@ -317,14 +323,30 @@ describe('ContainerTile', () => {
       expect(screen.queryByTitle('Update available')).not.toBeInTheDocument();
     });
 
-    it('keeps the stored preference for hiding update notifications', () => {
-      localStorage.setItem('version_check_v3_container:local:test-container', 'false');
-      renderLiveTile(createMockContainer({ version: update }));
+    it('redraws when only the badge setting changes', () => {
+      const container = createMockContainer({ version: update });
+      const view = renderWithQuery(<ContainerTile container={container} />);
+      expect(screen.getByTitle('Update available')).toBeInTheDocument();
+      view.rerender(<ContainerTile container={{ ...container, showUpdateBadge: false }} />);
       expect(screen.queryByTitle('Update available')).not.toBeInTheDocument();
+      view.rerender(<ContainerTile container={container} />);
+      expect(screen.getByTitle('Update available')).toBeInTheDocument();
+    });
+
+    it('ignores a preference left in the browser', () => {
+      localStorage.setItem('version_check_v3_container:local:test-container', 'false');
+      renderWithQuery(<ContainerTile container={createMockContainer({ version: update })} />);
+      expect(screen.getByTitle('Update available')).toBeInTheDocument();
+    });
+
+    it('takes the badge off the tile and the settings icon once the save is confirmed', async () => {
+      renderLiveTile(createMockContainer({ version: update }));
       openSettings();
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
       // The tile and the open dialog's icon both carry the badge.
       expect(screen.getAllByTitle('Update available')).toHaveLength(2);
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
+      await waitFor(() => expect(screen.queryByTitle('Update available')).not.toBeInTheDocument());
+      expect(screen.getByRole('checkbox', { name: 'Show update badge' })).not.toBeChecked();
     });
   });
 
@@ -338,7 +360,7 @@ describe('ContainerTile', () => {
       expect(tile()).not.toHaveClass('tile--dashed');
       expect(selectContainerEndpoint).toHaveBeenCalledWith({ entryId: 'container:local:test-container', selectedEndpoint: { id: 'none', source: 'none' } });
       await user.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
-      expect(localStorage.getItem('version_check_v3_container:local:test-container')).toBe('false');
+      expect(setEntryShowUpdateBadge).toHaveBeenCalledWith({ entryId: 'container:local:test-container', showUpdateBadge: false });
       await user.click(screen.getByRole('radio', { name: 'http://localhost:53/' }));
       await user.keyboard('{Escape}');
       expect(screen.getByRole('link', { name: /Test Container/ })).toHaveAttribute('href', 'http://localhost:53/');

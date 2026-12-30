@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import ContainerSettingsHost from '../../components/ContainerSettingsHost';
-import { renameEntry } from '../../api';
+import { renameEntry, setEntryShowUpdateBadge } from '../../api';
 import { createMockContainer, publishedEndpoint, renderInventory, renderWithQuery } from '../testUtils';
 
-vi.mock('../../api', () => ({ renameEntry: vi.fn(), selectContainerEndpoint: vi.fn() }));
+vi.mock('../../api', () => ({ renameEntry: vi.fn(), setEntryShowUpdateBadge: vi.fn(), selectContainerEndpoint: vi.fn() }));
 
 const source = { id: 'local', name: 'Local', status: 'UP', error: null };
 const container = createMockContainer();
@@ -70,5 +70,30 @@ describe('ContainerSettingsHost', () => {
     await act(async () => write.reject(new Error('Disk full')));
     view.rerender(host(true));
     expect(screen.getByRole('alert')).toHaveTextContent('Could not save the name: Disk full');
+  });
+
+  it('still lists the new version when the badge is off', () => {
+    const version = { currentVersion: '1.0', latestVersion: '1.1', update: 'NEWER_VERSION' };
+    const host = overrides => <ContainerSettingsHost container={createMockContainer({ version, ...overrides })} source={source} open onClose={vi.fn()} />;
+    const view = renderWithQuery(host());
+    expect(document.querySelector('.icon-edit .update-badge')).toBeInTheDocument();
+    view.rerender(host({ showUpdateBadge: false }));
+    expect(document.querySelector('.icon-edit .update-badge')).toBeNull();
+    expect(screen.getByText('Update available')).toHaveClass('image-status--update');
+    expect(screen.getByText('1.0')).toBeInTheDocument();
+    expect(screen.getByText('1.1')).toBeInTheDocument();
+  });
+
+  it('shows a failed badge save when reopened, with the last saved value', async () => {
+    const write = deferred();
+    setEntryShowUpdateBadge.mockReturnValue(write.promise);
+    const host = open => <ContainerSettingsHost container={container} source={source} open={open} onClose={vi.fn()} />;
+    const view = renderWithQuery(host(true));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
+    view.rerender(host(false));
+    await act(async () => write.reject(new Error('Disk full')));
+    view.rerender(host(true));
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save: Disk full');
+    expect(screen.getByRole('checkbox', { name: 'Show update badge' })).toBeChecked();
   });
 });

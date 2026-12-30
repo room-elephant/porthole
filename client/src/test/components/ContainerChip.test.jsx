@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import ContainerChip from '../../components/ContainerChip';
 import { renderWithQuery, createMockContainer } from '../testUtils';
@@ -6,8 +6,6 @@ import { renderWithQuery, createMockContainer } from '../testUtils';
 const headless = (overrides) => createMockContainer({ hasEndpoints: false, endpoints: [], ...overrides });
 
 describe('ContainerChip', () => {
-  beforeEach(() => localStorage.clear());
-
   it('renders a labelled button with a dot and the display name', () => {
     renderWithQuery(<ContainerChip container={headless()} />);
     const chip = screen.getByRole('button', { name: 'Test Container settings' });
@@ -55,9 +53,8 @@ describe('ContainerChip', () => {
       expect([...chip.children].map(el => el.className.split(' ')[0])).toEqual(['status-dot', 'chip-name', 'chip-suffix', 'chip-update-badge', 'chip-suffix']);
     });
 
-    it('shows no badge when the update preference is off', () => {
-      localStorage.setItem('version_check_v3_container:local:test-container', 'false');
-      renderWithQuery(<ContainerChip container={headless({ version })} />);
+    it('shows no badge when the user turned it off', () => {
+      renderWithQuery(<ContainerChip container={headless({ version, showUpdateBadge: false })} />);
       const chip = screen.getByRole('button', { name: 'Test Container settings' });
       expect(chip.querySelector('.chip-update-badge')).toBeNull();
     });

@@ -251,28 +251,28 @@ function StatusSection({ container, status }) {
     );
 }
 
-function HideSection({ hidden, hiding }) {
+/** A switch saved on the server. `saving` is the state of its save. */
+function SavedToggle({ label, help, checked, onChange, saving, className = '' }) {
     const id = useId();
     return (
-        <div className="settings-section">
-            <div className="update-toggle update-toggle--section">
+        <>
+            <div className={`update-toggle ${className}`.trim()}>
                 <span className="update-toggle-text">
-                    <label htmlFor={id} className="update-toggle-label">Hide from dashboard</label>
-                    <span id={`${id}-help`} className="endpoint-helper">Bring it back from Settings → Hidden containers.</span>
+                    <label htmlFor={id} className="update-toggle-label">{label}</label>
+                    <span id={`${id}-help`} className="endpoint-helper">{help}</span>
                 </span>
                 {/* Not disabled while saving, which would drop its focus; a second change is ignored until then. */}
-                <input id={id} type="checkbox" checked={hidden} aria-describedby={`${id}-help`} aria-busy={hiding.isSaving}
-                    onChange={event => hiding.setHidden(event.target.checked)} />
+                <input id={id} type="checkbox" checked={checked} aria-describedby={`${id}-help`} aria-busy={saving.isSaving}
+                    onChange={event => onChange(event.target.checked)} />
                 <span className="toggle-slider" aria-hidden="true"></span>
             </div>
-            {hiding.saveError && <p role="alert" className="selection-error">Could not save: {hiding.saveError.message}</p>}
-            {hiding.refreshError && <p role="alert" className="selection-error">Saved, but containers could not be refreshed. Reload to see the change.</p>}
-        </div>
+            {saving.saveError && <p role="alert" className="selection-error">Could not save: {saving.saveError.message}</p>}
+            {saving.refreshError && <p role="alert" className="selection-error">Saved, but containers could not be refreshed. Reload to see the change.</p>}
+        </>
     );
 }
 
-function ContainerSettings({ container, sourceName, status, showUpdate, selectedEndpointId, checkUpdates, onClose, onSelectEndpoint, onToggleCheckUpdates, icon, name, hiding, isSaving = false, saveError = null, refreshError = null }) {
-    const updateToggleId = useId();
+function ContainerSettings({ container, sourceName, status, showUpdate, selectedEndpointId, onClose, onSelectEndpoint, icon, name, hiding, updateBadge, isSaving = false, saveError = null, refreshError = null }) {
     const subtitle = [container.name, sourceName].filter(Boolean).join(' · ') + (container.project ? ` / ${container.project}` : '');
     const [choosingIcon, setChoosingIcon] = useState(false);
     const notice = useUpdatedNotice();
@@ -357,24 +357,15 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
             <div className="settings-section">
                 <h3 className="settings-heading">Image</h3>
                 <ImageCard container={container} />
-                <div className="update-toggle">
-                    <span className="update-toggle-text">
-                        <label htmlFor={updateToggleId} className="update-toggle-label">Show update badge</label>
-                        <span id={`${updateToggleId}-help`} className="endpoint-helper">Checks keep running either way; this only hides the badge.</span>
-                    </span>
-                    <input
-                        id={updateToggleId}
-                        type="checkbox"
-                        checked={checkUpdates}
-                        aria-describedby={`${updateToggleId}-help`}
-                        onChange={(e) => onToggleCheckUpdates(e.target.checked)}
-                    />
-                    <span className="toggle-slider" aria-hidden="true"></span>
-                </div>
+                <SavedToggle label="Show update badge" help="Applies to every browser. The new version is still listed here."
+                    checked={container.showUpdateBadge} onChange={updateBadge.setShown} saving={updateBadge} />
             </div>
             <div className="settings-divider" />
 
-            <HideSection hidden={container.hidden} hiding={hiding} />
+            <div className="settings-section">
+                <SavedToggle className="update-toggle--section" label="Hide from dashboard" help="Bring it back from Settings → Hidden containers."
+                    checked={container.hidden} onChange={hiding.setHidden} saving={hiding} />
+            </div>
         </Modal>
     );
 }

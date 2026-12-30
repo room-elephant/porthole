@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { containerStatus, getHealthStatus, statusDetail } from '../../utils/status';
+import { containerStatus, getHealthStatus, statusDetail, updateShown } from '../../utils/status';
 import { createMockContainer } from '../testUtils';
 
 const c = (o) => createMockContainer(o);
@@ -27,6 +27,18 @@ describe('containerStatus', () => {
     [{ state: 'running', status: 'Up 1h (unhealthy)' }, false, true, { kind: 'offline', dot: 'off', label: 'Offline', openable: false }],
   ])('derives %o online=%s update=%s', (o, sourceOnline, showUpdate, expected) => {
     expect(containerStatus(c(o), { sourceOnline, showUpdate })).toEqual(expected);
+  });
+});
+
+describe('updateShown', () => {
+  const update = { currentVersion: '1.0', latestVersion: '1.1', update: 'NEWER_VERSION' };
+  it.each([
+    [{ version: update, showUpdateBadge: true }, true],
+    [{ version: update, showUpdateBadge: false }, false],
+    [{ version: { ...update, update: null }, showUpdateBadge: true }, false],
+    [{ version: null, showUpdateBadge: true }, false],
+  ])('for %o is %s', (o, expected) => {
+    expect(updateShown(c(o))).toBe(expected);
   });
 });
 
