@@ -15,6 +15,6 @@ porthole:
       connect: 5s
       read: 10s
     cache:
-      ttl: 1h
+      ttl: 5m
       version-max-size: 100
 

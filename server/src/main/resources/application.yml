@@ -55,7 +55,7 @@ porthole:
       connect: 5s
       read: 10s
     cache:
-      ttl: 1h
+      ttl: 5m
       version-max-size: 100
     dockerhub:
       registry-url: "https://registry-1.docker.io/v2/"
