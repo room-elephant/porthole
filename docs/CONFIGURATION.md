@@ -196,7 +196,7 @@ Not checked: private images, other registries, images pinned by digest, and imag
 **Changed images.** For any tag, `latest` included, Porthole also compares the digest behind the tag with the image you run. If it changed and there is no higher release tag, Porthole reads the version that the new image states, in its variables or labels, to tell the kinds of update apart:
 
 - A higher number is a newer version. The same number is a rebuild if the suffixes match too, ignoring build numbers (`-r1`, `-ls377`), the architecture and `+` metadata.
-- With a tag that isn't numeric, both versions must also exist as tags in the repository. Otherwise the number may be the base image's, such as Ubuntu's `24.04`.
+- With a tag that isn't numeric, the repository must also have a tag that starts with each version, or with a shorter or more precise form of it: `1.25-alpine` confirms `1.25.3`. Otherwise the number may be the base image's, such as Ubuntu's `24.04`.
 - A version that only repeats a two-number tag, such as `1.25`, doesn't say which patch is behind it, so it doesn't count.
 
 For multi-platform images the digest covers every platform, so a change to another platform's image also shows as an update.

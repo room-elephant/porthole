@@ -35,14 +35,14 @@ Start the JVM image with the debugger on port 5005, then attach with the **Porth
 ```bash
 make -C .. bundle
 make jvm-image
-docker run --rm -p 9753:9753 -p 5005:5005 \
+docker run --rm -p 9753:9753 -p 127.0.0.1:5005:5005 \
   -e JDK_JAVA_OPTIONS= \
   -e JAVA_TOOL_OPTIONS="-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005" \
   -v /var/run/docker.sock:/var/run/docker.sock \
   porthole-jvm:latest
 ```
 
-Clearing `JDK_JAVA_OPTIONS` turns off the image's fast-startup settings; its AOT cache doesn't work with a debugger.
+Keep the debugger on `127.0.0.1`: it has no login, and this container can control Docker. Clearing `JDK_JAVA_OPTIONS` turns off the image's fast-startup settings; its AOT cache doesn't work with a debugger.
 
 ## More
 

@@ -7,7 +7,7 @@ How to run, test and build Porthole locally. For how it works, see [Architecture
 ## Prerequisites
 
 - Java 25 and Maven
-- Node.js 24 (24.15 or newer) or 26+, and npm
+- Node.js 24 (24.15 or newer) or 26+, and npm. The client's tests use jsdom, which doesn't support 25.
 - Docker
 
 Each component has its own Makefile; `make help` lists the targets that span several.
@@ -70,7 +70,7 @@ To delete the cached images: `docker volume rm porthole-lab_lab-a-data porthole-
    | Server code | `make -C server format`, `make -C server test`, `make -C server arch`, `make server-it` |
    | A controller or an API type | also `make -C server openapi`, and commit `docs/openapi.yml` |
    | A slice's packages or dependencies | also edit the [diagrams](architecture/README.md) |
-   | Client code | `make -C client lint test` |
+   | Client code | `make -C client lint test build` |
    | The images or the entrypoint | `make -C docker test` |
 
 3. If Java under `server/` changed, also do what CI doesn't:
