@@ -13,6 +13,7 @@ Every component has its own Makefile (`client/`, `server/`, `docker/`); the root
 ```bash
 make -C server test                        # unit tests
 make -C server test-one TEST=DashboardProjectorTest
+make -C server coverage                    # JaCoCo coverage gates, against what `test` recorded
 make -C server arch                        # ArchitectureTest, C3ArchTest, PackagesArchTest; `test` leaves them out
 make -C server it                          # ITs against the existing porthole-jvm:latest image
 make -C server format                      # Spotless apply — run before committing

@@ -331,7 +331,7 @@ Each runs on PRs and on pushes to `main` that touch its paths:
 
 | Workflow | Paths | Does |
 |---|---|---|
-| `ci-server.yml` | `server/`, `docs/openapi.yml`, `docs/architecture/` | Format check, hint script test, unit tests, OpenAPI drift, integration tests on the JVM image, architecture and diagram tests |
+| `ci-server.yml` | `server/`, `docs/openapi.yml`, `docs/architecture/` | Format check, hint script test, unit tests with coverage gates, OpenAPI drift, integration tests on the JVM image, architecture and diagram tests |
 | `ci-client.yml` | `client/` | Lint, tests with coverage thresholds, build |
 | `ci-docker.yml` | `docker/` | Builds the production image around an empty file instead of the binary, and tests the entrypoint |
 

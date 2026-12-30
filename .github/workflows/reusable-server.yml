@@ -67,6 +67,10 @@ jobs:
             }
           ' server/target/site/jacoco/jacoco.csv >> $GITHUB_STEP_SUMMARY
 
+      - name: Check coverage gates
+        working-directory: server
+        run: make coverage
+
       - name: Package
         working-directory: server
         run: make package

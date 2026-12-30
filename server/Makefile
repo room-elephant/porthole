@@ -1,4 +1,4 @@
-.PHONY: format-check format build test test-one arch package it native-hints test-runner-native-hints native dev openapi
+.PHONY: format-check format build test test-one coverage arch package it native-hints test-runner-native-hints native dev openapi
 
 MVN ?= mvn
 
@@ -22,6 +22,11 @@ test:
 
 test-one:
 	$(MVN) test -Dtest=$(TEST) -Dspotless.check.skip=true
+
+# Checks the coverage gates in pom.xml against what the last tests recorded. JaCoCo passes when there is no recording.
+coverage:
+	@test -f target/jacoco.exec || { echo "No coverage recorded. Run 'make test' first." >&2; exit 1; }
+	$(MVN) jacoco:check@check
 
 # The slice rules and the diagrams in docs/architecture, which `make test` leaves out.
 arch:
