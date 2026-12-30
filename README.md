@@ -46,6 +46,7 @@ Create a `compose.yml`, replacing `docker.example.com` with your Docker host's I
 services:
   porthole:
     image: ghcr.io/room-elephant/porthole:latest
+    restart: unless-stopped
     ports:
       - "9753:9753"
     volumes:
@@ -65,7 +66,7 @@ volumes:
   porthole-data:
 ```
 
-Open `http://docker.example.com:9753`. Your settings are saved in the `porthole-data` volume.
+Start it and open `http://docker.example.com:9753`. Your settings are saved in the `porthole-data` volume.
 
 Porthole must be able to reach a second host's Docker API at the address you set; expose it only on a network you trust. See [Docker connections](docs/USING_PORTHOLE.md#docker-connections) for the details.
 

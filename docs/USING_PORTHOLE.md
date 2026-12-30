@@ -51,7 +51,7 @@ Open them with the gear at the top. The layout and the **Show…** switches belo
 
 Three switches choose which containers appear:
 
-- **Show stopped containers** (off by default): stopped ones appear with a dashed outline, below the running ones.
+- **Show stopped containers** (off by default): stopped ones appear with a dashed outline.
 - **Show containers without a web UI** (off by default): these appear as small chips.
 - **Show Porthole itself** (on by default).
 

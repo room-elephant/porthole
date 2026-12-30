@@ -68,7 +68,8 @@ To delete the cached images: `docker volume rm porthole-lab_lab-a-data porthole-
    | A controller or an API type | also `make -C server openapi`, and commit `docs/openapi.yml` |
    | A slice's packages or dependencies | also edit the [diagrams](architecture/README.md) |
    | Client code | `make -C client lint test build` |
-   | The images or the entrypoint | `make -C docker test` |
+   | The production image or the entrypoint | `make -C docker test` |
+   | The JVM image | `make server-it` |
 
 3. If Java under `server/` changed, also:
    - Run `mvn -f server/pom.xml verify`, which checks the coverage gates.
