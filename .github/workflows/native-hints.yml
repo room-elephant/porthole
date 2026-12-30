@@ -1,11 +1,14 @@
-name: Reusable Native Hints Workflow
+name: Native Hints
 
 on:
+  # The release builds its binaries from this recording.
   workflow_call:
+  # `make runner-server-native-hints` starts it on a branch, for a local native build.
+  workflow_dispatch:
 
 jobs:
   native-hints:
-    name: Record & Compare Native Hints
+    name: Record Native Hints
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -48,15 +51,3 @@ jobs:
           path: ${{ env.HINTS }}
           retention-days: 7
           if-no-files-found: error
-
-      - name: Compare with the committed file
-        run: |
-          # git diff leaves untracked files out, so a deleted or moved file would pass without the first check.
-          if git ls-files --error-unmatch -- "$HINTS" > /dev/null && git diff --exit-code -- "$HINTS"; then
-            echo "The committed native hints are up to date." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          echo "The committed native hints are out of date. Regenerate them with \`make runner-server-native-hints\` and commit the result." \
-            | tee -a "$GITHUB_STEP_SUMMARY"
-          # A manual run is there to generate the file, so a difference is expected.
-          [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]

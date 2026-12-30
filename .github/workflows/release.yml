@@ -31,15 +31,15 @@ jobs:
     permissions:
       contents: read
 
-  native-hints-check:
-    uses: ./.github/workflows/reusable-native-hints.yml
+  native-hints:
+    uses: ./.github/workflows/native-hints.yml
     permissions:
       contents: read
 
   build-binary:
     name: Build Binary (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    needs: [server-check, client-check, docker-check, native-hints-check]
+    needs: [server-check, client-check, docker-check, native-hints]
     permissions:
       contents: read
     env:
@@ -61,6 +61,12 @@ jobs:
         with:
           name: client-dist
           path: client/dist/
+
+      - name: Download native hints
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: native-hints
+          path: server/src/main/resources/META-INF/native-image/com.roomelephant/porthole-agent/
 
       - name: Set up GraalVM
         uses: graalvm/setup-graalvm@f70bc8032f90a104502824a54bcb94b6f01715bc # v1
@@ -274,6 +280,11 @@ jobs:
           pattern: binary-*
           merge-multiple: true
 
+      - name: Download native hints
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: native-hints
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
         with:
@@ -284,3 +295,4 @@ jobs:
           files: |
             porthole-linux-amd64
             porthole-linux-arm64
+            reachability-metadata.json
