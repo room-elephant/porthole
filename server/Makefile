@@ -17,7 +17,6 @@ build:
 package:
 	$(MVN) package -DskipTests -Dspotless.check.skip=true
 
-# Also checks the coverage gates in pom.xml, with the execution that `mvn verify` runs, but without building the JAR.
 test:
 	$(MVN) test jacoco:check@check -Dspotless.check.skip=true
 
