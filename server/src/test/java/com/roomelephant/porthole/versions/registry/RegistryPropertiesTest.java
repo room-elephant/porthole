@@ -8,11 +8,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.convert.DurationStyle;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
 
 class RegistryPropertiesTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -37,6 +39,21 @@ class RegistryPropertiesTest {
             assertThat(hub.authUrl())
                     .isEqualTo("https://auth.docker.io/token?service=registry.docker.io&scope=repository:");
         });
+    }
+
+    // Containers of one repository share its tag list but are checked at different times, so a list kept for long would
+    // hide a new release from the next check.
+    @ParameterizedTest
+    @ValueSource(strings = {"src/main/resources/application.yml", "../docker/templates/application.yml"})
+    void aTagListIsReusedForMuchLessThanTheDefaultRefreshInterval(String file) throws java.io.IOException {
+        var defaults = new YamlPropertySourceLoader()
+                .load("defaults", new FileSystemResource(file))
+                .getFirst();
+        var ttl = DurationStyle.detectAndParse(String.valueOf(defaults.getProperty("porthole.registry.cache.ttl")));
+        var interval = DurationStyle.detectAndParse(
+                String.valueOf(defaults.getProperty("porthole.versions.refresh-interval")));
+
+        assertThat(ttl).isLessThanOrEqualTo(interval.dividedBy(10));
     }
 
     @Test

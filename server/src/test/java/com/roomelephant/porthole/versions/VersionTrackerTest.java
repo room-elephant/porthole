@@ -197,9 +197,26 @@ class VersionTrackerTest {
     }
 
     @Test
-    void scansAsOftenAsAnIntervalShorterThanAMinute() {
-        service(DockerTestSources.catalog("local"), Duration.ofSeconds(5)).start();
-        verifyScans(1, Duration.ofSeconds(5));
+    void aShortIntervalIsKeptWhenChecksTakeTime() {
+        Duration interval = Duration.ofMinutes(1);
+        when(resolver.resolve(eq(A), nullable(VersionObservation.class))).thenAnswer(_ -> {
+            clock.advance(Duration.ofSeconds(2));
+            return observation(old);
+        });
+        service = service(DockerTestSources.catalog("local"), interval);
+        service.start();
+        Duration period = Duration.ofSeconds(6);
+        Runnable scan = verifyScans(1, period);
+        service.onSnapshot(up("local", "a"));
+        workers.runAll();
+
+        for (Duration waited = Duration.ZERO; waited.compareTo(interval) < 0; waited = waited.plus(period)) {
+            assertThat(workers.tasks).isEmpty();
+            clock.advance(period);
+            scan.run();
+        }
+
+        assertThat(workers.tasks).hasSize(1);
     }
 
     private Runnable verifyScans(int count, Duration period) {

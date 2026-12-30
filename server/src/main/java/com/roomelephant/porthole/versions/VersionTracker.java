@@ -41,8 +41,10 @@ import org.springframework.stereotype.Service;
 @NullMarked
 public class VersionTracker implements SnapshotListener, AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(VersionTracker.class);
-    // How late a due check can start. Finding the due containers reads only memory, so scanning often is cheap.
-    private static final Duration SCAN_PERIOD = Duration.ofMinutes(1);
+    // A due check is queued at most a tenth of the interval late, within these limits. Scanning often is cheap, because
+    // finding the due containers reads only memory.
+    private static final Duration MIN_SCAN_PERIOD = Duration.ofMillis(1);
+    private static final Duration MAX_SCAN_PERIOD = Duration.ofMinutes(1);
 
     private final SourceCatalog catalog;
     private final VersionResolver versionResolver;
@@ -97,12 +99,13 @@ public class VersionTracker implements SnapshotListener, AutoCloseable {
         this.coordinators = coordinators;
     }
 
-    /** Looks for due containers every minute, or every interval if that is shorter, without waiting for their checks. */
+    /** Looks for due containers several times per interval, without waiting for their checks. */
     @EventListener(ApplicationReadyEvent.class)
     public synchronized void start() {
         if (started || closed) return;
         started = true;
-        long period = Math.min(properties.refreshInterval().toNanos(), SCAN_PERIOD.toNanos());
+        long period = Math.clamp(
+                properties.refreshInterval().toNanos() / 10, MIN_SCAN_PERIOD.toNanos(), MAX_SCAN_PERIOD.toNanos());
         for (Source source : catalog.sources())
             scheduler.scheduleWithFixedDelay(() -> rescan(source.id(), false), period, period, TimeUnit.NANOSECONDS);
     }
