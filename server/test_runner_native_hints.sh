@@ -58,6 +58,7 @@ GH
     git remote add origin "$dir/origin.git"
     git checkout -q -b feature
     mkdir -p "$(dirname "$HINTS")" docker/templates .github/workflows lab
+    echo "/$(dirname "$HINTS")/" > .gitignore
     echo old > "$HINTS"
     echo a > server/App.java
     echo a > docker/Dockerfile.jvm
@@ -66,7 +67,7 @@ GH
     echo a > docker/Makefile
     echo a > Makefile
     echo a > .dockerignore
-    echo a > .github/workflows/reusable-native-hints.yml
+    echo a > .github/workflows/native-hints.yml
     echo a > lab/x
     cp "$SCRIPT" server/ 2> /dev/null
     git add . && git commit -q -m first && git push -q -u origin feature
@@ -115,7 +116,8 @@ setup "pushed branch"
 run
 expect_status 0
 expect_hints new
-expect_gh "workflow run ci-native-hints.yml --ref feature"
+expect_output "$(git rev-parse --short=7 HEAD)"
+expect_gh "workflow run native-hints.yml --ref feature"
 expect_gh "run watch 42 --exit-status"
 expect_gh "run download 42 -n native-hints"
 
@@ -140,7 +142,7 @@ run
 expect_refusal commit old
 
 for file in server/App.java docker/Dockerfile.jvm docker/entrypoint.sh docker/templates/application.yml docker/Makefile \
-    Makefile .dockerignore .github/workflows/reusable-native-hints.yml; do
+    Makefile .dockerignore .github/workflows/native-hints.yml; do
     setup "modified $file"
     echo b > "$file"
     run
@@ -153,27 +155,11 @@ run
 expect_status 0
 expect_hints new
 
-setup "only the hints modified"
-echo earlier > "$HINTS"
+setup "no hints yet"
+rm -r "$(dirname "$HINTS")"
 run
 expect_status 0
 expect_hints new
-
-setup "new hints staged but not committed"
-echo new > "$HINTS"
-git add "$HINTS"
-run
-expect_status 0
-expect_output "Review and commit"
-
-setup "hints file missing from the repository"
-git rm -q "$HINTS"
-git commit -q -m "delete the hints"
-git push -q origin feature
-run
-expect_status 0
-expect_hints new
-expect_output "Review and commit"
 
 setup "switched branch while waiting"
 SWITCH_TO=elsewhere
