@@ -23,34 +23,24 @@ const readStoredValue = (key, defaultValue) => {
  * Custom hook for persisting state in localStorage, kept in sync across tabs
  * (native `storage` event) and across hook instances in the same tab
  * (`porthole:storage` event dispatched by the setter).
- * @param {string} key - The localStorage key
+ * @param {string} key - The localStorage key; must not change between renders
  * @param {*} defaultValue - Default value when no stored value exists
  * @returns {[*, function]} Tuple of [value, setValue]
  */
 export const useLocalStorage = (key, defaultValue) => {
-  const [state, setState] = useState(() => ({
-    key,
-    value: readStoredValue(key, defaultValue),
-  }));
+  const [value, setValue] = useState(() => readStoredValue(key, defaultValue));
   const instance = useRef(Symbol('useLocalStorage'));
-
-  // A renamed container must use its new preference scope before returning a value.
-  let current = state;
-  if (state.key !== key) {
-    current = { key, value: readStoredValue(key, defaultValue) };
-    setState(current);
-  }
 
   useEffect(() => {
     const handleStorageChange = (event) => {
       if (event.key === key) {
-        setState({ key, value: parseStoredValue(event.newValue, defaultValue) });
+        setValue(parseStoredValue(event.newValue, defaultValue));
       }
     };
     const handleSameTabChange = (event) => {
       if (event.detail?.key !== key || event.detail.source === instance.current) return;
       try {
-        setState({ key, value: parseStoredValue(localStorage.getItem(key), defaultValue) });
+        setValue(parseStoredValue(localStorage.getItem(key), defaultValue));
       } catch { /* Storage is unavailable: keep the in-memory value. */ }
     };
 
@@ -63,7 +53,7 @@ export const useLocalStorage = (key, defaultValue) => {
   }, [key, defaultValue]);
 
   const setStoredValue = useCallback((newValue) => {
-    setState(previous => ({ key, value: typeof newValue === 'function' ? newValue(previous.value) : newValue }));
+    setValue(newValue);
     try {
       localStorage.setItem(key, JSON.stringify(newValue));
       window.dispatchEvent(new CustomEvent(SAME_TAB_EVENT, { detail: { key, source: instance.current } }));
@@ -72,7 +62,7 @@ export const useLocalStorage = (key, defaultValue) => {
     }
   }, [key]);
 
-  return [current.value, setStoredValue];
+  return [value, setStoredValue];
 };
 
 /**

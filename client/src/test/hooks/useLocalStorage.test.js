@@ -52,23 +52,6 @@ describe('useLocalStorage', () => {
     }
   });
 
-  it('uses the new default when storage becomes unreadable after a key change', () => {
-    localStorage.getItem.mockReturnValue('"old preference"');
-    const { result, rerender } = renderHook(
-      ({ key }) => useLocalStorage(key, 'default'),
-      { initialProps: { key: 'old' } },
-    );
-    expect(result.current[0]).toBe('old preference');
-    try {
-      localStorage.getItem.withImplementation(() => { throw new Error('Storage is blocked'); }, () => {
-        rerender({ key: 'new' });
-        expect(result.current[0]).toBe('default');
-      });
-    } finally {
-      localStorage.getItem.mockReturnValue(null);
-    }
-  });
-
   it('should return stored value from localStorage', () => {
     localStorage.getItem.mockReturnValue('"storedValue"');
     
