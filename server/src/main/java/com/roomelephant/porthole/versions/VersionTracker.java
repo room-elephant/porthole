@@ -94,15 +94,14 @@ public class VersionTracker implements SnapshotListener, AutoCloseable {
         this.coordinators = coordinators;
     }
 
-    /** Re-checks due containers one interval after readiness and after each completed scan. */
+    /** Checks every container of every source once per interval, without waiting for slow checks. */
     @EventListener(ApplicationReadyEvent.class)
     public synchronized void start() {
         if (started || closed) return;
         started = true;
         long interval = properties.refreshInterval().toNanos();
         for (Source source : catalog.sources())
-            scheduler.scheduleWithFixedDelay(
-                    () -> rescan(source.id(), false).join(), interval, interval, TimeUnit.NANOSECONDS);
+            scheduler.scheduleWithFixedDelay(() -> rescan(source.id()), interval, interval, TimeUnit.NANOSECONDS);
     }
 
     public synchronized @Nullable VersionInfo cachedVersion(ContainerKey key) {
@@ -127,7 +126,7 @@ public class VersionTracker implements SnapshotListener, AutoCloseable {
             if (entry == null || !Objects.equals(entry.imageId, container.imageId())) {
                 Entry replacement = new Entry(container.imageId(), entry == null ? null : entry.value);
                 entries.put(key, replacement);
-                submitIfDue(key, replacement, false);
+                submit(key, replacement);
             }
         }
         entries.keySet().removeIf(key -> key.sourceId().equals(sourceId) && !present.contains(key));
@@ -156,13 +155,11 @@ public class VersionTracker implements SnapshotListener, AutoCloseable {
             CompletableFuture<Void> invalidation =
                     CompletableFuture.runAsync(versionResolver::invalidateRegistryCache, coordinators);
             for (String id : pending) {
-                invalidation
-                        .thenComposeAsync(_ -> rescan(id, true), coordinators)
-                        .whenComplete((_, failure) -> {
-                            if (failure != null)
-                                log.warn("Could not force version refresh for source {}: {}", id, failure.getMessage());
-                            completeForcedScan(id);
-                        });
+                invalidation.thenComposeAsync(_ -> rescan(id), coordinators).whenComplete((_, failure) -> {
+                    if (failure != null)
+                        log.warn("Could not force version refresh for source {}: {}", id, failure.getMessage());
+                    completeForcedScan(id);
+                });
             }
         } catch (RejectedExecutionException e) {
             pending.forEach(forcedScans::remove);
@@ -191,7 +188,7 @@ public class VersionTracker implements SnapshotListener, AutoCloseable {
     }
 
     /** Checks the containers of the source's latest available snapshot. Completes when those checks finish. */
-    synchronized CompletableFuture<@Nullable Void> rescan(String sourceId, boolean force) {
+    synchronized CompletableFuture<@Nullable Void> rescan(String sourceId) {
         SourceSnapshot snapshot = latest.get(sourceId);
         if (closed || snapshot == null || snapshot.status() != SourceSnapshot.Status.UP)
             return CompletableFuture.completedFuture(null);
@@ -200,23 +197,20 @@ public class VersionTracker implements SnapshotListener, AutoCloseable {
             if (container.id() == null) continue;
             ContainerKey key = new ContainerKey(sourceId, container.id());
             Entry entry = entries.get(key);
-            if (entry != null) checks.add(submitIfDue(key, entry, force));
+            if (entry != null) checks.add(submit(key, entry));
         }
         return CompletableFuture.allOf(checks.toArray(CompletableFuture[]::new));
     }
 
     // Callers hold this monitor only for state transitions and task submission, never remote I/O.
-    private CompletableFuture<@Nullable Void> submitIfDue(ContainerKey key, Entry entry, boolean force) {
+    private CompletableFuture<@Nullable Void> submit(ContainerKey key, Entry entry) {
         if (entry.inFlight != null) return entry.inFlight;
-        if (!force && entry.retryAt != null && clock.instant().isBefore(entry.retryAt))
-            return CompletableFuture.completedFuture(null);
         CompletableFuture<@Nullable Void> check = new CompletableFuture<>();
         entry.inFlight = check;
         try {
             workers.execute(() -> resolve(key, entry, check));
         } catch (RejectedExecutionException _) {
             entry.inFlight = null;
-            entry.retryAt = clock.instant().plus(properties.refreshInterval());
             check.complete(null);
         }
         return check;
@@ -249,7 +243,6 @@ public class VersionTracker implements SnapshotListener, AutoCloseable {
         } finally {
             synchronized (this) {
                 entry.inFlight = null;
-                entry.retryAt = clock.instant().plus(properties.refreshInterval());
             }
             check.complete(null);
         }
@@ -275,7 +268,6 @@ public class VersionTracker implements SnapshotListener, AutoCloseable {
         private final @Nullable String imageId;
         private @Nullable VersionInfo value;
         private @Nullable VersionObservation observation;
-        private @Nullable Instant retryAt;
         private @Nullable CompletableFuture<@Nullable Void> inFlight;
 
         private Entry(@Nullable String imageId, @Nullable VersionInfo value) {

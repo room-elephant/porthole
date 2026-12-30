@@ -9,6 +9,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
+import org.mockito.ArgumentCaptor;
 
 class VersionTrackerTest {
     private static final Duration INTERVAL = Duration.ofHours(1);
@@ -152,7 +153,7 @@ class VersionTrackerTest {
     }
 
     @Test
-    void unchangedSnapshotDoesNotRecheckBeforeInterval() {
+    void unchangedSnapshotDoesNotRecheck() {
         resolves(A, old);
         service.onSnapshot(up("local", "a"));
         workers.runAll();
@@ -185,34 +186,55 @@ class VersionTrackerTest {
     }
 
     @Test
-    void readinessSchedulesOneFixedDelayScanPerSourceAfterAnInterval() {
+    void readinessSchedulesOneRoundPerSourceEveryInterval() {
         service.start();
         service.start();
-        verify(scheduler, times(2))
+        verifyRounds(2);
+    }
+
+    private Runnable verifyRounds(int count) {
+        var round = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler, times(count))
                 .scheduleWithFixedDelay(
-                        any(Runnable.class), eq(INTERVAL.toNanos()), eq(INTERVAL.toNanos()), eq(TimeUnit.NANOSECONDS));
+                        round.capture(), eq(INTERVAL.toNanos()), eq(INTERVAL.toNanos()), eq(TimeUnit.NANOSECONDS));
+        return round.getValue();
     }
 
     @Test
-    void periodicScanUsesStoredSnapshotAndRespectsRetryTime() {
+    void aRoundChecksContainersThatWereCheckedMomentsAgo() {
         resolves(A, old, fresh);
+        service = service(DockerTestSources.catalog("local"));
+        service.start();
+        Runnable round = verifyRounds(1);
         service.onSnapshot(up("local", "a"));
         workers.runAll();
-        assertThat(service.rescan("local", false)).isCompleted();
-        assertThat(workers.tasks).isEmpty();
-        clock.advance(INTERVAL);
-        var scan = service.rescan("local", false);
+
+        round.run();
         assertThat(workers.tasks).hasSize(1);
         workers.runAll();
-        assertThat(scan).isCompleted();
         assertThat(service.cachedVersion(A)).isEqualTo(fresh);
     }
 
     @Test
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void aRoundNeitherWaitsForChecksNorRepeatsThem() {
+        resolves(A, old);
+        service = service(DockerTestSources.catalog("local"));
+        service.start();
+        Runnable round = verifyRounds(1);
+        service.onSnapshot(up("local", "a"));
+
+        round.run();
+        round.run();
+
+        assertThat(workers.tasks).hasSize(1);
+    }
+
+    @Test
     void scanWithoutUpSnapshotDoesNothing() {
-        assertThat(service.rescan("local", true)).isCompleted();
+        assertThat(service.rescan("local")).isCompleted();
         service.onSnapshot(SourceSnapshot.initial(source("local")));
-        assertThat(service.rescan("local", true)).isCompleted();
+        assertThat(service.rescan("local")).isCompleted();
         assertThat(workers.tasks).isEmpty();
     }
 
@@ -262,13 +284,11 @@ class VersionTrackerTest {
         assertThat(notifications).isEqualTo(1);
         assertThat(changes).containsExactly(new VersionChange.Result(A, null, old));
 
-        clock.advance(INTERVAL);
-        service.rescan("local", false);
+        service.rescan("local");
         workers.runAll();
         assertThat(notifications).as("same result").isEqualTo(1);
 
-        clock.advance(INTERVAL);
-        service.rescan("local", false);
+        service.rescan("local");
         workers.runAll();
         assertThat(notifications).isEqualTo(2);
         assertThat(changes).last().isEqualTo(new VersionChange.Result(A, old, fresh));
@@ -334,12 +354,11 @@ class VersionTrackerTest {
         resolves(A, old);
         service.onSnapshot(up("local", "a"));
         workers.runAll();
-        clock.advance(INTERVAL);
         when(resolver.resolve(eq(A), nullable(VersionObservation.class)))
                 .thenThrow(new IllegalStateException("registry unavailable"));
         resolves(b, fresh);
         service.onSnapshot(up("local", "a", "b"));
-        var scan = service.rescan("local", false);
+        var scan = service.rescan("local");
         workers.runAll();
         assertThat(scan).isCompleted();
         assertThat(service.cachedVersion(A)).isEqualTo(old);
@@ -347,17 +366,15 @@ class VersionTrackerTest {
     }
 
     @Test
-    void failedFirstCheckIsRetriedOnlyAfterInterval() {
+    void failedFirstCheckIsRetriedInTheNextRound() {
         when(resolver.resolve(eq(A), nullable(VersionObservation.class)))
                 .thenThrow(new IllegalStateException("outage"))
                 .thenReturn(observation(old));
         service.onSnapshot(up("local", "a"));
         workers.runAll();
-        clock.advance(Duration.ofMinutes(59));
-        service.rescan("local", false);
+        service.onSnapshot(up("local", "a"));
         assertThat(workers.tasks).isEmpty();
-        clock.advance(Duration.ofMinutes(1));
-        service.rescan("local", false);
+        service.rescan("local");
         workers.runAll();
         assertThat(service.cachedVersion(A)).isEqualTo(old);
     }
@@ -369,7 +386,7 @@ class VersionTrackerTest {
                 .thenThrow(new ContainerNotFoundException("a"));
         resolves(b, old);
         service.onSnapshot(up("local", "a", "b"));
-        var scan = service.rescan("local", true);
+        var scan = service.rescan("local");
         workers.runAll();
         assertThat(scan).isCompleted();
         assertThat(service.cachedVersion(A)).isNull();
@@ -390,7 +407,7 @@ class VersionTrackerTest {
         service.close();
         service.onSnapshot(up("local", "a"));
         assertThat(service.cachedVersion(A)).isNull();
-        assertThat(service.rescan("local", true)).isCompleted();
+        assertThat(service.rescan("local")).isCompleted();
         assertThat(workers.isShutdown()).isTrue();
         assertThat(coordinators.isShutdown()).isTrue();
         assertThat(workers.tasks).isEmpty();
@@ -400,11 +417,11 @@ class VersionTrackerTest {
     }
 
     @Test
-    void rejectedWorkIsRetriedAfterInterval() {
+    void rejectedWorkIsNotLeftRunning() {
         workers.shutdown();
         service.onSnapshot(up("local", "a"));
         assertThat(service.cachedVersion(A)).isNull();
-        assertThat(service.rescan("local", false)).isCompleted();
+        assertThat(service.rescan("local")).isCompleted();
     }
 
     @Test
