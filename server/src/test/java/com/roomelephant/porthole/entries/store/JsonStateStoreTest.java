@@ -19,6 +19,8 @@ import java.util.stream.Stream;
 import org.assertj.core.api.AbstractThrowableAssert;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.json.JsonMapper;
 
 class JsonStateStoreTest {
@@ -112,44 +114,21 @@ class JsonStateStoreTest {
         assertLoadFails().hasMessageContaining("schemaVersion 2");
     }
 
-    @Test
-    void failsOnMissingSchemaVersion() throws IOException {
-        write("{\"entries\":[]}");
-
-        assertLoadFails();
-    }
-
-    @Test
-    void failsOnSchemaVersionBelowOne() throws IOException {
-        write("{\"schemaVersion\":0,\"entries\":[]}");
-
-        assertLoadFails();
-    }
-
-    @Test
-    void failsOnMissingEntries() throws IOException {
-        write("{\"schemaVersion\":1}");
-
-        assertLoadFails();
-    }
-
-    @Test
-    void failsOnInvalidJson() throws IOException {
-        write("{\"schemaVersion\":1,");
-
-        assertLoadFails();
-    }
-
-    @Test
-    void failsOnEmptyFile() throws IOException {
-        write("");
-
-        assertLoadFails();
-    }
-
-    @Test
-    void failsOnNonObjectDocument() throws IOException {
-        write("[]");
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            no schema version         | {"entries":[]}
+            schema version below one  | {"schemaVersion":0,"entries":[]}
+            no entries                | {"schemaVersion":1}
+            invalid JSON              | {"schemaVersion":1,
+            empty file                | ''
+            not an object             | []
+            malformed ID              | {"schemaVersion":1,"entries":[{"id":"thing:x","name":"x"}]}
+            unknown endpoint shape    | {"schemaVersion":1,"entries":[{"id":"container:walker:a","endpoint":{"foo":1}}]}
+            unknown icon shape        | {"schemaVersion":1,"entries":[{"id":"container:walker:a","icon":{"emoji":"x"}}]}
+            name that is not a string | {"schemaVersion":1,"entries":[{"id":"container:walker:a","name":3}]}
+            """)
+    void failsOnAnInvalidFile(String problem, String contents) throws IOException {
+        write(contents);
 
         assertLoadFails();
     }
@@ -163,39 +142,11 @@ class JsonStateStoreTest {
     }
 
     @Test
-    void failsOnMalformedId() throws IOException {
-        write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"thing:x\",\"name\":\"x\"}]}");
-
-        assertLoadFails();
-    }
-
-    @Test
     void failsOnDuplicateIds() throws IOException {
         write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:a\",\"name\":\"x\"},"
                 + "{\"id\":\"container:walker:a\",\"name\":\"y\"}]}");
 
         assertLoadFails().hasMessageContaining("Duplicate entry id");
-    }
-
-    @Test
-    void failsOnUnknownEndpointShape() throws IOException {
-        write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:a\",\"endpoint\":{\"foo\":1}}]}");
-
-        assertLoadFails();
-    }
-
-    @Test
-    void failsOnUnknownIconShape() throws IOException {
-        write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:a\",\"icon\":{\"emoji\":\"x\"}}]}");
-
-        assertLoadFails();
-    }
-
-    @Test
-    void failsOnNonStringName() throws IOException {
-        write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:a\",\"name\":3}]}");
-
-        assertLoadFails();
     }
 
     @Test

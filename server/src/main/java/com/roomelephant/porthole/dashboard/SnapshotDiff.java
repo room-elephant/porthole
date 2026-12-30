@@ -28,22 +28,15 @@ final class SnapshotDiff {
             String reason = after.error() == null ? "" : " (" + after.error() + ")";
             return source + ": " + before.status() + " → " + after.status() + reason;
         }
-        List<String> parts = new ArrayList<>();
         Map<String, ContainerSnapshot> old = byName(before.containers());
         Map<String, ContainerSnapshot> now = byName(after.containers());
         List<String> added =
                 now.keySet().stream().filter(name -> !old.containsKey(name)).toList();
         List<String> removed =
                 old.keySet().stream().filter(name -> !now.containsKey(name)).toList();
-        for (Map.Entry<String, ContainerSnapshot> entry : now.entrySet()) {
-            ContainerSnapshot previous = old.get(entry.getKey());
-            if (previous != null) {
-                String changes = changes(previous, entry.getValue());
-                if (!changes.isEmpty()) parts.add(entry.getKey() + " " + changes);
-            }
-        }
+        List<String> changed = changed(old, now);
         List<String> sections = new ArrayList<>();
-        if (!parts.isEmpty()) sections.add(String.join("; ", parts));
+        if (!changed.isEmpty()) sections.add(String.join("; ", changed));
         if (!added.isEmpty()) sections.add("added " + String.join(", ", added));
         if (!removed.isEmpty()) sections.add("removed " + String.join(", ", removed));
         if (!Objects.equals(before.error(), after.error())) sections.add("error " + after.error());
@@ -54,6 +47,17 @@ final class SnapshotDiff {
         Map<String, ContainerSnapshot> named = new LinkedHashMap<>();
         for (ContainerSnapshot container : containers) named.put(container.name(), container);
         return named;
+    }
+
+    /** The containers in both listings that differ, each with what changed. */
+    private static List<String> changed(Map<String, ContainerSnapshot> before, Map<String, ContainerSnapshot> after) {
+        List<String> changed = new ArrayList<>();
+        after.forEach((name, container) -> {
+            ContainerSnapshot previous = before.get(name);
+            String changes = previous == null ? "" : changes(previous, container);
+            if (!changes.isEmpty()) changed.add(name + " " + changes);
+        });
+        return changed;
     }
 
     private static String changes(ContainerSnapshot before, ContainerSnapshot after) {

@@ -28,8 +28,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @NullMarked
 @Component
 public final class EventStreams implements SmartLifecycle, AutoCloseable {
-    static final int LIMIT = 100;
-    static final Duration HEARTBEAT = Duration.ofSeconds(15);
+    static final int DEFAULT_LIMIT = 100;
+    static final Duration DEFAULT_HEARTBEAT = Duration.ofSeconds(15);
     static final long RETRY_MILLIS = 5_000;
 
     private final DashboardChanges changes;
@@ -48,8 +48,8 @@ public final class EventStreams implements SmartLifecycle, AutoCloseable {
                 changes,
                 Executors.newSingleThreadScheduledExecutor(
                         Thread.ofPlatform().daemon().name("event-streams").factory()),
-                LIMIT,
-                HEARTBEAT,
+                DEFAULT_LIMIT,
+                DEFAULT_HEARTBEAT,
                 () -> new SseEmitter(0L));
     }
 

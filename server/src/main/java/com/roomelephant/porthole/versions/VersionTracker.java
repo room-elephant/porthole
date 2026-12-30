@@ -194,8 +194,9 @@ public class VersionTracker implements SnapshotListener, AutoCloseable {
             return CompletableFuture.completedFuture(null);
         List<CompletableFuture<@Nullable Void>> checks = new ArrayList<>();
         for (ContainerSnapshot container : snapshot.containers()) {
-            if (container.id() == null) continue;
-            ContainerKey key = new ContainerKey(sourceId, container.id());
+            String id = container.id();
+            if (id == null) continue;
+            ContainerKey key = new ContainerKey(sourceId, id);
             Entry entry = entries.get(key);
             if (entry != null) checks.add(submit(key, entry));
         }

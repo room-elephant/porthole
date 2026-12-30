@@ -5,18 +5,12 @@ import org.jspecify.annotations.NullMarked;
 
 /** The configured Docker sources, in configuration order. */
 @NullMarked
-public final class SourceCatalog {
-    private final List<Source> sources;
-
-    public SourceCatalog(List<Source> sources) {
+public record SourceCatalog(List<Source> sources) {
+    public SourceCatalog {
         if (sources.isEmpty() || sources.stream().map(Source::id).distinct().count() != sources.size()) {
             throw new IllegalArgumentException("Docker sources must be nonempty and have unique IDs");
         }
-        this.sources = List.copyOf(sources);
-    }
-
-    public List<Source> sources() {
-        return sources;
+        sources = List.copyOf(sources);
     }
 
     public Source require(String id) {

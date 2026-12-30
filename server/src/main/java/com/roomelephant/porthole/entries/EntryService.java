@@ -41,7 +41,7 @@ public class EntryService {
     public synchronized LinkRef createLink(LinkDraft draft) {
         LinkRef ref = LinkRef.random();
         String url = draft.url();
-        EntryRecord record = new EntryRecord(
+        EntryRecord link = new EntryRecord(
                 ref,
                 draft.name(),
                 claimed(draft.icon()),
@@ -50,7 +50,7 @@ public class EntryService {
                 false,
                 true);
         if (state.linkCount() >= MAX_LINKS) throw new LinkLimitReachedException(MAX_LINKS);
-        commit(state.with(record), ref, record);
+        commit(state.with(link), ref, link);
         return ref;
     }
 
@@ -70,8 +70,8 @@ public class EntryService {
         EntryRecord updated = new EntryRecord(
                 ref,
                 apply(patch.name(), current.name()),
-                patch.icon() instanceof PatchField.Set<Icon> icon
-                        ? claimed(icon.value())
+                patch.icon() instanceof PatchField.Set<Icon>(Icon chosen)
+                        ? claimed(chosen)
                         : apply(patch.icon(), current.icon()),
                 apply(patch.endpoint(), current.endpoint()),
                 apply(patch.stack(), current.stack()),
@@ -105,14 +105,14 @@ public class EntryService {
         return switch (field) {
             case PatchField.Absent<T> _ -> current;
             case PatchField.Removed<T> _ -> null;
-            case PatchField.Set<T> set -> set.value();
+            case PatchField.Set<T>(T value) -> value;
         };
     }
 
     /** Makes sure an uploaded icon exists and keeps the sweep away from it while it is being saved. */
     private @Nullable Icon claimed(@Nullable Icon icon) {
-        if (icon instanceof Icon.Upload upload && !icons.claim(upload.id()))
-            throw new IllegalArgumentException("Unknown icon " + upload.id());
+        if (icon instanceof Icon.Upload(String uploadId) && !icons.claim(uploadId))
+            throw new IllegalArgumentException("Unknown icon " + uploadId);
         return icon;
     }
 

@@ -4,11 +4,11 @@ set -euo pipefail
 SOCKET="/var/run/docker.sock"
 USER="nonroot"
 
-if [ -S "$SOCKET" ]; then
+if [[ -S "$SOCKET" ]]; then
     GID=$(stat -c '%g' "$SOCKET")
     echo "Docker socket detected with GID=$GID"
 
-    if [ "$GID" -eq 0 ]; then
+    if [[ "$GID" -eq 0 ]]; then
         echo "Docker Desktop detected; staying root"
         exec "$@"
     fi

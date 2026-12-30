@@ -36,10 +36,8 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
         this.catalogues = Caffeine.newBuilder()
                 .ticker(ticker)
                 .maximumSize(cache.versionMaxSize())
-                .expireAfter(Expiry.<String, RegistryLookup<TagCatalogue>>writing(
-                        (_, lookup) -> lookup instanceof RegistryLookup.Available<TagCatalogue>
-                                ? Duration.ofNanos(complete)
-                                : Duration.ofNanos(shared)))
+                .expireAfter(Expiry.<String, RegistryLookup<TagCatalogue>>writing((_, lookup) ->
+                        Duration.ofNanos(lookup instanceof RegistryLookup.Available<TagCatalogue> ? complete : shared)))
                 .build();
         this.manifests = Caffeine.newBuilder()
                 .ticker(ticker)
@@ -56,10 +54,8 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
         return Caffeine.newBuilder()
                 .ticker(ticker)
                 .maximumSize(IMAGE_ENTRIES)
-                .expireAfter(Expiry.<K, RegistryLookup<T>>writing(
-                        (_, lookup) -> lookup instanceof RegistryLookup.Available<T>
-                                ? Duration.ofNanos(Long.MAX_VALUE)
-                                : Duration.ofNanos(failureNanos)))
+                .expireAfter(Expiry.<K, RegistryLookup<T>>writing((_, lookup) -> Duration.ofNanos(
+                        lookup instanceof RegistryLookup.Available<T> ? Long.MAX_VALUE : failureNanos)))
                 .build();
     }
 

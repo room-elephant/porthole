@@ -146,10 +146,10 @@ class EntryServiceTest {
     void createLinkTrimsAndBlankStackIsNull() {
         LinkRef ref = entries.createLink(new LinkDraft("  Router ", " " + ROUTER_URL + " ", "  ", null));
 
-        EntryRecord record = entries.state().find(ref).orElseThrow();
-        assertThat(record.name()).isEqualTo("Router");
-        assertThat(record.endpoint()).isEqualTo(new Custom(ROUTER_URL));
-        assertThat(record.stack()).isNull();
+        EntryRecord link = entries.state().find(ref).orElseThrow();
+        assertThat(link.name()).isEqualTo("Router");
+        assertThat(link.endpoint()).isEqualTo(new Custom(ROUTER_URL));
+        assertThat(link.stack()).isNull();
     }
 
     @Test

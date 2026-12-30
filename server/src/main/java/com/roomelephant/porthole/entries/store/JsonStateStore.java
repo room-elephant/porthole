@@ -153,33 +153,32 @@ public final class JsonStateStore implements StateStore {
         ObjectNode root = mapper.createObjectNode();
         root.put("schemaVersion", SCHEMA_VERSION);
         ArrayNode entries = root.putArray("entries");
-        for (EntryRecord record : state.entries()) {
+        for (EntryRecord saved : state.entries()) {
             ObjectNode entry = entries.addObject();
-            entry.put("id", record.ref().id());
-            if (record.name() != null) entry.put("name", record.name());
-            writeIcon(entry, record.icon());
-            writeEndpoint(entry, record.endpoint());
-            if (record.stack() != null) entry.put("stack", record.stack());
-            if (record.hidden()) entry.put("hidden", true);
-            if (!record.showUpdateBadge()) entry.put("showUpdateBadge", false);
+            entry.put("id", saved.ref().id());
+            if (saved.name() != null) entry.put("name", saved.name());
+            if (saved.icon() != null) writeIcon(entry, saved.icon());
+            if (saved.endpoint() != null) writeEndpoint(entry, saved.endpoint());
+            if (saved.stack() != null) entry.put("stack", saved.stack());
+            if (saved.hidden()) entry.put("hidden", true);
+            if (!saved.showUpdateBadge()) entry.put("showUpdateBadge", false);
         }
         return root;
     }
 
-    private static void writeIcon(ObjectNode entry, @Nullable Icon icon) {
+    private static void writeIcon(ObjectNode entry, Icon icon) {
         switch (icon) {
-            case null -> {}
-            case Icon.Library library -> entry.putObject("icon").put("library", library.name());
-            case Icon.Upload upload -> entry.putObject("icon").put("upload", upload.id());
+            case Icon.Library(String name) -> entry.putObject("icon").put("library", name);
+            case Icon.Upload(String id) -> entry.putObject("icon").put("upload", id);
         }
     }
 
-    private static void writeEndpoint(ObjectNode entry, @Nullable EndpointChoice endpoint) {
+    private static void writeEndpoint(ObjectNode entry, EndpointChoice endpoint) {
         switch (endpoint) {
-            case null -> {}
-            case EndpointChoice.Discovered discovered ->
-                entry.putObject("endpoint").put("id", discovered.id());
-            case EndpointChoice.Custom custom -> entry.putObject("endpoint").put("url", custom.url());
+            case EndpointChoice.Discovered(String id) ->
+                entry.putObject("endpoint").put("id", id);
+            case EndpointChoice.Custom(String url) ->
+                entry.putObject("endpoint").put("url", url);
             case EndpointChoice.None _ -> entry.put("endpoint", NONE);
         }
     }

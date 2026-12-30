@@ -34,7 +34,9 @@ public final class EndpointSelection {
         int depth = 0;
         for (int index = 0; index < segments.length - 1; index++) {
             switch (segments[index]) {
-                case "." -> {}
+                case "." -> {
+                    // Stays at the same depth.
+                }
                 case ".." -> depth = Math.max(0, depth - 1);
                 default -> depth++;
             }

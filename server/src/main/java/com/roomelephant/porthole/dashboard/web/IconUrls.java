@@ -21,8 +21,8 @@ public class IconUrls {
 
     public @Nullable String url(IconSource source) {
         return switch (source) {
-            case IconSource.Library library -> icons.url() + "/" + library.name() + icons.extension();
-            case IconSource.Upload upload -> UPLOADED_ICON_PATH + upload.id();
+            case IconSource.Library(String name) -> icons.url() + "/" + name + icons.extension();
+            case IconSource.Upload(String id) -> UPLOADED_ICON_PATH + id;
             case IconSource.Self _ -> SELF_ICON;
             case IconSource.None _ -> null;
         };
