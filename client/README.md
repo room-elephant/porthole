@@ -1,20 +1,39 @@
 # client
 
-React 19 frontend built with Vite. Bundled into the server JAR at build time — not deployed separately.
+The React 19 frontend, built with Vite. It is bundled into the server, not deployed separately.
 
-## Quick start
-
-```bash
-make dev   # dev server at http://localhost:5173 (proxies API to localhost:9753)
-```
-
-## Tests
+## Run
 
 ```bash
-make test    # single run with coverage report
+make install   # once, and after package-lock.json changes
+make dev       # http://localhost:5173, with live reload
 ```
 
-## Docs
+`make dev` proxies `/api` and `/actuator` to a server on port 9753, so start one with `make -C ../server dev`. `make lab` from the repository root starts both, against [fake Docker hosts](../docs/DEVELOPMENT.md#trying-the-app-locally).
 
-- [Client tech stack](../docs/ARCHITECTURE.md#client)
-- [Build process](../docs/ARCHITECTURE.md#build-process)
+Use Node.js 24.15 or newer; `.nvmrc` has the version for `nvm use`.
+
+## Test and Build
+
+```bash
+make lint
+make test    # one run, with coverage; fails below the thresholds in vite.config.js
+make build   # static bundle in dist/
+```
+
+While you work, `npm test` runs the tests and repeats them when files change. `npx vitest run src/test/utils/links.test.js` runs one file.
+
+## Where Things Are
+
+| In `src/` | Holds |
+|---|---|
+| `App.jsx` | The page: which containers show, and every dialog |
+| `api.js` | API and icon library requests |
+| `constants.js` | API paths, browser storage keys, icon library URLs |
+| `components/` | One component per file |
+| `hooks/` | The dashboard query, live updates, saves and browser state |
+| `utils/` | Pure functions: filtering, grouping, status, URLs, icons |
+| `index.css` | All styles, with the colours as variables at the top |
+| `test/` | Tests, in the same folders as the code |
+
+The dashboard is one query. To save a new container setting, add a `PATCH` to `api.js` and a hook on `useInventorySave`, which handles refetching and errors. See [how the client works](../docs/ARCHITECTURE.md#client).

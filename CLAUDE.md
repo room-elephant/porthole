@@ -20,6 +20,7 @@ make -C server test-one TEST=DashboardProjectorTest
 make -C server arch                        # ArchitectureTest, C3ArchTest, PackagesArchTest; `test` leaves them out
 make -C server it                          # ITs against the existing porthole-jvm:latest image
 make -C server format                      # Spotless apply — run before committing
+mvn -f server/pom.xml verify               # unit tests plus the JaCoCo coverage gates, which no make target or CI step runs
 make -C server dev                         # run the backend on the JVM, no client needed
 make -C server openapi                     # regenerate docs/openapi.yml
 ```
@@ -41,6 +42,7 @@ make -C server it MVN='mvn -Dporthole.it.image=porthole-native-validation:latest
 ### Client
 
 ```bash
+make -C client install # once, and after package-lock.json changes
 make -C client dev     # Vite dev server on :5173, proxies /api and /actuator to :9753
 make -C client test    # vitest run with coverage
 make -C client lint
@@ -86,7 +88,20 @@ Docker state lives in memory: `fleet` keeps one `SourceMonitor` per configured c
 
 What users save lives in the `entries` slice: an `EntryRecord` per container (`container:<sourceId>:<containerName>`) or link (`link:<32 hex>`), written through `POST`/`PATCH`/`DELETE /api/entries` and kept in `state.json` under `PORTHOLE_DATA_DIR`. Defaults decide what a container gets automatically: `DefaultIcons` picks the default icon (for example `mongo` → `mongodb`), and endpoint discovery finds URLs. `DashboardProjector` applies a container's saved entry on top.
 
-To add an editable field: add it to `EntryRecord`, `EntryPatch`, `EntryPatchReader` and `JsonStateStore` (which maps fields by hand), and apply it in `DashboardProjector`.
+To add an editable field:
+1. Store it: `EntryRecord`, `EntryPatch`, `EntryService.update`, and `JsonStateStore`, which maps fields by hand.
+2. Accept it: `EntryPatchReader`, and `EntryPatchSchema` for the OpenAPI document.
+3. Return it: `DashboardProjector`, through `DashboardEntry` or `ContainerFacts`, and `EntryResponse`.
+4. Regenerate `docs/openapi.yml`.
+5. In the client: the view in `utils/dashboard.js`, a `PATCH` in `api.js` and a hook on `useInventorySave`.
+
+### Client
+
+- The dashboard is one React Query entry, `['dashboard']`. `utils/dashboard.js` turns the response into the views that components read; `utils/containers.js` filters and groups them.
+- Save container settings through `useInventorySave`. It cancels older reads, waits for a new read to confirm the change, and never repeats a write that worked.
+- `App` owns every dialog, because a save can move, change or remove the tile that opened it.
+- Browser storage is only for layout preferences. Anything about a container or link is saved on the server.
+- `ContainerTile` is memoized with a hand-written comparison: a new field that it shows must be added there, or tiles won't update.
 
 ### Native image hints
 
@@ -101,16 +116,17 @@ Nothing needs regenerating or committing when a change adds reflection or update
 ## Key conventions
 
 - **Format**: Spotless enforces code style. CI runs `spotless:check`; local builds skip it by default (`-Dspotless.check.skip=true`). Run `make -C server format-check` before pushing.
-- **Coverage gates**: JaCoCo requires at least 80% instruction and branch coverage per class, with additional aggregate gates. See `server/pom.xml` for exact rules and exclusions, and `client/vite.config.js` for client thresholds.
+- **Coverage gates**: JaCoCo requires at least 80% instruction and branch coverage per class, with additional aggregate gates; see `server/pom.xml` for exact rules and exclusions. They run only in `mvn verify` without a profile, so run that before a PR that changes Java. The client's thresholds, in `client/vite.config.js`, run with `make -C client test`.
 - **Null safety**: `@NullMarked` / JSpecify annotations throughout.
 - **Caching**: Caffeine caches registry (Docker Hub / GHCR) catalogue responses, configured via `RegistryProperties`.
 - **Virtual threads**: enabled in Spring Boot for the server.
 - **OpenAPI**: `docs/openapi.yml` is generated from Swagger annotations on the controllers. Regenerate and commit it with any API change — CI checks for drift.
+- **Docs**: each fact has one home; link to it instead of repeating it. `docs/CONFIGURATION.md` is for people running Porthole (settings and what the dashboard does), `docs/ARCHITECTURE.md` for how it works, `docs/DEVELOPMENT.md` for working on it, and each component's README for its commands. The app links to `docs/CONFIGURATION.md`, so keep Docker connections near its top. Update them in the PR that changes the behavior.
 - **IT test policy**: preserve packaged-application behavior tests under `server/src/test/java/com/roomelephant/porthole/it/` during structural refactors; they test behavior, not package layout. Update supporting infrastructure under `it/infra/` when necessary.
 
 ## CI/CD
 
-See [CI/CD Pipelines](docs/ARCHITECTURE.md#cicd-pipelines). Three path-filtered CI workflows (`ci-server.yml`, `ci-client.yml`, `ci-docker.yml`) run on push/PR to `main`; the release workflow records the native hints, builds the native binary per architecture from them and re-runs the full IT suite against it before pushing images.
+See [CI/CD Pipelines](docs/ARCHITECTURE.md#cicd-pipelines). Three path-filtered CI workflows (`ci-server.yml`, `ci-client.yml`, `ci-docker.yml`) run on PRs and on pushes to `main`; the release workflow records the native hints, builds the native binary per architecture from them and re-runs the full IT suite against it before pushing images.
 
 Key point: a feature can pass all JVM tests and still fail native — GraalVM AOT issues only surface when the ITs run against the native binary.
 

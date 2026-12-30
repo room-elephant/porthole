@@ -1,40 +1,50 @@
 # docker
 
-Production Docker configuration. The `Dockerfile` expects a pre-built native executable; it does not compile the application.
+The images, their entrypoint and their default configuration. Every build uses the repository root as its context.
 
 | File | Purpose |
 |------|---------|
-| `Dockerfile` | Production image (CI/release) — wraps a pre-built native binary |
-| `Dockerfile.jvm` | JVM image — runs the JAR, tuned for fast startup with an AOT cache; used by integration tests and local Docker testing |
-| `entrypoint.sh` | Handles Docker socket group reconciliation and privilege drop at runtime |
-| `templates/` | Default configuration files copied into the image |
+| `Dockerfile` | Production image, built by the release. Wraps a Linux native executable that must already be at `porthole` in the repository root. |
+| `Dockerfile.jvm` | Runs the JAR from `server/target`. For integration tests, recording native hints and local use. It has no `HEALTHCHECK`. |
+| `entrypoint.sh` | Gives the application access to the Docker socket and drops root |
+| `templates/` | The `application.yml` and `icons.yml` that the images put in `/app/config/` |
+| `test_entrypoint.sh` | Tests the entrypoint of an image |
 
-## Debug the JVM container
-
-Run the JVM image with JDWP exposed on port 5005, then attach with the **Porthole container** IntelliJ run config:
+## Build
 
 ```bash
-make bundle
-docker build -f docker/Dockerfile.jvm -t porthole:jvm .
-docker run -p 9753:9753 -p 5005:5005 \
-  -e JDK_JAVA_OPTIONS= \
-  -e JAVA_TOOL_OPTIONS="-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005" \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  porthole:jvm
+make jvm-image   # porthole-jvm:latest, from the JAR in server/target
 ```
 
-Clearing `JDK_JAVA_OPTIONS` turns off the image's fast-startup settings; its AOT cache doesn't work with a debugger.
+Package the server first, with `make -C ../server package`, or `make -C .. bundle` to include the dashboard. To build the production image, see [Docker Image](../docs/DEVELOPMENT.md#docker-image).
 
-## Test the entrypoint
+## Test the Entrypoint
 
 ```bash
 make test
 ```
 
-Builds a test image and runs entrypoint scenarios (socket permissions, group handling). May prompt for `sudo` to create a mock socket.
+This builds the production image as `porthole:ci-test`, around an empty file instead of the executable, and checks that the entrypoint runs as UID 65532 without a socket and joins the group of a mounted one. The case where the socket belongs to group 0 isn't tested. It may ask for `sudo`, to change the owner of a test socket.
 
-## Docs
+It leaves an empty `porthole` file in the repository root. Delete it, and don't commit it.
 
-- [Building the Docker image](../docs/DEVELOPMENT.md#docker-image)
-- [Runtime design & permissions](../docs/ARCHITECTURE.md#docker-runtime-design)
-- [JVM vs Native integration tests](../docs/ARCHITECTURE.md#jvm-vs-native-integration-tests)
+## Debug the JVM Container
+
+Start the JVM image with the debugger on port 5005, then attach with the **Porthole container** IntelliJ configuration:
+
+```bash
+make -C .. bundle
+make jvm-image
+docker run --rm -p 9753:9753 -p 5005:5005 \
+  -e JDK_JAVA_OPTIONS= \
+  -e JAVA_TOOL_OPTIONS="-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005" \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  porthole-jvm:latest
+```
+
+Clearing `JDK_JAVA_OPTIONS` turns off the image's fast-startup settings; its AOT cache doesn't work with a debugger.
+
+## More
+
+- [Runtime design and permissions](../docs/ARCHITECTURE.md#docker-runtime-design)
+- [Configuration and the data volume](../docs/CONFIGURATION.md)

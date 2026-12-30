@@ -1,75 +1,67 @@
 # server
 
-Spring Boot 4 / Java 25 backend. Compiles to a GraalVM native executable with the client bundled as static resources.
+The Spring Boot 4 / Java 25 backend. It serves the API and, when packaged with the client, the dashboard itself.
 
-## Quick start
-
-```bash
-make dev   # JVM mode with local profile, no client required
-```
-
-## Build
+## Run
 
 ```bash
-make package   # JAR (no client)
-make native    # GraalVM native executable (no client, server only); needs recorded native hints
+make dev   # on http://localhost:9753, against your local Docker
 ```
+
+This serves the API without the dashboard. To see both, also run `make -C ../client dev`, or run `make lab` from the repository root to use [fake Docker hosts](../docs/DEVELOPMENT.md#trying-the-app-locally) instead of yours. Saved settings go to `data/` in this folder, which git ignores.
 
 ## Test
 
 ```bash
-make test                        # unit tests
-make test-one TEST=MyTestClass   # single test class
-make it                          # integration tests against JVM JAR (no Docker image build)
-make -C ../ server-it            # build IT Docker image + run integration tests (run from repo root)
+make test                         # unit tests
+make test-one TEST=MyTestClass    # one test class
+make arch                         # slice rules and architecture diagrams, which `make test` leaves out
+make test-runner-native-hints     # the script behind `make runner-server-native-hints`
 ```
 
-Endpoint discovery requires Docker-backed component scenarios in `src/test/java/com/roomelephant/porthole/it/controller/`, exercising the packaged JVM and native applications. Unit and MockMvc tests complement these scenarios.
+The coverage gates in `pom.xml` run only in Maven's `verify` phase, so neither these targets nor CI check them. To check them, run `mvn verify`.
 
-Rebuild the packaged JVM image after server source changes before running component tests:
+### Integration tests
+
+The tests in `src/test/java/com/roomelephant/porthole/it` run the packaged application from the `porthole-jvm:latest` image, so rebuild it whenever server code changes:
 
 ```bash
-make -C .. bundle
-make -C ../docker jvm-image
-make it
+make -C .. server-it   # package the server, rebuild the image and run the tests
+make it                # run the tests against the image you already have
 ```
 
-The component suite in `src/test/java/com/roomelephant/porthole/it` is also required against native. Build the Linux native executable with GraalVM JDK 25 using `make bundle-native` from the repository root, after [recording the native hints](../docs/DEVELOPMENT.md#recording-native-image-hints), then package it as `porthole` with the production Dockerfile in a temporary build context. A macOS native binary cannot run in that Linux image. Select the resulting image explicitly:
+Changes to endpoint discovery need a scenario there, in `it/controller/`, as well as unit tests.
+
+To run the same tests against another image, such as one with the [native executable](../docs/DEVELOPMENT.md#docker-image), name it:
 
 ```bash
-make it MVN='mvn -Dporthole.it.image=porthole-native-validation:latest'
+make it MVN='mvn -Dporthole.it.image=porthole:native'
 ```
 
-`porthole.it.image` defaults to `porthole-jvm:latest` and applies to normal and custom-socket app factories. JVM success does not prove native serialization or AOT behavior. The release workflow explicitly selects its `porthole-it:latest` image through this property for both native architectures.
+See [Integration Tests](../docs/ARCHITECTURE.md#integration-tests) for how they are organized. The release runs them against the native image on both architectures.
 
-Under `make native-hints`, every application instance records native-agent hints, including the shared and resilience ones. Tests annotated with `@NoNewHints` are left out: they need their own application, but other tests reach the same hints. Each writes to its own directory under `target/native-hints/`. Recording JVMs stop gracefully, then GraalVM merges all outputs after the tests pass. Ordinary JVM/native component runs do not attach the agent.
-
-## OpenAPI
+## Build
 
 ```bash
-make openapi   # generate ../docs/openapi.yml using the Springdoc Maven plugin
+make format    # apply the code style; CI runs `make format-check`
+make package   # JAR, without the client
+make native    # native executable, without the client
+make openapi   # regenerate ../docs/openapi.yml after an API change
 ```
 
-Requires Java 25 and Maven; Docker is not required. See [OpenAPI generation](../docs/DEVELOPMENT.md#regenerating-the-openapi-specification).
+`make native` needs GraalVM and [recorded native hints](../docs/DEVELOPMENT.md#recording-native-image-hints). To include the client, use the [root targets](../docs/DEVELOPMENT.md#building-from-source).
 
-## Format
-
-```bash
-make format        # apply Spotless formatting (run before committing)
-make format-check  # check only (what CI runs)
-```
+If the architecture tests fail on packages that aren't in your branch, or after a native build, run `mvn clean`: they read the compiled classes, and old ones stay behind.
 
 ## IntelliJ IDEA
 
-Run configurations are available in `.run/`:
+Run configurations in `.run/`:
 
-- **Porthole java local** — runs the backend locally
-- **Porthole container** — attaches remote debugger to a container exposing port 5005
-- **Integration Tests** — runs all tests in `com.roomelephant.porthole.it` package
+- **Porthole java local** runs the backend.
+- **Porthole container** attaches the debugger to a container on port 5005; see [how to start one](../docker/README.md#debug-the-jvm-container).
+- **Integration Tests** runs everything in `com.roomelephant.porthole.it`.
 
-## Docs
+## More
 
-- [Building the server](../docs/DEVELOPMENT.md#building-from-source)
-- [Recording native image hints](../docs/DEVELOPMENT.md#recording-native-image-hints)
-- [Native image hints](../docs/ARCHITECTURE.md#native-image-hints)
-- [Backend tech stack & API endpoints](../docs/ARCHITECTURE.md#tech-stack)
+- [How the server works](../docs/ARCHITECTURE.md#server)
+- [OpenAPI generation](../docs/DEVELOPMENT.md#regenerating-the-openapi-specification)
