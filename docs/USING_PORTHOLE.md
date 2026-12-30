@@ -35,7 +35,7 @@ Each container with a web page has a tile. Click it to open the page.
 | Red | Unhealthy | Its page |
 | Grey | Stopped, Paused, or Offline when Porthole can't reach the host | Its settings |
 
-A tile also opens the settings when Porthole found several URLs and you haven't [chosen one](#choosing-what-a-tile-opens). Containers without a web page are small chips instead, and clicking one always opens its settings.
+A tile also opens the settings when Porthole found several URLs and you haven't [chosen one](#choosing-what-a-tile-opens). Containers without a web page are small chips instead, and clicking one always opens its settings. Chips and stopped containers appear only when you turn them on in [Settings](#settings).
 
 ### Settings
 
@@ -49,13 +49,19 @@ Open them with the gear at the top. The layout and the **Show…** switches belo
 - **Host**: one section per Docker host, without dividing it.
 - **Stack**: one section per stack. A stack that runs on several hosts appears once, and each tile names its host. Containers without a stack are under **Standalone**.
 
+Three switches choose which containers appear:
+
+- **Show stopped containers** (off by default): stopped ones appear with a dashed outline, below the running ones.
+- **Show containers without a web UI** (off by default): these appear as small chips.
+- **Show Porthole itself** (on by default).
+
 **Hidden containers** lists the ones you [hid](#hiding-containers), on every host; **Unhide** puts one back. It appears only when something is hidden.
 
 #### External Links
 
 Add pages that Porthole doesn't run, like a router or a NAS. Press **+** on the External row in **Settings**. A link has a name, an `http://` or `https://` URL, and optionally an icon and a stack. To edit or delete one, use the **⋮** menu on its tile.
 
-Links appear in their own **External** section. When you group by stack, a link with a stack sits next to the containers of the stack with exactly that name. Porthole doesn't check that links work, which is what their chain badge means. You can have up to 500.
+Links appear in their own **External** section. When you group by stack there is no such section: a link with a stack sits next to the containers of the stack with exactly that name, and the others are under **Standalone**. Porthole doesn't check that links work, which is what their chain badge means. You can have up to 500.
 
 ### Container Settings
 

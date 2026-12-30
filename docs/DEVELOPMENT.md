@@ -72,7 +72,7 @@ To delete the cached images: `docker volume rm porthole-lab_lab-a-data porthole-
 
 3. If Java under `server/` changed, also:
    - Run `mvn -f server/pom.xml verify`, which checks the coverage gates.
-   - Run `docs/architecture/codecity.sh` and commit the picture. It needs macOS, Chrome and Python 3.10+.
+   - Draw the [Code City](architecture/README.md#update-the-diagrams) again and commit the picture.
 4. Open a PR with a label from [`.github/release.yml`](../.github/release.yml), which files it in the release notes.
 
 ## Building from Source

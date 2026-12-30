@@ -114,6 +114,6 @@ The release records the hints itself, so nothing needs regenerating or committin
 
 A feature can pass all JVM tests and still fail native: GraalVM AOT issues only surface when the release runs the ITs against the native binary. See [CI/CD Pipelines](docs/ARCHITECTURE.md#cicd-pipelines).
 
-**A PR that changes Java under `server/` carries a fresh Code City picture.** Run `docs/architecture/codecity.sh` before opening it and commit `docs/architecture/generated/codecity.jpg`; `docs/ARCHITECTURE.md` shows it. The script needs macOS, Chrome and Python 3.10+, so CI does not run it.
+**A PR that changes Java under `server/` carries a fresh Code City picture.** Run `docs/architecture/codecity.sh` before opening it and commit `docs/architecture/generated/codecity.jpg`; `docs/ARCHITECTURE.md` shows it. CI does not run the script; see [what it needs](docs/architecture/README.md#update-the-diagrams).
 
 When creating PRs, apply labels from `.github/release.yml` so the release changelog is generated correctly: `feature`/`enhancement`, `fix`/`bug`, `chore`/`test`/`refactor`, `documentation`/`docs`, `dependencies`, or `ignore-for-release`.
