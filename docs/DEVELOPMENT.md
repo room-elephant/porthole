@@ -71,9 +71,7 @@ To delete the cached images: `docker volume rm porthole-lab_lab-a-data porthole-
    | The production image or the entrypoint | `make -C docker test` |
    | The JVM image | `make server-it` |
 
-3. If Java under `server/` changed, also:
-   - Run `mvn -f server/pom.xml verify`, which checks the coverage gates.
-   - Draw the [Code City](architecture/README.md#update-the-diagrams) again and commit the picture.
+3. If Java under `server/` changed, also draw the [Code City](architecture/README.md#update-the-diagrams) again and commit the picture.
 4. Open a PR with a label from [`.github/release.yml`](../.github/release.yml), which files it in the release notes.
 
 ## Building from Source
