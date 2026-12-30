@@ -157,8 +157,10 @@ public final class JsonStateStore implements StateStore {
             ObjectNode entry = entries.addObject();
             entry.put("id", saved.ref().id());
             if (saved.name() != null) entry.put("name", saved.name());
-            if (saved.icon() != null) writeIcon(entry, saved.icon());
-            if (saved.endpoint() != null) writeEndpoint(entry, saved.endpoint());
+            Icon icon = saved.icon();
+            if (icon != null) writeIcon(entry, icon);
+            EndpointChoice endpoint = saved.endpoint();
+            if (endpoint != null) writeEndpoint(entry, endpoint);
             if (saved.stack() != null) entry.put("stack", saved.stack());
             if (saved.hidden()) entry.put("hidden", true);
             if (!saved.showUpdateBadge()) entry.put("showUpdateBadge", false);
