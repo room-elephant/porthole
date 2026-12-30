@@ -21,8 +21,7 @@ class DockerContainerMapperTest {
         when(raw.getNames()).thenReturn(new String[] {"/web", "/alias"});
         when(raw.getImage()).thenReturn("nginx:1");
         when(raw.getImageId()).thenReturn("sha256:a");
-        when(raw.getPorts())
-                .thenReturn(new ContainerPort[] {new ContainerPort().withPublicPort(8080), new ContainerPort()});
+        when(raw.getPorts()).thenReturn(new ContainerPort[] {port(8080, "tcp"), new ContainerPort().withType("tcp")});
         when(raw.getLabels()).thenReturn(Map.of("app", "web"));
         when(raw.getState()).thenReturn("running");
         when(raw.getStatus()).thenReturn("Up 2 hours");
@@ -37,6 +36,20 @@ class DockerContainerMapperTest {
                         Map.of("app", "web"),
                         "running",
                         "Up 2 hours"));
+    }
+
+    @Test
+    void leavesOutPortsABrowserCannotOpen() {
+        Container raw = mock(Container.class);
+        when(raw.getPorts()).thenReturn(new ContainerPort[] {
+            port(53, "udp"), port(53, "tcp"), port(51820, "udp"), port(9899, "sctp"), port(8080, "tcp")
+        });
+
+        assertThat(mapper.toSnapshot(raw, Set.of()).publishedPorts()).containsExactlyInAnyOrder(53, 8080);
+    }
+
+    private static ContainerPort port(int publicPort, String type) {
+        return new ContainerPort().withPublicPort(publicPort).withType(type);
     }
 
     @Test

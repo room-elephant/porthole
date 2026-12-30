@@ -1,12 +1,13 @@
 package com.roomelephant.porthole.fleet.docker;
 
 import com.github.dockerjava.api.model.Container;
+import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.HostConfig;
+import com.github.dockerjava.api.model.InternetProtocol;
 import com.github.dockerjava.api.model.Ports;
 import com.roomelephant.porthole.fleet.ContainerKey;
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -27,9 +28,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The host ports a container is configured to publish. Docker lists ports only while a container runs, so for one that
- * doesn't they come from inspecting it. Bindings can't change without recreating the container, so each is inspected
- * once and remembered until it leaves the listing.
+ * The TCP host ports a container is configured to publish. Docker lists ports only while a container runs, so for one
+ * that doesn't they come from inspecting it. Bindings can't change without recreating the container, so each is
+ * inspected once and remembered until it leaves the listing.
  */
 @NullMarked
 final class ConfiguredPorts {
@@ -115,10 +116,12 @@ final class ConfiguredPorts {
         if (config == null || config.getPortBindings() == null) return Set.of();
         String network = config.getNetworkMode();
         if (network != null && NEVER_PUBLISHES.matcher(network).matches()) return Set.of();
-        Collection<Ports.Binding @Nullable []> bindings =
-                config.getPortBindings().getBindings().values();
+        Map<ExposedPort, Ports.Binding @Nullable []> bindings =
+                config.getPortBindings().getBindings();
         Set<Integer> ports = new HashSet<>();
-        bindings.stream()
+        bindings.entrySet().stream()
+                .filter(binding -> binding.getKey().getProtocol() == InternetProtocol.TCP)
+                .map(Map.Entry::getValue)
                 .filter(Objects::nonNull)
                 .flatMap(Arrays::stream)
                 .map(Ports.Binding::getHostPortSpec)

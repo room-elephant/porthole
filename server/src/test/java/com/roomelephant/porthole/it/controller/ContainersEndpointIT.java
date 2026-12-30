@@ -15,6 +15,7 @@ import com.roomelephant.porthole.it.infra.SharedPortholeTestBase;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -110,8 +111,8 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
         String hostNetworkName = name + "-host";
         int port = freePort();
         DockerClient docker = DockerClientFactory.instance().client();
-        String id = createPublishing(docker, name, port, "bridge");
-        String hostNetworkId = createPublishing(docker, hostNetworkName, port, "host");
+        String id = createPublishing(docker, name, port, "bridge", ExposedPort.tcp(8080));
+        String hostNetworkId = createPublishing(docker, hostNetworkName, port, "host", ExposedPort.tcp(8080));
         try {
             String url = "http://127.0.0.1:" + port + "/";
             startPorthole();
@@ -132,13 +133,42 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
         }
     }
 
-    private static String createPublishing(DockerClient docker, String name, int port, String network) {
+    @Test
+    void shouldNotOfferUdpPorts() throws Exception {
+        String udpOnlyName = "porthole-udp-" + UUID.randomUUID();
+        String bothName = udpOnlyName + "-tcp";
+        int udpPort = freePort();
+        int sharedPort = freePort();
+        DockerClient docker = DockerClientFactory.instance().client();
+        String udpOnlyId = createPublishing(docker, udpOnlyName, udpPort, "bridge", ExposedPort.udp(51820));
+        String bothId =
+                createPublishing(docker, bothName, sharedPort, "bridge", ExposedPort.udp(53), ExposedPort.tcp(53));
+        try {
+            String url = "http://127.0.0.1:" + sharedPort + "/";
+            startPorthole();
+            awaitEndpoints(udpOnlyName, "created");
+            awaitEndpoints(bothName, "created", url);
+
+            docker.startContainerCmd(udpOnlyId).exec();
+            docker.startContainerCmd(bothId).exec();
+            awaitEndpoints(udpOnlyName, "running");
+            awaitEndpoints(bothName, "running", url);
+        } finally {
+            docker.removeContainerCmd(udpOnlyId).withForce(true).exec();
+            docker.removeContainerCmd(bothId).withForce(true).exec();
+        }
+    }
+
+    private static String createPublishing(
+            DockerClient docker, String name, int port, String network, ExposedPort... exposed) {
         return docker.createContainerCmd(PAUSE_IMAGE)
                 .withName(name)
-                .withExposedPorts(ExposedPort.tcp(8080))
+                .withExposedPorts(exposed)
                 .withHostConfig(HostConfig.newHostConfig()
                         .withNetworkMode(network)
-                        .withPortBindings(new PortBinding(Ports.Binding.bindPort(port), ExposedPort.tcp(8080))))
+                        .withPortBindings(Arrays.stream(exposed)
+                                .map(container -> new PortBinding(Ports.Binding.bindPort(port), container))
+                                .toList()))
                 .exec()
                 .getId();
     }

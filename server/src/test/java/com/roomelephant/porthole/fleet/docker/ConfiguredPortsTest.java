@@ -85,6 +85,22 @@ class ConfiguredPortsTest {
         assertThat(ports.of("one", container)).containsExactly(80);
     }
 
+    @Test
+    void leavesOutPortsABrowserCannotOpen() {
+        Ports bindings = new Ports();
+        bindings.bind(ExposedPort.udp(53), Binding.bindPort(53));
+        bindings.bind(ExposedPort.tcp(53), Binding.bindPort(53));
+        bindings.bind(ExposedPort.udp(51820), Binding.bindPort(51820));
+        bindings.bind(ExposedPort.sctp(9899), Binding.bindPort(9899));
+        bindings.bind(ExposedPort.tcp(80), Binding.bindPort(8080));
+        inspects("id", new HostConfig().withNetworkMode("bridge").withPortBindings(bindings));
+        Container container = container("id", "exited");
+
+        refresh(connection, List.of(container));
+
+        assertThat(ports.of("one", container)).containsExactlyInAnyOrder(53, 8080);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"host", "none", "container:abc"})
     void ignoresBindingsDockerDiscardsBecauseOfTheNetworkMode(String network) {

@@ -9,7 +9,10 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 public final class DockerContainerMapper {
-    /** A container that isn't running lists no ports, so it gets the {@code configured} ones. */
+    /**
+     * Keeps only TCP ports, since a browser can't open the others. A container that isn't running lists no ports, so it
+     * gets the {@code configured} ones.
+     */
     public ContainerSnapshot toSnapshot(Container raw, Set<Integer> configured) {
         String[] names = raw.getNames();
         String name = names == null || names.length == 0 ? "Unknown" : names[0].substring(1);
@@ -17,6 +20,7 @@ public final class DockerContainerMapper {
         Set<Integer> published = ports == null
                 ? Set.of()
                 : Arrays.stream(ports)
+                        .filter(port -> "tcp".equals(port.getType()))
                         .map(ContainerPort::getPublicPort)
                         .filter(Objects::nonNull)
                         .collect(Collectors.toSet());
