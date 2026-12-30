@@ -13,13 +13,13 @@ This serves the API without the dashboard. To see both, also run `make -C ../cli
 ## Test
 
 ```bash
-make test                         # unit tests
-make test-one TEST=MyTestClass    # one test class
+make test                         # unit tests and coverage gates
+make test-one TEST=MyTestClass    # one test class, without the gates
 make arch                         # slice rules and architecture diagrams, which `make test` leaves out
 make test-runner-native-hints     # the script behind `make runner-server-native-hints`
 ```
 
-To check the coverage gates in `pom.xml`, run `mvn verify`.
+The coverage gates are in `pom.xml`.
 
 ### Integration tests
 

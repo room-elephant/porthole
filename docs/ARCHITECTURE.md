@@ -331,8 +331,9 @@ Each runs on PRs and on pushes to `main` that touch its paths:
 
 | Workflow | Paths | Does |
 |---|---|---|
-| `ci-server.yml` | `server/`, `docs/openapi.yml`, `docs/architecture/` | Format check, hint script test, unit tests, OpenAPI drift, integration tests on the JVM image, architecture and diagram tests |
+| `ci-server.yml` | `server/`, `docs/openapi.yml`, `docs/architecture/` | Format check, hint script test, unit tests with coverage gates, OpenAPI drift, integration tests on the JVM image, architecture and diagram tests |
 | `ci-client.yml` | `client/` | Lint, tests with coverage thresholds, build |
+| `sonar.yml` | All | Server and client tests, then a [SonarQube Cloud](https://sonarcloud.io/project/overview?id=Room-Elephant_porthole) scan with their coverage. Skipped for PRs from forks and Dependabot, which don't get `SONAR_TOKEN`. |
 | `ci-docker.yml` | `docker/` | Builds the production image around an empty file instead of the binary, and tests the entrypoint |
 
 ### Release Workflow
