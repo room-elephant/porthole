@@ -462,6 +462,19 @@ class VersionResolverTest {
         }
 
         @Test
+        @DisplayName("should report the version of a container without an image ID, and no update")
+        void shouldReportVersionWithoutImageId() {
+            setupContainerWithImage("nginx:1.25");
+            when(inspectContainerResponse.getImageId()).thenReturn(null);
+
+            VersionInfo result = versionResolver
+                    .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
+                    .toVersionInfo();
+
+            assertEquals(new VersionInfo("1.25", null, null), result);
+        }
+
+        @Test
         @DisplayName("should propagate inspectImage failures")
         void shouldPropagateInspectImageFailure() {
             setupContainerWithImage("nginx:1.25");

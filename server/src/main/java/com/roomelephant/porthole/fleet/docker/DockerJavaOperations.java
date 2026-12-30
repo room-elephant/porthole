@@ -57,7 +57,7 @@ public final class DockerJavaOperations implements DockerOperations {
     }
 
     @Override
-    public ImageInspection inspectImage(String sourceId, @Nullable String imageId) {
+    public ImageInspection inspectImage(String sourceId, String imageId) {
         try {
             InspectImageResponse raw =
                     sources.require(sourceId).client().inspectImageCmd(imageId).exec();
