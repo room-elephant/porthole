@@ -630,6 +630,12 @@ input:checked + .toggle-slider::before {
   animation: modalSlideUp 0.25s ease-out;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .modal-content {
+    animation: none;
+  }
+}
+
 .modal-content:focus {
   outline: none;
 }
@@ -1496,6 +1502,13 @@ input:checked + .toggle-slider::before {
 
 .status-row .status-spinner {
   animation: spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .host-status .status-spinner,
+  .status-row .status-spinner {
+    animation: none;
+  }
 }
 
 /* Skeleton loading */

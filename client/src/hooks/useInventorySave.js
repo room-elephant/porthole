@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isCancelledError, useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
+import { CancelledError, useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 import { DASHBOARD_KEY } from '../utils/dashboard';
 
 /** Refetches active inventory, again if a cancelled GET left any of it invalidated. */
@@ -10,7 +10,7 @@ const refetchUntilConfirmed = async (queryClient) => {
   await Promise.all(pending.map(query => queryClient.fetchQuery(query.options).catch(error => {
     // Another container's save may cancel this GET; join/restart its
     // replacement before releasing this container's mutation lock.
-    if (!isCancelledError(error)) throw error;
+    if (!(error instanceof CancelledError)) throw error;
   })));
   await refetchUntilConfirmed(queryClient);
 };

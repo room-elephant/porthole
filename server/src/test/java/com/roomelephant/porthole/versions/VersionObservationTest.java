@@ -25,10 +25,6 @@ class VersionObservationTest {
         when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection("nginx:1.0", A, List.of(), Map.of()));
         when(docker.inspectImage("local", A))
                 .thenReturn(new ImageInspection(List.of("nginx@" + A), "linux", "arm64", List.of(), Map.of()));
-    }
-
-    @BeforeEach
-    void imagesAreUnreadableByDefault() {
         when(registry.readImage(any(), any(), any(), any())).thenReturn(new RegistryLookup.Unavailable<>("offline"));
     }
 

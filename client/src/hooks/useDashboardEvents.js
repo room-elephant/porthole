@@ -28,7 +28,7 @@ export const useDashboardEvents = () => {
     const onChanged = (event) => {
       const revision = revisionOf(event);
       if (revision !== undefined && revision === queryClient.getQueryData(DASHBOARD_KEY)?.revision) return;
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY });
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY });
     };
     const open = () => {
       source = new EventSource(API.EVENTS);

@@ -336,6 +336,8 @@ Each runs on PRs and on pushes to `main` that touch its paths:
 | `sonar.yml` | All | Server and client tests, then a [SonarQube Cloud](https://sonarcloud.io/project/overview?id=Room-Elephant_porthole) scan with their coverage. Skipped for PRs from forks and Dependabot, which don't get `SONAR_TOKEN`. |
 | `ci-docker.yml` | `docker/` | Builds the production image around an empty file instead of the binary, and tests the entrypoint |
 
+`ci-server.yml` also runs when a file that goes into the JVM image changes, such as `docker/Dockerfile.jvm` or the entrypoint, because it builds that image and tests it.
+
 ### Release Workflow
 
 `release.yml` runs when a version tag such as `v1.0.0` is pushed:

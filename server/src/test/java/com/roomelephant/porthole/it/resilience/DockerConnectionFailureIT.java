@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
@@ -13,12 +14,11 @@ import java.nio.file.Path;
 import java.util.Set;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.BindMode;
 import org.testcontainers.containers.GenericContainer;
 
@@ -38,13 +38,9 @@ class DockerConnectionFailureIT {
 
     private static GenericContainer<?> porthole;
     private static String portholeBaseUrl;
-    private RestTemplate restTemplate;
-
-    @BeforeEach
-    void setup() {
-        restTemplate = new RestTemplate();
-        restTemplate.setErrorHandler(response -> false);
-    }
+    private final RestClient http = PortholeClient.builder()
+            .defaultStatusHandler(_ -> true, (_, _) -> {})
+            .build();
 
     private static void start(GenericContainer<?> app) {
         porthole = app;
@@ -78,8 +74,7 @@ class DockerConnectionFailureIT {
 
         @Test
         void shouldReturnSourceDownWhenSocketMissingOnContainers() {
-            ResponseEntity<String> response =
-                    restTemplate.getForEntity(portholeBaseUrl + "/api/dashboard", String.class);
+            ResponseEntity<String> response = get("/api/dashboard");
 
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(response.getBody()).contains("\"status\":\"DOWN\"", "\"entries\":[]");
@@ -119,8 +114,7 @@ class DockerConnectionFailureIT {
 
         @Test
         void shouldReturnSourceDownWhenPermissionDeniedOnContainers() {
-            ResponseEntity<String> response =
-                    restTemplate.getForEntity(portholeBaseUrl + "/api/dashboard", String.class);
+            ResponseEntity<String> response = get("/api/dashboard");
 
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(response.getBody()).contains("\"status\":\"DOWN\"", "\"entries\":[]");
@@ -168,8 +162,7 @@ class DockerConnectionFailureIT {
 
         @Test
         void shouldReturnSourceDownWhenConnectionRefusedOnContainers() {
-            ResponseEntity<String> response =
-                    restTemplate.getForEntity(portholeBaseUrl + "/api/dashboard", String.class);
+            ResponseEntity<String> response = get("/api/dashboard");
 
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(response.getBody()).contains("\"status\":\"DOWN\"", "\"entries\":[]");
@@ -177,15 +170,19 @@ class DockerConnectionFailureIT {
     }
 
     private void assertPortholeHealthyWithSourceDown() {
-        ResponseEntity<String> health = restTemplate.getForEntity(portholeBaseUrl + "/actuator/health", String.class);
+        ResponseEntity<String> health = get("/actuator/health");
         assertThat(health.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(new tools.jackson.databind.json.JsonMapper()
                         .readTree(health.getBody())
                         .path("status")
                         .asText())
                 .isEqualTo("UP");
-        ResponseEntity<String> sources = restTemplate.getForEntity(portholeBaseUrl + "/api/sources", String.class);
+        ResponseEntity<String> sources = get("/api/sources");
         assertThat(sources.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(sources.getBody()).contains("\"id\":\"local\"", "\"status\":\"DOWN\"");
+    }
+
+    private ResponseEntity<String> get(String path) {
+        return http.get().uri(portholeBaseUrl + path).retrieve().toEntity(String.class);
     }
 }

@@ -8,6 +8,7 @@ import com.roomelephant.porthole.it.infra.DashboardView.ContainerView;
 import com.roomelephant.porthole.it.infra.DashboardView.EndpointView;
 import com.roomelephant.porthole.it.infra.FakeDockerPorthole;
 import com.roomelephant.porthole.it.infra.NoNewHints;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -17,9 +18,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.*;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 class ContainerEntriesIT {
     private static FakeDockerPorthole shared;
@@ -27,7 +27,7 @@ class ContainerEntriesIT {
     /** The shared app, unless the test starts its own. */
     private FakeDockerPorthole porthole;
 
-    private final RestTemplate http = new RestTemplate(new JdkClientHttpRequestFactory());
+    private final RestClient http = PortholeClient.create();
 
     @BeforeAll
     static void startSharedApp() {
@@ -77,13 +77,12 @@ class ContainerEntriesIT {
     }
 
     private ResponseEntity<String> sendPatch(String source, String body) {
-        var headers = new HttpHeaders();
-        headers.setContentType(MediaType.parseMediaType("application/merge-patch+json"));
-        return http.exchange(
-                appUrl() + "/api/entries/container:" + source + ":shared-app",
-                HttpMethod.PATCH,
-                new HttpEntity<>(body, headers),
-                String.class);
+        return http.patch()
+                .uri(appUrl() + "/api/entries/container:" + source + ":shared-app")
+                .contentType(MediaType.parseMediaType("application/merge-patch+json"))
+                .body(body)
+                .retrieve()
+                .toEntity(String.class);
     }
 
     private ContainerView container(String source) {
@@ -118,7 +117,8 @@ class ContainerEntriesIT {
     }
 
     private DashboardView.Filtered inventory(boolean includeWithoutEndpoints) {
-        String response = http.getForObject(appUrl() + DashboardView.PATH, String.class);
+        String response =
+                http.get().uri(appUrl() + DashboardView.PATH).retrieve().body(String.class);
         return new DashboardView.Filtered(DashboardView.parse(response).containers(includeWithoutEndpoints, false));
     }
 

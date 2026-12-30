@@ -166,7 +166,7 @@ final class GeneratedDiagrams {
         }
         try {
             return normalised(TranscoderUtil.getDefaultTranscoder().decode(matcher.group(1)));
-        } catch (NoPlantumlCompressionException e) {
+        } catch (NoPlantumlCompressionException _) {
             return null;
         }
     }

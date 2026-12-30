@@ -30,7 +30,7 @@ Recording native hints clears that variable, because the agent doesn't see class
 make test
 ```
 
-This builds the production image as `porthole:ci-test`, around an empty file instead of the executable, and checks that the entrypoint runs as UID 65532 without a socket and joins the group of a mounted one. The case where the socket belongs to group 0 isn't tested. It may ask for `sudo`, to change the owner of a test socket.
+This builds the production image as `porthole:ci-test`, around an empty file unless there is an executable at `porthole` in the repository root, and checks that the entrypoint runs as UID 65532 without a socket and joins the group of a mounted one. The case where the socket belongs to group 0 isn't tested. It may ask for `sudo`, to change the owner of a test socket.
 
 ## Debug the JVM Container
 

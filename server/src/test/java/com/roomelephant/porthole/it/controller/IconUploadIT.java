@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 
 import com.roomelephant.porthole.it.infra.FakeDockerPorthole;
 import com.roomelephant.porthole.it.infra.NoNewHints;
+import com.roomelephant.porthole.it.infra.PortholeClient;
 import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -21,9 +22,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.*;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.testcontainers.images.builder.Transferable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -40,7 +40,7 @@ class IconUploadIT {
     /** The shared app, unless the test starts its own. */
     private FakeDockerPorthole porthole;
 
-    private final RestTemplate http = new RestTemplate(new JdkClientHttpRequestFactory());
+    private final RestClient http = PortholeClient.create();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @BeforeAll
@@ -77,7 +77,7 @@ class IconUploadIT {
     }
 
     private JsonNode container() {
-        String body = http.getForObject(appUrl() + "/api/dashboard", String.class);
+        String body = http.get().uri(appUrl() + "/api/dashboard").retrieve().body(String.class);
         return mapper.readTree(body).path("entries").get(0);
     }
 
@@ -86,17 +86,26 @@ class IconUploadIT {
     }
 
     private void patch(String patch) {
-        var headers = new HttpHeaders();
-        headers.setContentType(MERGE_PATCH);
-        var response =
-                http.exchange(appUrl() + ENTRY, HttpMethod.PATCH, new HttpEntity<>(patch, headers), String.class);
+        var response = http.patch()
+                .uri(appUrl() + ENTRY)
+                .contentType(MERGE_PATCH)
+                .body(patch)
+                .retrieve()
+                .toBodilessEntity();
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
+    private ResponseEntity<byte[]> get(String path) {
+        return http.get().uri(appUrl() + path).retrieve().toEntity(byte[].class);
+    }
+
     private ResponseEntity<String> post(byte[] bytes) {
-        var headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
-        return http.postForEntity(appUrl() + "/api/icons", new HttpEntity<>(bytes, headers), String.class);
+        return http.post()
+                .uri(appUrl() + "/api/icons")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(bytes)
+                .retrieve()
+                .toEntity(String.class);
     }
 
     private String upload(byte[] bytes) {
@@ -122,7 +131,7 @@ class IconUploadIT {
         useUpload(id);
         assertThat(iconUrl()).isEqualTo("/api/icons/" + id);
 
-        var image = http.getForEntity(appUrl() + iconUrl(), byte[].class);
+        var image = get(iconUrl());
         assertThat(image.getBody()).isEqualTo(PNG);
         assertThat(image.getHeaders().getContentType()).isEqualTo(MediaType.IMAGE_PNG);
         assertThat(image.getHeaders().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
@@ -160,7 +169,7 @@ class IconUploadIT {
                 .getBytes(StandardCharsets.UTF_8));
         assertThat(id).endsWith(".svg");
 
-        ResponseEntity<byte[]> served = http.getForEntity(appUrl() + "/api/icons/" + id, byte[].class);
+        ResponseEntity<byte[]> served = get("/api/icons/" + id);
 
         assertThat(served.getHeaders().getContentType()).hasToString("image/svg+xml");
         assertThat(served.getHeaders().getFirst("Content-Security-Policy")).contains("sandbox");
@@ -210,7 +219,7 @@ class IconUploadIT {
 
         assertThat(container().path("id").asString()).isEqualTo("container:walker:shared-app");
         assertThat(iconUrl()).isEqualTo(url);
-        assertThat(http.getForEntity(appUrl() + url, byte[].class).getBody()).isEqualTo(PNG);
+        assertThat(get(url).getBody()).isEqualTo(PNG);
     }
 
     @Test
@@ -236,21 +245,15 @@ class IconUploadIT {
         String replaced = upload(Arrays.copyOf(PNG, 20));
         String orphan = "f".repeat(64) + ".png";
         porthole.app().copyFileToContainer(Transferable.of(PNG), "/app/data/icons/" + orphan);
-        assertThat(http.getForEntity(appUrl() + "/api/icons/" + orphan, byte[].class)
-                        .getStatusCode())
-                .isEqualTo(HttpStatus.OK);
+        assertThat(get("/api/icons/" + orphan).getStatusCode()).isEqualTo(HttpStatus.OK);
 
         porthole.restart(containers("recreated-id"), Map.of("PORTHOLE_DATA_UNREFERENCEDICONAGE", "0s"));
 
         // The sweep starts once the application is ready, alongside the first requests.
         await().atMost(Duration.ofSeconds(10))
-                .untilAsserted(() -> assertThatThrownBy(
-                                () -> http.getForEntity(appUrl() + "/api/icons/" + orphan, byte[].class))
+                .untilAsserted(() -> assertThatThrownBy(() -> get("/api/icons/" + orphan))
                         .isInstanceOf(HttpClientErrorException.NotFound.class));
-        assertThatThrownBy(() -> http.getForEntity(appUrl() + "/api/icons/" + replaced, byte[].class))
-                .isInstanceOf(HttpClientErrorException.NotFound.class);
-        assertThat(http.getForEntity(appUrl() + "/api/icons/" + kept, byte[].class)
-                        .getBody())
-                .isEqualTo(PNG);
+        assertThatThrownBy(() -> get("/api/icons/" + replaced)).isInstanceOf(HttpClientErrorException.NotFound.class);
+        assertThat(get("/api/icons/" + kept).getBody()).isEqualTo(PNG);
     }
 }
