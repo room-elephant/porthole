@@ -79,9 +79,10 @@ The client will be automatically built and copied into the JAR's static resource
 
 ### Full Application (Native)
 
-Build a GraalVM native executable:
+Record the native hints of your pushed branch, then build a GraalVM native executable:
 
 ```bash
+make runner-server-native-hints   # about 6 minutes, see "Recording Native Image Hints"
 make bundle-native
 ```
 
@@ -130,24 +131,24 @@ Document operations, query parameters, and responses using Swagger annotations o
 
 Commit the regenerated specification with API changes. CI regenerates it and checks for drift. The temporary HTTP and JMX ports can be overridden with `-Dopenapi.port=...` and `-Dopenapi.jmx-port=...`.
 
-## Regenerating Native Image Hints
+## Recording Native Image Hints
 
-Run this after adding features that use reflection, proxies, or JNI, and for dependency updates, which can change the hints too: check out the Dependabot branch and run the same command.
+The release records the native hints itself, so a change that adds reflection or updates dependencies needs nothing from you. Record them only to build a native executable locally, which stops without them:
 
 ```bash
 make runner-server-native-hints
 ```
 
-It starts the `CI - Native Hints` workflow on your current branch, waits about 6 minutes, and puts the generated file in your source tree. The runner records what's on GitHub, so commit and push your changes first. Requires a recent `gh`, signed in. Stay on the same commit while it runs. `make -C server test-runner-native-hints` tests the script behind it.
+It starts the `Native Hints` workflow on your current branch, waits about 6 minutes, and puts the generated file in your source tree, where git ignores it. The file stays when you switch branches, so record again before relying on a build. The runner records what's on GitHub, so commit and push your changes first. Requires a recent `gh`, signed in. Stay on the same commit while it runs. `make -C server test-runner-native-hints` tests the script behind it.
 
-The hints are recorded on a runner because Docker's version decides which API fields the application reads, so another machine can record a different file. CI fails on `main`, and in the release, when the committed file differs from the runner's. It doesn't check pull requests.
+The hints are recorded on a runner because Docker's version decides which API fields the application reads, so another machine can record a different file.
 
-`make server-native-hints` is what the workflow runs. Use it locally to inspect recordings, but don't commit its result. It requires Java 25, Maven, and Docker; the recording agent and merge tool run in GraalVM containers.
+`make server-native-hints` is what the workflow runs. Use it locally to inspect recordings, or when you can't push. It requires Java 25, Maven, and Docker; the recording agent and merge tool run in GraalVM containers.
 
 Every IT application instance records separately under `server/target/native-hints/`. New tests are recorded unless they are annotated with `@NoNewHints`; use it only for a test that starts its own application and, by comparing recordings, adds no hints. After the tests pass, GraalVM merges all recordings into
 `server/src/main/resources/META-INF/native-image/com.roomelephant/porthole-agent/reachability-metadata.json`; incomplete recordings fail generation rather than silently losing coverage.
 
-Commit the updated `reachability-metadata.json` and rebuild the native image. If a class isn't reached by the ITs, register it explicitly in `nativehints/DockerNativeHints` using `RuntimeHints` or `@RegisterReflectionForBinding` rather than editing the generated file by hand.
+If a class isn't reached by the ITs, register it explicitly in `nativehints/DockerNativeHints` using `RuntimeHints` or `@RegisterReflectionForBinding` rather than editing the generated file by hand.
 
 See [Native Image Hints](ARCHITECTURE.md#native-image-hints) for how generation works.
 

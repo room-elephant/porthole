@@ -23,12 +23,12 @@ server-it: ## Package the server, rebuild the JVM image, and run integration tes
 	$(MAKE) -C docker jvm-image
 	$(MAKE) -C server it
 
-server-native-hints: ## Record native hints on this machine, as the CI job does on its runner
+server-native-hints: ## Record native hints on this machine, as the release does on its runner
 	$(MAKE) -C server package
 	$(MAKE) -C docker jvm-image
 	$(MAKE) -C server native-hints
 
-runner-server-native-hints: ## Regenerate native hints on a GitHub runner, from the pushed branch
+runner-server-native-hints: ## Record native hints on a GitHub runner, from the pushed branch
 	./server/runner-native-hints.sh
 
 help: ## Show available root targets
