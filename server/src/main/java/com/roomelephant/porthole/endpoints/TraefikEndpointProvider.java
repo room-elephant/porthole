@@ -7,7 +7,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +20,7 @@ import org.springframework.stereotype.Component;
 public final class TraefikEndpointProvider implements EndpointProvider {
     private static final Logger log = LoggerFactory.getLogger(TraefikEndpointProvider.class);
 
+    private static final String HTTP = "http://";
     private static final String RULE_SUFFIX = ".rule";
     private static final String ROUTER_PREFIX = "traefik.http.routers.";
     private final TraefikRuleParser parser;
@@ -46,10 +49,17 @@ public final class TraefikEndpointProvider implements EndpointProvider {
                     scheme(labels, router), route.get().host(), route.get().path());
             endpoints.add(new Candidate("traefik:" + url, "traefik", url, CandidateKind.ROUTED));
         });
+        Set<String> urls = endpoints.stream().map(Candidate::url).collect(Collectors.toSet());
         return endpoints.stream()
                 .distinct()
+                .filter(endpoint -> !hasHttpsTwin(endpoint.url(), urls))
                 .sorted(Comparator.comparing(Candidate::url))
                 .toList();
+    }
+
+    /** Routers can offer one address both with and without TLS, and then only HTTPS is worth listing. */
+    private static boolean hasHttpsTwin(String url, Set<String> urls) {
+        return url.startsWith(HTTP) && urls.contains("https://" + url.substring(HTTP.length()));
     }
 
     private String scheme(Map<String, String> labels, String router) {

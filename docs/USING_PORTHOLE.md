@@ -262,7 +262,7 @@ labels:
 These give `https://app.example.com/` and `https://files.example.com/dl/`.
 
 - **Rules:** one `Host` with one literal value, optionally joined with `&&` to one `Path` or `PathPrefix`. Parentheses, backticks and double quotes are fine. A rule with anything else, such as `||`, `!`, a regular expression, several hosts or another matcher, is skipped entirely.
-- **HTTPS:** used when the router has `tls=true` or any `tls.*` label, such as `tls.certresolver`, unless it also has `tls=false`. TLS that is only set on a Traefik entrypoint isn't visible in the labels, so those URLs start with `http://`.
+- **HTTPS:** used when the router has `tls=true` or any `tls.*` label, such as `tls.certresolver`, unless it also has `tls=false`. TLS that is only set on a Traefik entrypoint isn't visible in the labels, so those URLs start with `http://`. When routers give the same address with and without HTTPS, only the HTTPS URL is listed.
 - **Ports:** URLs use the standard ports 80 and 443. The backend port and entrypoint names don't change them.
 - **`traefik.enable=false`** turns off Traefik URLs for a container and keeps its published ports.
 

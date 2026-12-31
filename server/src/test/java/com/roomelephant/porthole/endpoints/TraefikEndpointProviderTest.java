@@ -91,6 +91,36 @@ class TraefikEndpointProviderTest {
                 .containsExactly(scheme + "://example.com/");
     }
 
+    /** Labels are read in name order, so either router can come first. */
+    @ParameterizedTest
+    @CsvSource({"a, b", "b, a"})
+    void keepsOnlyHttpsWhenRoutersShareAnAddress(String plain, String secure) {
+        Map<String, String> labels = Map.of(
+                "traefik.http.routers." + plain + ".rule",
+                "Host(`app.example.com`)",
+                "traefik.http.routers." + secure + ".rule",
+                "Host(`app.example.com`)",
+                "traefik.http.routers." + secure + ".tls",
+                "true");
+        assertThat(provider.discover(EndpointFixtures.target(Set.of(), labels)))
+                .extracting(Candidate::id)
+                .containsExactly("traefik:https://app.example.com/");
+    }
+
+    @Test
+    void keepsHttpWhenOnlyAnotherPathHasHttps() {
+        Map<String, String> labels = Map.of(
+                "traefik.http.routers.a.rule",
+                "Host(`app.example.com`) && PathPrefix(`/api`)",
+                "traefik.http.routers.b.rule",
+                "Host(`app.example.com`)",
+                "traefik.http.routers.b.tls",
+                "true");
+        assertThat(provider.discover(EndpointFixtures.target(Set.of(), labels)))
+                .extracting(Candidate::url)
+                .containsExactly("http://app.example.com/api", "https://app.example.com/");
+    }
+
     @Test
     void shouldKeepOtherCandidatesWhenOneRouterIsInvalid() {
         Map<String, String> labels = Map.of(

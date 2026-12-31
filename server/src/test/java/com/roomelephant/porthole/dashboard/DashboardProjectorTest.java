@@ -187,6 +187,21 @@ class DashboardProjectorTest {
     }
 
     @Test
+    void aTraefikAddressWithBothProtocolsOpensWithHttps() {
+        Map<String, String> labels = traefik("app.example.com", "app.example.com");
+        labels.put("traefik.http.routers.r1.tls", "true");
+        List<SourceSnapshot> sources = List.of(up(WALKER, container("app", null, Set.of(), labels)));
+        EntryState savedHttp = EntryState.EMPTY.with(
+                saved("walker", "app", new EndpointChoice.Discovered("traefik:http://app.example.com/")));
+
+        assertThat(List.of(EntryState.EMPTY, savedHttp))
+                .allSatisfy(entries -> assertThat(
+                                only(project(sources, entries)).endpoints())
+                        .containsExactly(new ResolvedEndpoint(
+                                "traefik:https://app.example.com/", "traefik", "https://app.example.com/", true)));
+    }
+
+    @Test
     void savedDiscoveredChoiceSelectsItsCandidate() {
         EntryState entries =
                 EntryState.EMPTY.with(saved("walker", "app", new EndpointChoice.Discovered("published-port:8080")));
