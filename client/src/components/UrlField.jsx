@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ProtocolSwitch from './ProtocolSwitch';
 import { splitUrl, urlFromText } from '../utils/urls';
 
@@ -14,6 +14,16 @@ export default function UrlField({ value, onChange, onSwitch, onLeave, inputRef,
   useLayoutEffect(() => {
     if (cursor) textRef.current.setSelectionRange(cursor.at, cursor.at);
   }, [cursor]);
+  // Safari doesn't focus a clicked button, so pressing the switch while typing would look like leaving the field.
+  const fieldRef = useRef(null);
+  useEffect(() => {
+    const field = fieldRef.current;
+    const keepFocus = (event) => {
+      if (document.activeElement === textRef.current && event.target !== textRef.current) event.preventDefault();
+    };
+    field.addEventListener('mousedown', keepFocus);
+    return () => field.removeEventListener('mousedown', keepFocus);
+  }, []);
   const changeText = ({ target }) => {
     const url = urlFromText(target.value, scheme);
     const removed = target.value.length - splitUrl(url).rest.length;
@@ -28,13 +38,9 @@ export default function UrlField({ value, onChange, onSwitch, onLeave, inputRef,
   const leave = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) onLeave?.();
   };
-  // Safari doesn't focus a clicked button, so pressing the switch while typing would look like leaving the field.
-  const keepFocus = (event) => {
-    if (document.activeElement === textRef.current) event.preventDefault();
-  };
   return (
-    <div className="url-field" onBlur={leave}>
-      <ProtocolSwitch current={scheme} onSwitch={switchTo} onMouseDown={keepFocus} />
+    <div ref={fieldRef} className="url-field" onBlur={leave}>
+      <ProtocolSwitch current={scheme} onSwitch={switchTo} />
       <input
         {...inputProps}
         ref={(node) => { textRef.current = node; if (inputRef) inputRef.current = node; }}
