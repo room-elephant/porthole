@@ -8,8 +8,12 @@ const sourceTitle = (source) => {
   return `${titleCase(source)} URLs`;
 };
 
-/** An absolute http(s) URL with a host and no credentials, as the server requires. */
+/**
+ * An absolute http(s) URL with a host and no credentials, as the server requires. Another protocol after the first, as in
+ * https://ftp://host, would pass for a host with an empty port.
+ */
 export const isValidCustomUrl = (value) => {
+  if (/^https?:\/\/[a-z][a-z0-9+.-]*:\//i.test(value)) return false;
   if (!/^https?:\/\/[^/]/i.test(value) || /[\s\\]/.test(value)) return false;
   try {
     const { hostname, username, password } = new URL(value);

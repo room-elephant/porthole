@@ -941,6 +941,21 @@ input:checked + .toggle-slider::before {
   font-size: 12px;
 }
 
+/* A typed URL: the switch, then the text without its protocol. */
+.url-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.url-field .url-field-input {
+  flex: 1 1 180px;
+  width: auto;
+  min-width: 0;
+}
+
+.url-field .segmented.protocol-switch button { min-height: 38px; }
+
 .endpoint-url--truncate {
   white-space: nowrap;
   overflow: hidden;
@@ -2118,10 +2133,14 @@ input:checked + .toggle-slider::before {
     flex: 1;
   }
 
-  .segmented.protocol-switch button {
+  .segmented.protocol-switch button,
+  .url-field .segmented.protocol-switch button {
     min-height: 44px;
     padding: 0 14px;
   }
+
+  /* As tall as the switch beside it. */
+  .url-field .url-field-input { height: 50px; }
 }
 
 /* Container settings: status row */

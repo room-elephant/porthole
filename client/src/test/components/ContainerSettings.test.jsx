@@ -378,7 +378,7 @@ describe('ContainerSettings', () => {
     it('turns the row into a prefilled panel with Remove when editing', () => {
       renderSaved();
       fireEvent.click(editButton());
-      expect(urlInput()).toHaveValue(SAVED);
+      expect(urlInput()).toHaveValue(SAVED.replace('https://', ''));
       expect(button('Remove')).toBeInTheDocument();
       expect(screen.queryByRole('radio', { name: 'Custom URL' })).not.toBeInTheDocument();
       expect(urlInput().compareDocumentPosition(screen.getByRole('radio', { name: 'No web UI' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -401,6 +401,19 @@ describe('ContainerSettings', () => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
     });
 
+    it('saves text without a protocol with the one on the switch', async () => {
+      const onSelectEndpoint = vi.fn();
+      const user = userEvent.setup();
+      render(<ContainerSettings {...defaultProps} selectedEndpointId="none" onSelectEndpoint={onSelectEndpoint} />);
+      await user.click(addButton());
+      expect(button('https')).toHaveAttribute('aria-pressed', 'true');
+      await user.type(urlInput(), 'custom.example.com');
+      await user.click(button('http'));
+      expect(onSelectEndpoint).not.toHaveBeenCalled();
+      await user.click(button('Save'));
+      expect(onSelectEndpoint).toHaveBeenCalledExactlyOnceWith({ id: 'custom', source: 'custom', url: 'http://custom.example.com' });
+    });
+
     it('submits with Enter', async () => {
       const onSelectEndpoint = vi.fn();
       const user = userEvent.setup();
@@ -419,7 +432,7 @@ describe('ContainerSettings', () => {
       expect(customRadio()).toBeChecked();
     });
 
-    it.each(['', 'relative/path', 'ftp://example.com/', 'javascript:alert(1)', 'https://', 'http:example.com', 'https:///example.com', 'https://user:password@example.com', 'https://example.com/a b'])('rejects %s, saving nothing and keeping focus in the field', async value => {
+    it.each(['', 'ftp://example.com/', 'http:/example.com', 'javascript:alert(1)', 'https://', 'http:example.com', 'https:///example.com', 'https://user:password@example.com', 'https://example.com/a b'])('rejects %s, saving nothing and keeping focus in the field', async value => {
       const onSelectEndpoint = vi.fn();
       const user = userEvent.setup();
       render(<ContainerSettings {...defaultProps} onSelectEndpoint={onSelectEndpoint} />);
@@ -451,7 +464,7 @@ describe('ContainerSettings', () => {
       fireEvent.click(button('Save'));
       view.rerender(<ContainerSettings {...props} saveError={new Error('Disk is full')} />);
       expect(screen.getByRole('alert')).toHaveTextContent(/could not save.*Disk is full/i);
-      expect(urlInput()).toHaveValue('https://custom.example.com/');
+      expect(urlInput()).toHaveValue('custom.example.com/');
     });
 
     it('cancelling an add returns to the add button and refocuses it', () => {
@@ -475,7 +488,7 @@ describe('ContainerSettings', () => {
       expect(screen.getByText(SAVED)).toBeInTheDocument();
       expect(customRadio()).toHaveFocus();
       fireEvent.click(editButton());
-      expect(urlInput()).toHaveValue(SAVED);
+      expect(urlInput()).toHaveValue(SAVED.replace('https://', ''));
     });
 
     it('removing a selected URL falls back to the first detected endpoint', () => {

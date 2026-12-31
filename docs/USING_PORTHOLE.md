@@ -59,7 +59,7 @@ Three switches choose which containers appear:
 
 #### External Links
 
-Add pages that Porthole doesn't run, like a router or a NAS. Press **+** on the External row in **Settings**. A link has a name, an `http://` or `https://` URL, and optionally an icon and a stack. To edit or delete one, use the **⋮** menu on its tile.
+Add pages that Porthole doesn't run, like a router or a NAS. Press **+** on the External row in **Settings**. A link has a name, an HTTP or HTTPS address, and optionally an icon and a stack. To edit or delete one, use the **⋮** menu on its tile.
 
 Links appear in their own **External** section. When you group by stack there is no such section: a link with a stack sits next to the containers of the stack with exactly that name, and the others are under **Standalone**. Porthole doesn't check that links work, which is what their chain badge means. You can have up to 500.
 
@@ -81,7 +81,7 @@ Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, 
 
 - **A discovered URL** stays chosen while it exists. If it disappears, Porthole picks automatically until it returns.
 - **A published port** can be switched between HTTP and HTTPS once it is selected. The link still follows [`published-host`](#docker-connections), and choosing something else forgets the protocol.
-- **A custom URL** can be any `http://` or `https://` address without a user name or password. It is forgotten once you choose something else and close the dialog.
+- **A custom URL** can be any HTTP or HTTPS address without a user name or password. Paste the whole address, or choose the protocol on the switch and type the rest. It is forgotten once you choose something else and close the dialog.
 - **No web UI** turns the tile into a small chip, which shows only when **Show containers without a web UI** is on.
 
 To go back to automatic selection, use the API: `PATCH /api/entries/{id}` with `{"endpoint": null}`.
