@@ -34,12 +34,13 @@ class DockerJavaOperationsTest {
         when(raw.getLabels()).thenReturn(Map.of("com.docker.compose.project", "project"));
         when(raw.getPorts()).thenReturn(new ContainerPort[] {port});
         when(port.getPublicPort()).thenReturn(8080);
+        when(port.getPrivatePort()).thenReturn(80);
         when(port.getType()).thenReturn("tcp");
         when(cmd.exec()).thenReturn(List.of(raw));
         var snapshot = docker.listContainers("one").getFirst();
         assertThat(snapshot.id()).isEqualTo("id");
         assertThat(snapshot.name()).isEqualTo("project-app-1");
-        assertThat(snapshot.publishedPorts()).containsExactly(8080);
+        assertThat(snapshot.publishedPorts()).containsExactly(new PublishedPort(8080, 80));
         assertThat(snapshot.labels()).containsEntry("com.docker.compose.project", "project");
         verify(cmd).withShowAll(true);
     }
@@ -73,7 +74,8 @@ class DockerJavaOperationsTest {
                 .thenReturn(new com.github.dockerjava.api.model.HostConfig()
                         .withPortBindings(com.github.dockerjava.api.model.PortBinding.parse("18115:80")));
 
-        assertThat(docker.listContainers("one").getFirst().publishedPorts()).containsExactly(18115);
+        assertThat(docker.listContainers("one").getFirst().publishedPorts())
+                .containsExactly(new PublishedPort(18115, 80));
     }
 
     @Test

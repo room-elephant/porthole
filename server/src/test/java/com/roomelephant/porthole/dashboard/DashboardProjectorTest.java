@@ -15,6 +15,7 @@ import com.roomelephant.porthole.entries.EntryState;
 import com.roomelephant.porthole.entries.Icon;
 import com.roomelephant.porthole.fleet.ContainerKey;
 import com.roomelephant.porthole.fleet.ContainerSnapshot;
+import com.roomelephant.porthole.fleet.PublishedPort;
 import com.roomelephant.porthole.fleet.SelfContainer;
 import com.roomelephant.porthole.fleet.Source;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
@@ -27,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -50,7 +52,10 @@ class DashboardProjectorTest {
             String name, @Nullable String project, Set<Integer> ports, Map<String, String> extraLabels) {
         Map<String, String> labels = new HashMap<>(extraLabels);
         if (project != null) labels.put("com.docker.compose.project", project);
-        return new ContainerSnapshot(name + "-id", name, "nginx:1.0", "img", ports, labels, "running", "Up 2 hours");
+        Set<PublishedPort> published =
+                ports.stream().map(port -> new PublishedPort(port, 80)).collect(Collectors.toSet());
+        return new ContainerSnapshot(
+                name + "-id", name, "nginx:1.0", "img", published, labels, "running", "Up 2 hours");
     }
 
     private static ContainerSnapshot container(String name, Set<Integer> ports) {

@@ -12,7 +12,7 @@ public record ContainerSnapshot(
         String name,
         @Nullable String image,
         @Nullable String imageId,
-        Set<Integer> publishedPorts,
+        Set<PublishedPort> publishedPorts,
         Map<String, String> labels,
         @Nullable String state,
         @Nullable String status) {

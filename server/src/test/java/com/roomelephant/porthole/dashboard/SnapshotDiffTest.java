@@ -3,6 +3,7 @@ package com.roomelephant.porthole.dashboard;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roomelephant.porthole.fleet.ContainerSnapshot;
+import com.roomelephant.porthole.fleet.PublishedPort;
 import com.roomelephant.porthole.fleet.Source;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
 import java.time.Duration;
@@ -17,7 +18,8 @@ class SnapshotDiffTest {
     private static final Instant T = Instant.parse("2026-11-08T10:00:00Z");
 
     private static ContainerSnapshot container(String name, String state, String status) {
-        return new ContainerSnapshot(name + "-id", name, "nginx:1", "sha256:a", Set.of(80), Map.of(), state, status);
+        return new ContainerSnapshot(
+                name + "-id", name, "nginx:1", "sha256:a", Set.of(new PublishedPort(80, 80)), Map.of(), state, status);
     }
 
     private static SourceSnapshot up(ContainerSnapshot... containers) {
@@ -62,11 +64,18 @@ class SnapshotDiffTest {
     void describesImageAndPortChanges() {
         ContainerSnapshot web = container("web", "running", "Up");
         ContainerSnapshot moved = new ContainerSnapshot(
-                "web-id", "web", "nginx:2", "sha256:b", Set.of(8080), Map.of("a", "b"), "running", "Up");
+                "web-id",
+                "web",
+                "nginx:2",
+                "sha256:b",
+                Set.of(new PublishedPort(9443, 443), new PublishedPort(8080, 80)),
+                Map.of("a", "b"),
+                "running",
+                "Up");
 
         assertThat(SnapshotDiff.describe(up(web), up(moved)))
                 .isEqualTo("lab-a: web image nginx:1 → nginx:2, image ID sha256:a → sha256:b,"
-                        + " ports [80] → [8080], labels changed");
+                        + " ports [80:80] → [8080:80, 9443:443], labels changed");
     }
 
     @Test

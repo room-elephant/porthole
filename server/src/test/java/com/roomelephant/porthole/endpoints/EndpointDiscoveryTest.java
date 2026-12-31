@@ -2,6 +2,7 @@ package com.roomelephant.porthole.endpoints;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.roomelephant.porthole.fleet.PublishedPort;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,7 +22,7 @@ class EndpointDiscoveryTest {
             context.refresh();
             assertThat(context.getBean(EndpointDiscovery.class)
                             .discover(EndpointFixtures.target(
-                                    Set.of(51413),
+                                    Set.of(new PublishedPort(51413, 51413)),
                                     Map.of(
                                             "traefik.http.routers.app.rule", "Host(`app.example.com`)",
                                             "traefik.http.routers.app.tls", "true"))))
@@ -54,5 +55,16 @@ class EndpointDiscoveryTest {
                         .discover(EndpointFixtures.at(container, "localhost")))
                 .extracting(Candidate::url)
                 .containsExactly("https://app.example.com/", "https://app.example.com/z/");
+    }
+
+    /** Docker can publish one host port to different container ports, on different addresses of the host. */
+    @Test
+    void aHostPortPublishedTwiceIsOneCandidateForTheLowestContainerPort() {
+        EndpointTarget container =
+                EndpointFixtures.target(Set.of(new PublishedPort(8443, 443), new PublishedPort(8443, 80)), Map.of());
+        assertThat(new EndpointDiscovery(List.of(new PublishedPortEndpointProvider(new PublishedHostResolver())))
+                        .discover(container))
+                .extracting(Candidate::url)
+                .containsExactly("http://192.168.50.6:8443/");
     }
 }

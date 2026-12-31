@@ -135,6 +135,24 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
     }
 
     @Test
+    void shouldLinkToHttpsContainerPortsWithHttpsWhetherOrNotTheContainerRuns() throws Exception {
+        String name = "porthole-https-" + UUID.randomUUID();
+        int port = freePort();
+        DockerClient docker = DockerClientFactory.instance().client();
+        String id = createPublishing(docker, name, port, "bridge", ExposedPort.tcp(8443));
+        try {
+            String url = "https://127.0.0.1:" + port + "/";
+            startPorthole();
+            awaitEndpoints(name, "created", url);
+
+            docker.startContainerCmd(id).exec();
+            awaitEndpoints(name, "running", url);
+        } finally {
+            docker.removeContainerCmd(id).withForce(true).exec();
+        }
+    }
+
+    @Test
     void shouldNotOfferUdpPorts() throws Exception {
         String udpOnlyName = "porthole-udp-" + UUID.randomUUID();
         String bothName = udpOnlyName + "-tcp";
