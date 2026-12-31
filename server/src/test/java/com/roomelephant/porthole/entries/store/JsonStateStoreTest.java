@@ -114,23 +114,23 @@ class JsonStateStoreTest {
         assertLoadFails().hasMessageContaining("schemaVersion 2");
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-            no schema version         | {"entries":[]}
-            schema version below one  | {"schemaVersion":0,"entries":[]}
-            no entries                | {"schemaVersion":1}
-            invalid JSON              | {"schemaVersion":1,
-            empty file                | ''
-            not an object             | []
-            malformed ID              | {"schemaVersion":1,"entries":[{"id":"thing:x","name":"x"}]}
-            unknown endpoint shape    | {"schemaVersion":1,"entries":[{"id":"container:walker:a","endpoint":{"foo":1}}]}
-            unknown icon shape        | {"schemaVersion":1,"entries":[{"id":"container:walker:a","icon":{"emoji":"x"}}]}
-            name that is not a string | {"schemaVersion":1,"entries":[{"id":"container:walker:a","name":3}]}
+            missing schemaVersion       | {"entries":[]}
+            unsupported schemaVersion 0 | {"schemaVersion":0,"entries":[]}
+            missing entries array       | {"schemaVersion":1}
+            Unexpected end-of-input     | {"schemaVersion":1,
+            expected a JSON object      | ''
+            expected a JSON object      | []
+            invalid entry id thing:x    | {"schemaVersion":1,"entries":[{"id":"thing:x","name":"x"}]}
+            unknown endpoint kind foo   | {"schemaVersion":1,"entries":[{"id":"container:walker:a","endpoint":{"foo":"x"}}]}
+            unknown icon kind emoji     | {"schemaVersion":1,"entries":[{"id":"container:walker:a","icon":{"emoji":"x"}}]}
+            name must be a string       | {"schemaVersion":1,"entries":[{"id":"container:walker:a","name":3}]}
             """)
-    void failsOnAnInvalidFile(String problem, String contents) throws IOException {
+    void failsOnAnInvalidFile(String reason, String contents) throws IOException {
         write(contents);
 
-        assertLoadFails();
+        assertLoadFails().hasMessageContaining(reason);
     }
 
     @Test
