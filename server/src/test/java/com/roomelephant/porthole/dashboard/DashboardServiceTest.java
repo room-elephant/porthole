@@ -41,7 +41,7 @@ class DashboardServiceTest {
         ContainerRef ref = new ContainerRef("walker", "app");
         when(entries.state())
                 .thenReturn(EntryState.EMPTY.with(new EntryRecord(ref, "App", null, null, null, false, true)));
-        VersionInfo version = new VersionInfo("1", "2", UpdateKind.NEWER_VERSION);
+        VersionInfo version = new VersionInfo("1", "2", UpdateKind.NEWER_VERSION, null);
         when(versions.cachedVersion(new ContainerKey("walker", "app-id"))).thenReturn(version);
         DashboardChanges changes = mock(DashboardChanges.class);
         when(changes.revision()).thenReturn(5L);

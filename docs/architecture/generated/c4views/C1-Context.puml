@@ -30,6 +30,7 @@ AddBoundaryTag("Registries and icons", $borderColor="#cccccc", $fontColor="#cccc
 Boundary(group_2, "Registries and icons", $tags="Registries and icons") {
   System(DockerHub, "Docker Hub", $descr="Image tags and manifests", $tags="Software System,External", $link="")
   System(GitHubContainerRegistry, "GitHub Container Registry", $descr="Image tags and manifests of public packages", $tags="Software System,External", $link="")
+  System(GitHub, "GitHub", $descr="Release notes of the projects behind the images", $tags="Software System,External", $link="")
   System(DashboardIconsonjsDelivr, "Dashboard Icons on jsDelivr", $descr="Service icons and the library to choose them from", $tags="Software System,External", $link="")
 }
 
@@ -41,6 +42,7 @@ Rel(Homelabowner, Containerisedservices, "Opens a container's page", $techn="", 
 Rel(Porthole, DockerEngines, "Lists containers, follows events, inspects images", $techn="", $tags="Relationship", $link="")
 Rel(Porthole, DockerHub, "Reads tags and manifests", $techn="", $tags="Relationship", $link="")
 Rel(Porthole, GitHubContainerRegistry, "Reads tags and manifests", $techn="", $tags="Relationship", $link="")
+Rel(Porthole, GitHub, "Looks for release pages", $techn="", $tags="Relationship", $link="")
 Rel(Porthole, DashboardIconsonjsDelivr, "Points the browser at icons", $techn="", $tags="Relationship", $link="")
 Rel(DockerEngines, Containerisedservices, "Runs", $techn="", $tags="Relationship", $link="")
 

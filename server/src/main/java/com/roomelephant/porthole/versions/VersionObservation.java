@@ -8,6 +8,7 @@ import org.jspecify.annotations.*;
 /**
  * Retained remote facts scoped to one installed image identity. {@code declaredVersion} is what the
  * installed image itself declares, and {@code replacement} describes the image its tag now names, when that was read.
+ * {@code releases} is where to read about the update, if there is one.
  */
 @NullMarked
 public record VersionObservation(
@@ -18,7 +19,8 @@ public record VersionObservation(
         @Nullable TagCatalogue catalogue,
         @Nullable ManifestEvidence manifests,
         @Nullable DeclaredVersion declaredVersion,
-        @Nullable ImageMetadata replacement) {
+        @Nullable ImageMetadata replacement,
+        @Nullable ReleaseLink releases) {
     private static final UpdatePolicy POLICY = new UpdatePolicy();
     private static final InstalledVersionDetector DETECTOR = new InstalledVersionDetector();
 
@@ -32,7 +34,28 @@ public record VersionObservation(
 
     VersionObservation withReplacement(ImageMetadata metadata) {
         return new VersionObservation(
-                image, imageId, currentVersion, installedDigests, catalogue, manifests, declaredVersion, metadata);
+                image,
+                imageId,
+                currentVersion,
+                installedDigests,
+                catalogue,
+                manifests,
+                declaredVersion,
+                metadata,
+                releases);
+    }
+
+    VersionObservation withReleases(@Nullable ReleaseLink link) {
+        return new VersionObservation(
+                image,
+                imageId,
+                currentVersion,
+                installedDigests,
+                catalogue,
+                manifests,
+                declaredVersion,
+                replacement,
+                link);
     }
 
     /** The digest of the image that replaced the installed one, when no higher release explains the update already. */
@@ -49,7 +72,7 @@ public record VersionObservation(
 
     public VersionInfo toVersionInfo() {
         Optional<ImageReference> reference = checkedReference();
-        if (reference.isEmpty()) return new VersionInfo(currentVersion, null, null);
+        if (reference.isEmpty()) return new VersionInfo(currentVersion, null, null, null);
         UpdatePolicy.Evidence release = release(reference.get());
         ContainerInspection replaced = replacement == null
                 ? null
@@ -66,7 +89,7 @@ public record VersionObservation(
         } else {
             latest = null;
         }
-        return new VersionInfo(currentVersion, latest, kind);
+        return new VersionInfo(currentVersion, latest, kind, kind == null ? null : releases);
     }
 
     private Optional<ImageReference> checkedReference() {

@@ -90,7 +90,12 @@ public final class InstalledVersionDetector {
         return generic;
     }
 
-    private @Nullable String nonBlank(@Nullable String value) {
+    /** The version an image states in the standard label, exactly as it is. */
+    static Optional<String> stated(Map<String, String> labels) {
+        return Optional.ofNullable(nonBlank(labels.get(LABEL_OCI_IMAGE_VERSION)));
+    }
+
+    private static @Nullable String nonBlank(@Nullable String value) {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
@@ -98,7 +103,7 @@ public final class InstalledVersionDetector {
         if (labels == null) {
             return null;
         }
-        String ociVersion = nonBlank(labels.get(LABEL_OCI_IMAGE_VERSION));
+        String ociVersion = stated(labels).orElse(null);
         return ociVersion != null ? ociVersion : nonBlank(labels.get(LABEL_IMAGE_VERSION));
     }
 }

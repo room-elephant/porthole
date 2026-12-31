@@ -20,8 +20,8 @@ class VersionTrackerTest {
     private final ManualExecutor workers = new ManualExecutor();
     private final ManualExecutor coordinators = new ManualExecutor();
     private final MutableClock clock = new MutableClock();
-    private final VersionInfo old = new VersionInfo("1.0", "2.0", UpdateKind.NEWER_VERSION);
-    private final VersionInfo fresh = new VersionInfo("1.0", "3.0", UpdateKind.NEWER_VERSION);
+    private final VersionInfo old = new VersionInfo("1.0", "2.0", UpdateKind.NEWER_VERSION, null);
+    private final VersionInfo fresh = new VersionInfo("1.0", "3.0", UpdateKind.NEWER_VERSION, null);
     private VersionTracker service;
 
     @BeforeEach
@@ -94,6 +94,7 @@ class VersionTrackerTest {
                         ? null
                         : new com.roomelephant.porthole.versions.TagCatalogue(List.of(info.latestVersion())),
                 manifests,
+                null,
                 null,
                 null);
     }
@@ -340,7 +341,7 @@ class VersionTrackerTest {
     void sameContainerIdOnTwoSourcesHasIndependentVersions() {
         var mike = new ContainerKey("mike", "a");
         resolves(A, old);
-        resolves(mike, new VersionInfo("9", null, null));
+        resolves(mike, new VersionInfo("9", null, null, null));
         service.onSnapshot(up("local", "a"));
         service.onSnapshot(up("mike", "a"));
         workers.runAll();

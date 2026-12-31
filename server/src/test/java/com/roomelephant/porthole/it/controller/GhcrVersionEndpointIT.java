@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roomelephant.porthole.it.infra.IntegrationTestBase;
 import com.roomelephant.porthole.shared.ImageReference;
+import com.roomelephant.porthole.versions.ReleaseLink;
 import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionInfo;
 import java.util.List;
@@ -52,6 +53,7 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
                 .withCreateContainerCmdModifier(cmd -> cmd.withEntrypoint("/bin/sh"))
                 .withCommand("-c", "echo ready; sleep 3600")
                 .withEnv("NATIVE_IMAGE_COMMUNITY_VERSION", INSTALLED)
+                .withLabel("org.opencontainers.image.source", "https://github.com/acme/app")
                 .waitingFor(Wait.forLogMessage(".*ready.*", 1));
     }
 
@@ -77,10 +79,15 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         wireMockClient()
                 .stubFor(head(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/manifests/" + TAG))
                         .willReturn(aResponse().withStatus(404)));
+        wireMockClient()
+                .stubFor(
+                        head(urlEqualTo("/github/acme/app/releases/tag/v2.0.0")).willReturn(ok()));
         var version = fetchVersion(fixture);
         assertThat(version.currentVersion()).isEqualTo(INSTALLED);
         assertThat(version.latestVersion()).isEqualTo("2.0.0");
         assertThat(version.update()).isEqualTo(UpdateKind.NEWER_VERSION);
+        assertThat(version.releases())
+                .isEqualTo(new ReleaseLink("https://github.com/acme/app/releases/tag/v2.0.0", true));
     }
 
     @ParameterizedTest

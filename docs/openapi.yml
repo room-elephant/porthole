@@ -567,6 +567,15 @@ components:
           - string
           - "null"
           format: uri
+    ReleaseLink:
+      type: object
+      properties:
+        exact:
+          type: boolean
+          description: "Whether the URL is the page of the latest version's release,\
+            \ rather than the list of all the repository's releases"
+        url:
+          type: string
     SourceResponse:
       type: object
       description: A configured Docker source and what Porthole last knew about it
@@ -659,6 +668,12 @@ components:
           - "null"
           description: "Version to update to, or the highest known one when there\
             \ is no update; null when unknown, and for an update other than NEWER_VERSION"
+        releases:
+          description: Where the image's GitHub repository describes the update; null
+            when there is no update or its repository isn't known
+          oneOf:
+          - $ref: "#/components/schemas/ReleaseLink"
+          - type: "null"
         update:
           type:
           - string

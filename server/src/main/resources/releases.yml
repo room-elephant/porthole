@@ -1,0 +1,43 @@
+# The GitHub repositories whose releases describe popular images that don't name one in their
+# org.opencontainers.image.source label, or name something else. A label that does name one wins.
+#
+# image, as Docker names it: owner/repository [what the release tags have before the version]
+#
+# The tag prefix is only for projects that don't tag releases as 1.2.0, v1.2.0 or version/1.2.0.
+actualbudget/actual-server: actualbudget/actual
+airsonicadvanced/airsonic-advanced: airsonic-advanced/airsonic-advanced
+clamav/clamav: Cisco-Talos/clamav clamav-
+coredns/coredns: coredns/coredns
+crocodilestick/calibre-web-automated: crocodilestick/Calibre-Web-Automated
+emby/embyserver: MediaBrowser/Emby.Releases
+ethereum/client-go: ethereum/go-ethereum
+fireflyiii/core: firefly-iii/firefly-iii
+fosrl/gerbil: fosrl/gerbil
+ghcr.io/home-assistant-libs/python-matter-server: matter-js/python-matter-server
+ghcr.io/pterodactyl/panel: pterodactyl/panel
+ghcr.io/requarks/wiki: requarks/wiki
+ghcr.io/wg-easy/wg-easy: wg-easy/wg-easy
+grafana/grafana-image-renderer: grafana/grafana-image-renderer
+grafana/loki: grafana/loki
+grafana/mimir: grafana/mimir mimir-
+grafana/promtail: grafana/loki
+ipfs/kubo: ipfs/kubo
+jlesage/crashplan-pro: jlesage/docker-crashplan-pro
+jlesage/jdownloader-2: jlesage/docker-jdownloader-2
+kong: Kong/kong
+louislam/uptime-kuma: louislam/uptime-kuma
+mattermost/mattermost-enterprise-edition: mattermost/mattermost
+mattermost/mattermost-team-edition: mattermost/mattermost
+myoung34/github-runner: myoung34/docker-github-actions-runner
+mysteriumnetwork/myst: mysteriumnetwork/node
+nginx: nginx/nginx release-
+node: nodejs/node
+nousresearch/hermes-agent: NousResearch/hermes-agent
+onlyoffice/documentserver: ONLYOFFICE/DocumentServer
+portainer/portainer-ce: portainer/portainer
+prometheuscommunity/postgres-exporter: prometheus-community/postgres_exporter
+redis: redis/redis
+requarks/wiki: requarks/wiki
+rocket.chat: RocketChat/Rocket.Chat
+timescale/timescaledb: timescale/timescaledb
+tomsquest/docker-radicale: tomsquest/docker-radicale

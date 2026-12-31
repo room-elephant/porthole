@@ -13,6 +13,7 @@ import com.roomelephant.porthole.it.infra.DashboardView.SourceView;
 import com.roomelephant.porthole.it.infra.NoNewHints;
 import com.roomelephant.porthole.it.infra.PortholeClient;
 import com.roomelephant.porthole.it.infra.PortholeContainer;
+import com.roomelephant.porthole.versions.ReleaseLink;
 import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionInfo;
 import java.time.Duration;
@@ -165,7 +166,11 @@ class MultipleDockerSourcesIT {
         await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
             registry.verify(moreThanOrExactly(1), getRequestedFor(urlEqualTo("/v2/library/nginx/blobs/" + config)));
             assertThat(inventory().containers().getFirst().version())
-                    .isEqualTo(new VersionInfo("1.0", latest, expected));
+                    .isEqualTo(new VersionInfo(
+                            "1.0",
+                            latest,
+                            expected,
+                            new ReleaseLink("https://github.com/nginx/nginx/releases", false)));
         });
     }
 

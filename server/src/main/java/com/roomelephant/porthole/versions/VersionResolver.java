@@ -11,16 +11,19 @@ import org.springframework.stereotype.Service;
 public class VersionResolver {
     private final DockerOperations docker;
     private final RegistryOperations registry;
+    private final ReleaseLinks releaseLinks;
     private final InstalledVersionDetector detector = new InstalledVersionDetector();
     private final UpdatePolicy policy = new UpdatePolicy();
 
-    public VersionResolver(DockerOperations docker, RegistryOperations registry) {
+    public VersionResolver(DockerOperations docker, RegistryOperations registry, ReleaseLinks releaseLinks) {
         this.docker = docker;
         this.registry = registry;
+        this.releaseLinks = releaseLinks;
     }
 
     public void invalidateRegistryCache() {
         registry.invalidateCache();
+        releaseLinks.invalidateCache();
     }
 
     public VersionObservation resolve(ContainerKey key, @Nullable VersionObservation previous) {
@@ -30,11 +33,11 @@ public class VersionResolver {
         String current = detector.detect(inspection);
         Optional<ImageReference> reference = ImageReference.tryParse(image).filter(ImageReference::isMutable);
         if (reference.isEmpty() || imageId == null)
-            return new VersionObservation(image, imageId, current, List.of(), null, null, null, null);
+            return new VersionObservation(image, imageId, current, List.of(), null, null, null, null, null);
         ImageInspection installed = docker.inspectImage(key.sourceId(), imageId);
         List<String> matching = reference.get().matchingDigests(installed.repoDigests());
         if (matching.isEmpty())
-            return new VersionObservation(image, imageId, current, matching, null, null, null, null);
+            return new VersionObservation(image, imageId, current, matching, null, null, null, null, null);
         TagCatalogue catalogue = null;
         ManifestEvidence conclusive = null;
         if (previous != null && previous.belongsTo(image, imageId)) {
@@ -60,12 +63,49 @@ public class VersionResolver {
                 // Not the container's own settings: the replacement is read without them.
                 detector.declared(new ContainerInspection(image, imageId, installed.environment(), installed.labels()))
                         .orElse(null),
+                null,
                 null);
         Optional<String> replacement = observation.undescribedReplacement();
         if (replacement.isPresent()
                 && registry.readImage(reference.get(), replacement.get(), installed.os(), installed.architecture())
                         instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata))
-            return observation.withReplacement(metadata);
-        return observation;
+            observation = observation.withReplacement(metadata);
+        VersionObservation result = observation;
+        VersionInfo info = result.toVersionInfo();
+        return info.update() == null
+                ? result
+                : result.withReleases(releaseLinks.find(
+                        reference.get(),
+                        inspection.labels(),
+                        info.latestVersion(),
+                        () -> statedByUpdate(reference.get(), installed, matching, result, info.latestVersion())));
+    }
+
+    /** The full version that the image to update to states, unless it can't be the update's. */
+    private Optional<String> statedByUpdate(
+            ImageReference reference,
+            ImageInspection installed,
+            List<String> installedDigests,
+            VersionObservation observation,
+            @Nullable String latest) {
+        ImageMetadata replacement = observation.replacement();
+        // The same version as before names the release that is already running.
+        if (replacement != null)
+            return InstalledVersionDetector.stated(replacement.labels())
+                    .filter(version ->
+                            !Optional.of(version).equals(InstalledVersionDetector.stated(installed.labels())));
+        Optional<NumericVersion> release = NumericVersion.tryParse(latest);
+        if (release.isEmpty()) return Optional.empty();
+        ImageReference updated = new ImageReference(reference.registry(), reference.repository(), latest, null);
+        if (!(registry.readManifests(updated, installedDigests).tagged()
+                        instanceof RegistryLookup.Available<ManifestMetadata>(ManifestMetadata manifest))
+                || !(registry.readImage(updated, manifest.digest(), installed.os(), installed.architecture())
+                        instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata)))
+            return Optional.empty();
+        // Images inherit labels, so another version may be the base image's.
+        return InstalledVersionDetector.stated(metadata.labels())
+                .filter(version -> NumericVersion.leading(version)
+                        .filter(number -> number.refines(release.get()))
+                        .isPresent());
     }
 }

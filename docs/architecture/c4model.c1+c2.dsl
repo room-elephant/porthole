@@ -26,6 +26,7 @@ workspace "Porthole" "A Docker dashboard that finds running containers and the p
         group "Registries and icons" {
             dockerhub = softwareSystem "Docker Hub" "Image tags and manifests" "External"
             ghcr = softwareSystem "GitHub Container Registry" "Image tags and manifests of public packages" "External"
+            github = softwareSystem "GitHub" "Release notes of the projects behind the images" "External"
             cdn = softwareSystem "Dashboard Icons on jsDelivr" "Service icons and the library to choose them from" "External"
         }
 
@@ -47,6 +48,7 @@ workspace "Porthole" "A Docker dashboard that finds running containers and the p
         porthole -> docker "Lists containers, follows events, inspects images"
         porthole -> dockerhub "Reads tags and manifests"
         porthole -> ghcr "Reads tags and manifests"
+        porthole -> github "Looks for release pages"
         porthole -> cdn "Points the browser at icons"
         docker -> services "Runs"
 
@@ -58,6 +60,7 @@ workspace "Porthole" "A Docker dashboard that finds running containers and the p
         server -> docker "Lists containers, follows events, inspects images" "Docker Engine API over socket or TCP"
         server -> dockerhub "Reads tags and manifests" "HTTPS, registry v2 API"
         server -> ghcr "Reads tags and manifests" "HTTPS, registry v2 API"
+        server -> github "Looks for release pages" "HTTPS"
         server -> data "Reads and writes entries and icons" "Filesystem"
         server -> config "Reads at startup" "Filesystem"
 
@@ -69,6 +72,7 @@ workspace "Porthole" "A Docker dashboard that finds running containers and the p
         fleet -> docker "Lists containers, follows events, inspects for version checks" "Docker Engine API"
         versions -> dockerhub "Reads tags and manifests" "HTTPS"
         versions -> ghcr "Reads tags and manifests" "HTTPS"
+        versions -> github "Looks for release pages" "HTTPS"
         entries -> data "Reads and writes state.json and icon files" "Filesystem"
     }
 

@@ -63,6 +63,9 @@ porthole:
     ghcr:
       registry-url: "https://ghcr.io/v2/"
       auth-url: "https://ghcr.io/token?service=ghcr.io&scope=repository:"
+  # Where release pages are looked up, for the link shown with an update
+  github:
+    url: https://github.com
   # Icon configuration
   dashboard:
     icons:
