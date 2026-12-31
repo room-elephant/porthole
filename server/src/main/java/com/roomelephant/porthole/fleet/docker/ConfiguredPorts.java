@@ -6,13 +6,12 @@ import com.github.dockerjava.api.model.HostConfig;
 import com.github.dockerjava.api.model.InternetProtocol;
 import com.github.dockerjava.api.model.Ports;
 import com.roomelephant.porthole.fleet.ContainerKey;
+import com.roomelephant.porthole.fleet.PublishedPort;
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,7 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The TCP host ports a container is configured to publish. Docker lists ports only while a container runs, so for one
+ * The TCP ports a container is configured to publish. Docker lists ports only while a container runs, so for one
  * that doesn't they come from inspecting it. Bindings can't change without recreating the container, so each is
  * inspected once and remembered until it leaves the listing.
  */
@@ -42,7 +41,7 @@ final class ConfiguredPorts {
     private static final Pattern FIXED_PORT = Pattern.compile("[1-9]\\d{0,4}");
     private static final int CONCURRENT_INSPECTIONS = 8;
 
-    private final Map<ContainerKey, Set<Integer>> known = new ConcurrentHashMap<>();
+    private final Map<ContainerKey, Set<PublishedPort>> known = new ConcurrentHashMap<>();
     // When each container's inspection last started, as a position in the order of all of them.
     private final Map<ContainerKey, Long> lastTurn = new ConcurrentHashMap<>();
     private final AtomicLong turns = new AtomicLong();
@@ -73,7 +72,7 @@ final class ConfiguredPorts {
     }
 
     /** The configured ports of a container that isn't running, or none if they aren't known. */
-    Set<Integer> of(String sourceId, Container raw) {
+    Set<PublishedPort> of(String sourceId, Container raw) {
         if (raw.getId() == null || !NOT_RUNNING.contains(String.valueOf(raw.getState()))) return Set.of();
         return known.getOrDefault(new ContainerKey(sourceId, raw.getId()), Set.of());
     }
@@ -112,22 +111,21 @@ final class ConfiguredPorts {
         }
     }
 
-    private static Set<Integer> published(@Nullable HostConfig config) {
+    private static Set<PublishedPort> published(@Nullable HostConfig config) {
         if (config == null || config.getPortBindings() == null) return Set.of();
         String network = config.getNetworkMode();
         if (network != null && NEVER_PUBLISHES.matcher(network).matches()) return Set.of();
         Map<ExposedPort, Ports.Binding @Nullable []> bindings =
                 config.getPortBindings().getBindings();
-        Set<Integer> ports = new HashSet<>();
-        bindings.entrySet().stream()
-                .filter(binding -> binding.getKey().getProtocol() == InternetProtocol.TCP)
-                .map(Map.Entry::getValue)
-                .filter(Objects::nonNull)
-                .flatMap(Arrays::stream)
-                .map(Ports.Binding::getHostPortSpec)
-                .filter(spec -> spec != null && FIXED_PORT.matcher(spec).matches())
-                .map(Integer::valueOf)
-                .forEach(ports::add);
+        Set<PublishedPort> ports = new HashSet<>();
+        bindings.forEach((exposed, hosts) -> {
+            if (exposed.getProtocol() != InternetProtocol.TCP || hosts == null) return;
+            for (Ports.Binding host : hosts) {
+                String spec = host.getHostPortSpec();
+                if (spec != null && FIXED_PORT.matcher(spec).matches())
+                    ports.add(new PublishedPort(Integer.parseInt(spec), exposed.getPort()));
+            }
+        });
         return Set.copyOf(ports);
     }
 }

@@ -2,6 +2,7 @@ package com.roomelephant.porthole.endpoints;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.roomelephant.porthole.fleet.PublishedPort;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -21,7 +22,7 @@ class TraefikEndpointProviderTest {
                 "true",
                 "traefik.http.services.smh-transmission.loadbalancer.server.port",
                 "9091");
-        assertThat(provider.discover(EndpointFixtures.target(Set.of(51413), labels)))
+        assertThat(provider.discover(EndpointFixtures.target(Set.of(new PublishedPort(51413, 51413)), labels)))
                 .containsExactly(new Candidate(
                         "traefik:https://transmission.example.com/",
                         "traefik",
@@ -66,7 +67,7 @@ class TraefikEndpointProviderTest {
     void shouldDisableTraefikWithoutAffectingPublishedPorts() {
         Map<String, String> labels =
                 Map.of("traefik.enable", "FALSE", "traefik.http.routers.app.rule", "Host(`example.com`)");
-        EndpointTarget container = EndpointFixtures.target(Set.of(51413), labels);
+        EndpointTarget container = EndpointFixtures.target(Set.of(new PublishedPort(51413, 51413)), labels);
         assertThat(provider.discover(container)).isEmpty();
         assertThat(new EndpointDiscovery(java.util.List.of(
                                 provider, new PublishedPortEndpointProvider(new PublishedHostResolver())))

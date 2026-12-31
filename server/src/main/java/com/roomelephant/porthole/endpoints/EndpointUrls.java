@@ -10,8 +10,8 @@ import org.jspecify.annotations.NullMarked;
 public final class EndpointUrls {
     private EndpointUrls() {}
 
-    public static String publishedPortUrl(String host, int port) {
-        return build("http", host, port == 80 ? -1 : port, "/");
+    public static String publishedPortUrl(String scheme, String host, int port) {
+        return build(scheme, host, port == defaultPort(scheme) ? -1 : port, "/");
     }
 
     public static String routeUrl(String scheme, String host, String path) {
@@ -20,6 +20,10 @@ public final class EndpointUrls {
 
     public static boolean isValidHost(String host) {
         return Hosts.isValidHost(host);
+    }
+
+    private static int defaultPort(String scheme) {
+        return scheme.equals("https") ? 443 : 80;
     }
 
     private static String build(String scheme, String host, int port, String path) {

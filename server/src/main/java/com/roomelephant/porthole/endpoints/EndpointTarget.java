@@ -1,5 +1,6 @@
 package com.roomelephant.porthole.endpoints;
 
+import com.roomelephant.porthole.fleet.PublishedPort;
 import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.NullMarked;
@@ -13,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 @NullMarked
 public record EndpointTarget(
         String containerName,
-        Set<Integer> publishedPorts,
+        Set<PublishedPort> publishedPorts,
         Map<String, String> labels,
         @Nullable String publishedHost) {
     public EndpointTarget {

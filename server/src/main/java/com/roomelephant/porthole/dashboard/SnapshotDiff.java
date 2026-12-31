@@ -7,7 +7,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.TreeSet;
 import java.util.function.Function;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -66,9 +65,18 @@ final class SnapshotDiff {
         field(changes, "status", before, after, ContainerSnapshot::status, true);
         field(changes, "image", before, after, ContainerSnapshot::image, false);
         field(changes, "image ID", before, after, ContainerSnapshot::imageId, false);
-        field(changes, "ports", before, after, c -> new TreeSet<>(c.publishedPorts()).toString(), false);
+        field(changes, "ports", before, after, SnapshotDiff::ports, false);
         if (!before.labels().equals(after.labels())) changes.add("labels changed");
         return String.join(", ", changes);
+    }
+
+    /** The ports as {@code docker run -p} takes them, {@code host:container}. */
+    private static String ports(ContainerSnapshot container) {
+        return container.publishedPorts().stream()
+                .sorted()
+                .map(port -> port.hostPort() + ":" + port.containerPort())
+                .toList()
+                .toString();
     }
 
     private static void field(

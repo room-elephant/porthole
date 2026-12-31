@@ -20,6 +20,7 @@ import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.HostConfig;
 import com.github.dockerjava.api.model.Ports;
 import com.github.dockerjava.api.model.Ports.Binding;
+import com.roomelephant.porthole.fleet.PublishedPort;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,7 +45,8 @@ class ConfiguredPortsTest {
 
         refresh(connection, List.of(container));
 
-        assertThat(ports.of("one", container)).containsExactlyInAnyOrder(18115, 18116);
+        assertThat(ports.of("one", container))
+                .containsExactlyInAnyOrder(new PublishedPort(18115, 80), new PublishedPort(18116, 80));
     }
 
     @ParameterizedTest
@@ -82,7 +84,7 @@ class ConfiguredPortsTest {
 
         refresh(connection, List.of(container));
 
-        assertThat(ports.of("one", container)).containsExactly(80);
+        assertThat(ports.of("one", container)).containsExactly(new PublishedPort(80, 80));
     }
 
     @Test
@@ -98,7 +100,8 @@ class ConfiguredPortsTest {
 
         refresh(connection, List.of(container));
 
-        assertThat(ports.of("one", container)).containsExactlyInAnyOrder(53, 8080);
+        assertThat(ports.of("one", container))
+                .containsExactlyInAnyOrder(new PublishedPort(53, 53), new PublishedPort(8080, 80));
     }
 
     @ParameterizedTest
@@ -159,7 +162,7 @@ class ConfiguredPortsTest {
         refresh(new DockerConnection("two", otherClient), List.of(stopped));
         refresh(new DockerConnection("two", otherClient), List.of());
 
-        assertThat(ports.of("one", stopped)).containsExactly(80);
+        assertThat(ports.of("one", stopped)).containsExactly(new PublishedPort(80, 80));
         assertThat(ports.of("two", stopped)).isEmpty();
     }
 
@@ -174,11 +177,11 @@ class ConfiguredPortsTest {
         refresh(connection, List.of(failing, fine));
 
         assertThat(ports.of("one", failing)).isEmpty();
-        assertThat(ports.of("one", fine)).containsExactly(90);
+        assertThat(ports.of("one", fine)).containsExactly(new PublishedPort(90, 80));
 
         inspects("gone", bridge(Binding.bindPort(80)));
         refresh(connection, List.of(failing, fine));
-        assertThat(ports.of("one", failing)).containsExactly(80);
+        assertThat(ports.of("one", failing)).containsExactly(new PublishedPort(80, 80));
     }
 
     @Test
@@ -193,7 +196,7 @@ class ConfiguredPortsTest {
         ports.refresh(connection, List.of(stuck, fine), Duration.ofMillis(300));
 
         assertThat(ports.of("one", stuck)).isEmpty();
-        assertThat(ports.of("one", fine)).containsExactly(90);
+        assertThat(ports.of("one", fine)).containsExactly(new PublishedPort(90, 80));
     }
 
     @Test
@@ -211,7 +214,7 @@ class ConfiguredPortsTest {
         ports.refresh(connection, listed, Duration.ofMillis(300));
         ports.refresh(connection, listed, Duration.ofMillis(300));
 
-        assertThat(ports.of("one", fine)).containsExactly(90);
+        assertThat(ports.of("one", fine)).containsExactly(new PublishedPort(90, 80));
     }
 
     @Test
@@ -232,7 +235,7 @@ class ConfiguredPortsTest {
         ports.refresh(connection, listed, Duration.ofMillis(300));
         ports.refresh(connection, listed, Duration.ofMillis(300));
 
-        assertThat(ports.of("one", recovering)).containsExactly(90);
+        assertThat(ports.of("one", recovering)).containsExactly(new PublishedPort(90, 80));
     }
 
     @Test

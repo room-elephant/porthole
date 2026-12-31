@@ -82,6 +82,7 @@ package "nativehints" as nativehints_slice {
 [dashboard.web] --> [entries]
 [dashboard.web] --> [fleet]
 [dashboard.web] --> [versions]
+[endpoints] --> [fleet]
 [entries] --> [fleet]
 [entries.icons] --> [entries]
 [entries.store] --> [entries]

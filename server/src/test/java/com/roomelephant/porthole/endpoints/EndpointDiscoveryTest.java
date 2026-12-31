@@ -2,6 +2,7 @@ package com.roomelephant.porthole.endpoints;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.roomelephant.porthole.fleet.PublishedPort;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,7 +22,7 @@ class EndpointDiscoveryTest {
             context.refresh();
             assertThat(context.getBean(EndpointDiscovery.class)
                             .discover(EndpointFixtures.target(
-                                    Set.of(51413),
+                                    Set.of(new PublishedPort(51413, 51413)),
                                     Map.of(
                                             "traefik.http.routers.app.rule", "Host(`app.example.com`)",
                                             "traefik.http.routers.app.tls", "true"))))

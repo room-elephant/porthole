@@ -27,6 +27,7 @@ shared      = component "Shared rules"     "Hosts, HTTP URLs, atomic files, imag
 nativehints = component "Native hints"     "Reflection hints for library types the native-image agent cannot observe"                                         "Spring AOT"                        "pkg:nativehints.**"
 application = component "Application"      "The Spring Boot entry point"                                                                                       "Spring Boot"                       "pkg:"
 
+endpoints -> fleet    "Uses its published port type" "Java calls"
 versions  -> fleet    "Listens to snapshots, inspects containers and images through the fleet" "Java calls"
 entries   -> fleet    "Checks that a container's source is configured" "Java calls"
 dashboard -> fleet    "Reads snapshots, listens to their changes"  "Java calls"
