@@ -278,7 +278,11 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
         assertThat(container).isNotNull();
         assertThat(container.endpoints())
                 .containsExactly(new EndpointView(
-                        "traefik:https://jellyfin.example.com/", "traefik", "https://jellyfin.example.com/", true));
+                        "traefik:https://jellyfin.example.com/",
+                        "traefik",
+                        "https://jellyfin.example.com/",
+                        true,
+                        null));
     }
 
     @Test
@@ -299,7 +303,11 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
             int port = testAppContainer.getMappedPort(8080);
             assertThat(container.endpoints())
                     .containsExactly(new EndpointView(
-                            "published-port:" + port, "published-port", "http://127.0.0.1:" + port + "/", true));
+                            "published-port:" + port,
+                            "published-port",
+                            "http://127.0.0.1:" + port + "/",
+                            true,
+                            "http"));
         }
     }
 
@@ -309,7 +317,7 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
         int port = mixedContainer.getMappedPort(51413);
         assertThat(container.endpoints())
                 .contains(new EndpointView(
-                        "published-port:" + port, "published-port", "http://127.0.0.1:" + port + "/", false));
+                        "published-port:" + port, "published-port", "http://127.0.0.1:" + port + "/", false, "http"));
         assertThat(container.endpoints()).extracting(EndpointView::source).contains("traefik", "published-port");
     }
 
@@ -324,12 +332,14 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
                                 "traefik:https://transmission.example.com/",
                                 "traefik",
                                 "https://transmission.example.com/",
-                                true),
+                                true,
+                                null),
                         new EndpointView(
                                 "traefik:https://transmission.example.com/dl/",
                                 "traefik",
                                 "https://transmission.example.com/dl/",
-                                false));
+                                false,
+                                null));
     }
 
     @Test
@@ -394,7 +404,7 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
             assertThat(selected).isLessThanOrEqualTo(1);
             for (JsonNode endpoint : entry.path("endpoints")) {
                 assertThat(endpoint.properties().stream().map(Map.Entry::getKey).toList())
-                        .containsExactlyInAnyOrder("id", "source", "url", "selected");
+                        .containsExactlyInAnyOrder("id", "source", "url", "selected", "suggestedScheme");
                 assertThat(endpoint.path("selected").isBoolean()).isTrue();
                 assertThat(endpoint.path("url").asText()).startsWith("http");
             }

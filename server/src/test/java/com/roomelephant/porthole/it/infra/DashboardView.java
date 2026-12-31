@@ -37,7 +37,8 @@ public record DashboardView(List<SourceView> sources, List<ContainerView> contai
                         endpoint.path("id").asString(),
                         endpoint.path("source").asString(),
                         endpoint.path("url").asString(),
-                        endpoint.path("selected").asBoolean()));
+                        endpoint.path("selected").asBoolean(),
+                        text(endpoint.path("suggestedScheme"))));
             }
             String iconUrl = text(entry.path("icon").path("url"));
             if (entry.path("kind").asString().equals("link")) {
@@ -92,7 +93,12 @@ public record DashboardView(List<SourceView> sources, List<ContainerView> contai
             @Nullable String error,
             @Nullable String lastSuccessAt) {}
 
-    public record EndpointView(String id, String source, String url, boolean selected) {}
+    public record EndpointView(
+            String id,
+            String source,
+            String url,
+            boolean selected,
+            @Nullable String suggestedScheme) {}
 
     public record LinkView(
             String id,

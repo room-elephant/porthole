@@ -12,9 +12,11 @@ import com.roomelephant.porthole.dashboard.Dashboard;
 import com.roomelephant.porthole.dashboard.DashboardEntry;
 import com.roomelephant.porthole.dashboard.DashboardService;
 import com.roomelephant.porthole.dashboard.IconSource;
+import com.roomelephant.porthole.dashboard.ResolvedEndpoint;
 import com.roomelephant.porthole.entries.EntryRef.ContainerRef;
 import com.roomelephant.porthole.fleet.Source;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
+import com.roomelephant.porthole.shared.UrlScheme;
 import com.roomelephant.porthole.versions.VersionChecks;
 import java.time.Duration;
 import java.time.Instant;
@@ -124,6 +126,34 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$.entries[2].icon.url").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.entries[2].icon.choice").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.entries[2].stack").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void onlyPublishedPortsHaveASuggestedScheme() throws Exception {
+        DashboardEntry sonarr = WebFixtures.sonarr();
+        serve(new DashboardEntry(
+                sonarr.ref(),
+                sonarr.name(),
+                sonarr.stack(),
+                sonarr.icon(),
+                sonarr.iconChoice(),
+                List.of(
+                        new ResolvedEndpoint(
+                                "published-port:9443",
+                                "published-port",
+                                "https://walker.lan:9443/",
+                                true,
+                                UrlScheme.HTTP),
+                        sonarr.endpoints().getFirst()),
+                true,
+                false,
+                sonarr.container()));
+
+        mockMvc.perform(get("/api/dashboard"))
+                .andExpect(jsonPath("$.entries[0].endpoints[0].url").value("https://walker.lan:9443/"))
+                .andExpect(jsonPath("$.entries[0].endpoints[0].suggestedScheme").value("http"))
+                .andExpect(
+                        jsonPath("$.entries[0].endpoints[1].suggestedScheme").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test

@@ -129,11 +129,12 @@ A source whose latest listing succeeded is `UP`, even when the list is empty. Tr
 
 ### Endpoints
 
-The `endpoints` slice turns a container's labels and published ports into `Candidate(id, source, url, kind)` values. `EndpointProvider` is sealed: `TraefikEndpointProvider` produces `ROUTED` candidates from router rules, and `PublishedPortEndpointProvider` produces `DIRECT` ones from published ports and the source's configured published host. The container port decides the [scheme](USING_PORTHOLE.md#published-ports), without connecting to it. The candidate's ID holds only the host port, so a saved choice doesn't depend on the scheme. Request hostnames and forwarded headers never affect them. A new provider must be a final `@Component` added to the `permits` clause.
+The `endpoints` slice turns a container's labels and published ports into `Candidate(id, source, url, kind)` values. `EndpointProvider` is sealed: `TraefikEndpointProvider` produces `ROUTED` candidates from router rules, and `PublishedPortEndpointProvider` produces `DIRECT` ones from published ports and the source's configured published host. The container port decides the [scheme](USING_PORTHOLE.md#published-ports), without connecting to it. That is a guess, so the candidate also carries its host, port and suggested scheme, from which its URL can be built with the other one. Its ID holds only the host port, so a saved choice doesn't depend on the scheme. Request hostnames and forwarded headers never affect them. A new provider must be a final `@Component` added to the `permits` clause.
 
 `EndpointSelection.automatic` picks what opens when nothing is saved. It considers `ROUTED` candidates if there are any, otherwise `DIRECT` ones, and selects the only one, else the only one at the root path, else none. The dashboard then applies the saved choice, the `endpoint` field of the container's entry:
 
 - **`{"id": candidate}`** selects that candidate while it exists. While it doesn't, automatic selection applies and the file keeps the choice. Only the ID is stored, never a resolved URL.
+- **`{"id": candidate, "scheme": scheme}`** also opens a published port with `http` or `https` instead of the suggested scheme, which the response still reports as `suggestedScheme`. It is rejected for other candidates.
 - **`{"url": url}`** adds a selected `custom` endpoint.
 - **`"none"`** deselects everything and makes `hasWebUi` false.
 
@@ -208,7 +209,7 @@ Because one file can back several entries, a file is never deleted when an entry
   "entries": [{
     "id": "container:walter:smh-sonarr-1", "kind": "container", "name": "sonarr", "stack": "smh",
     "icon": { "url": "https://cdn.jsdelivr.net/.../sonarr.webp", "choice": null },
-    "endpoints": [{ "id": "traefik:https://sonarr.example/", "source": "traefik", "url": "https://sonarr.example/", "selected": true }],
+    "endpoints": [{ "id": "traefik:https://sonarr.example/", "source": "traefik", "url": "https://sonarr.example/", "selected": true, "suggestedScheme": null }],
     "hasWebUi": true, "hidden": false,
     "container": { "sourceId": "walter", "name": "smh-sonarr-1", "defaultName": "sonarr", "image": "linuxserver/sonarr:4",
       "state": "running", "status": "Up 2 hours", "self": false, "version": null,

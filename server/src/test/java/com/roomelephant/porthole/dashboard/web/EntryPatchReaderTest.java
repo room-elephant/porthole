@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.roomelephant.porthole.entries.EndpointChoice;
 import com.roomelephant.porthole.entries.EntryPatch;
 import com.roomelephant.porthole.entries.Icon;
+import com.roomelephant.porthole.shared.UrlScheme;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -46,6 +47,9 @@ class EntryPatchReaderTest {
     void readsEveryEndpointShape() {
         assertThat(read("{\"endpoint\":{\"id\":\"traefik:https://a/\"}}").endpoint())
                 .isEqualTo(set(new EndpointChoice.Discovered("traefik:https://a/")));
+        assertThat(read("{\"endpoint\":{\"id\":\"published-port:9443\",\"scheme\":\"https\"}}")
+                        .endpoint())
+                .isEqualTo(set(new EndpointChoice.Discovered("published-port:9443", UrlScheme.HTTPS)));
         assertThat(read("{\"endpoint\":{\"url\":\"https://a.example/\"}}").endpoint())
                 .isEqualTo(set(new EndpointChoice.Custom("https://a.example/")));
         assertThat(read("{\"endpoint\":\"none\"}").endpoint()).isEqualTo(set(EndpointChoice.NONE));
@@ -77,6 +81,13 @@ class EntryPatchReaderTest {
                 "{\"endpoint\":{\"id\":\"a\",\"url\":\"b\"}}",
                 "{\"endpoint\":{\"source\":\"traefik\"}}",
                 "{\"endpoint\":3}",
+                "{\"endpoint\":{\"id\":\"published-port:1\",\"scheme\":\"HTTPS\"}}",
+                "{\"endpoint\":{\"id\":\"published-port:1\",\"scheme\":null}}",
+                "{\"endpoint\":{\"id\":\"published-port:1\",\"scheme\":3}}",
+                "{\"endpoint\":{\"id\":\"published-port:1\",\"scheme\":\"https\",\"url\":\"http://a/\"}}",
+                "{\"endpoint\":{\"id\":\"traefik:http://a/\",\"scheme\":\"https\"}}",
+                "{\"endpoint\":{\"url\":\"http://a/\",\"scheme\":\"https\"}}",
+                "{\"endpoint\":{\"scheme\":\"https\"}}",
                 "{\"name\":3}",
                 "{\"stack\":true}",
                 "{\"hidden\":\"yes\"}",

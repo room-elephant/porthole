@@ -392,6 +392,13 @@ components:
         id:
           type: string
           description: Candidate ID from the entry's endpoints
+        scheme:
+          type: string
+          description: "Protocol to open a published port with, instead of the suggested\
+            \ one. Published ports only."
+          enum:
+          - http
+          - https
       required:
       - id
     EndpointResponse:
@@ -403,6 +410,16 @@ components:
           type: boolean
         source:
           type: string
+        suggestedScheme:
+          type:
+          - string
+          - "null"
+          description: The protocol Porthole guessed for a published port; null for
+            other endpoints
+          enum:
+          - http
+          - https
+          - null
         url:
           type: string
     EntryPatch:

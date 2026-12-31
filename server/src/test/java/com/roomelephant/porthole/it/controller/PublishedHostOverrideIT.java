@@ -34,7 +34,8 @@ class PublishedHostOverrideIT extends ContainerAwareIntegrationTestBase {
                             "published-port:" + port,
                             "published-port",
                             "http://docker.example.com:" + port + "/",
-                            true));
+                            true,
+                            "http"));
             ContainerView proxy = containers.stream()
                     .filter(candidate -> candidate.name().equals(TEST_PROXY_CONTAINER_NAME))
                     .findFirst()
