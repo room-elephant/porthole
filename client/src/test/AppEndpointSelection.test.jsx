@@ -133,6 +133,19 @@ describe('App protocol switch', () => {
     await waitFor(() => expect(https()).toHaveFocus());
   });
 
+  it('returns focus to the switch after a click on an empty part of the dialog', async () => {
+    const user = userEvent.setup();
+    await openWith(ports(port(9443, true)), ports(httpsPort));
+    const save = holdSave();
+    await user.click(https());
+    await save.loseFocus();
+    await user.click(screen.getByRole('heading', { name: 'Status' }));
+    expect(document.querySelector('.modal-content')).toHaveFocus();
+    await save.finish();
+    await waitFor(() => expect(https()).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(https()).toHaveFocus());
+  });
+
   it('leaves focus alone when the user started renaming during the save', async () => {
     const user = userEvent.setup();
     await openWith(ports(port(9443, true)), ports(httpsPort));

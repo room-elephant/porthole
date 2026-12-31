@@ -64,7 +64,7 @@ interface EntryPatchSchema {
 
         @Schema(
                 description = "Protocol to open a published port with, instead of the suggested one. Published ports"
-                        + " only.",
+                        + " only. Leave it out to use the suggested one: a saved scheme is not kept.",
                 allowableValues = {"http", "https"})
         String getScheme();
     }

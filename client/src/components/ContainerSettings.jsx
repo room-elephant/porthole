@@ -164,9 +164,10 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
         if (!target || editing || isSaving) return;
         focusTarget.current = null;
         savingControl.current = null;
-        // Not if the user moved on during the save: that would end what they are typing elsewhere.
+        // Not if the user moved on to another control during the save: that would end what they are typing there.
+        // The page and the dialog, which a click on an empty part focuses, are not controls.
         const active = document.activeElement;
-        if (!active || active === document.body || fieldsetRef.current.contains(active)) target.focus();
+        if (!active || active.contains(fieldsetRef.current) || fieldsetRef.current.contains(active)) target.focus();
     });
 
     const endpoints = groupEndpointsBySource(container.endpoints.filter(endpoint => endpoint.source !== 'custom')).flatMap(group => group.endpoints);
