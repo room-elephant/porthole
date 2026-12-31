@@ -247,7 +247,7 @@ function NewVersion({ update }) {
         <div className="version-box version-box--latest">
             <span className="version-label">{VERSION_LABELS[update.kind]}</span>
             <span className="version-value">{versionText(update)}</span>
-            {update.tag === null && <span className="version-note">Not available for this variant</span>}
+            {update.tag === null && <span className="version-note">No tag like yours has this version</span>}
             {update.newestVersion && <span className="version-note">{unavailable(update.newestVersion)}</span>}
             {update.variantChanged && <span className="version-note">This tag changes more than the version</span>}
         </div>

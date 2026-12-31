@@ -62,7 +62,7 @@ class TagUpdatesTest {
                         "17.2-alpine 17.12-alpine 19.0-alpine 17.12 19.0",
                         tag("17.12", "17.12-alpine"),
                         tag("19.0", "19.0-alpine")),
-                row("17", "17.2", "16 17 17.12 18 19 2026122112", null, tag("19", "19")),
+                row("17", "17.2", "16 17 17.12 18 18.7 19 19.0 2026122112", null, tag("19", "19")),
                 row(
                         "17-alpine3.20",
                         null,
@@ -96,6 +96,12 @@ class TagUpdatesTest {
                 row("1.25", "1.25.3", "1.25 1.26 1.27.1", tag("1.26", "1.26"), null),
                 row("v1.0.2", "v1.0.2", "v1.0.3", tag("1.0.3", "v1.0.3"), null),
                 row("2.0.0-rc1", null, "2.0.0 2.0.1", unavailable("2.0.1"), null),
+                // Numbers that no release confirms: an abandoned rewrite, and builds of pull requests.
+                row("2", "2.17.1", "2 2.17.1 v3 3-nightly", null, null),
+                row("11", null, "11 11.4.8 12.3.2-ls1 12 158", null, tag("12", "12")),
+                row("11-alpine", null, "11-alpine 11.4-alpine 158", null, null),
+                // Nothing confirms the pinned one either, so the project may only use whole numbers.
+                row("7", null, "7 8", null, tag("8", "8")),
                 // The tag moved on, or the image states its base image's version.
                 row("4.0", "4.2.0", "4.1", tag("4.1", "4.1"), null),
                 row("4.1.5", "26.04", "4.1.5 4.1.6", tag("4.1.6", "4.1.6"), null));
@@ -149,6 +155,14 @@ class TagUpdatesTest {
         assertEquals(new TagUpdates(tag("4.1", "4.1"), null), withLatest("4.0.5", "4.0.5 4.0.6 4.1", "4.1"));
         assertEquals(
                 new TagUpdates(tag("2027.1", "2027.1"), null), withLatest("2026.12.3", "2026.12.3 2027.1", "2027.1"));
+    }
+
+    // As Pi-hole did.
+    @Test
+    void latestCanMoveToVersionsThatStartWithAYear() {
+        assertEquals(
+                new TagUpdates(null, tag("2026.12.0", "2026.12.0")),
+                withLatest("5.8.1", "5.8.1 2025.08.0 2026.12.0", "2026.12.0"));
     }
 
     @ParameterizedTest

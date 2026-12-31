@@ -221,11 +221,11 @@ describe('ContainerSettings', () => {
     expect(screen.queryByText('latest')).not.toBeInTheDocument();
   });
 
-  it('says that a version has no tag for the variant', () => {
+  it('says that no similar tag has the version', () => {
     renderUpdates({ ...MAJOR, tag: null });
 
     expect(box('New major')).toHaveTextContent('19.0');
-    expect(box('New major')).toHaveTextContent('Not available for this variant');
+    expect(box('New major')).toHaveTextContent('No tag like yours has this version');
   });
 
   it('names a higher version that the variant does not have', () => {

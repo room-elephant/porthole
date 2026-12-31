@@ -1,10 +1,13 @@
 package com.roomelephant.porthole.versions;
 
+import java.math.BigInteger;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -30,14 +33,27 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
 
     /** @param running the version that the image states, which says more than a tag such as 1.25 */
     static TagUpdates find(TagShape pinned, @Nullable String running, TagCatalogue catalogue) {
+        Set<BigInteger> released = pinned.isSingleNumber() ? releasedMajors(catalogue) : Set.of();
+        // A project that only uses whole numbers confirms none of them, the pinned one included.
+        boolean confirms = released.contains(pinned.version().major());
         List<TagShape> higher = catalogue.tags().stream()
                 .map(TagShape::tryParse)
                 .flatMap(Optional::stream)
                 .filter(tag -> tag.isNumberedLike(pinned) && isHigher(tag.version(), pinned, running))
+                .filter(tag -> !confirms || released.contains(tag.version().major()))
                 .toList();
         return new TagUpdates(
                 newest(pinned, higher, tag -> !tag.version().isMajorUpdateOf(pinned.version())),
                 newest(pinned, higher, tag -> tag.version().isMajorUpdateOf(pinned.version())));
+    }
+
+    /** The first numbers of the full versions. A single number may also be a build's or a pull request's tag. */
+    private static Set<BigInteger> releasedMajors(TagCatalogue catalogue) {
+        return catalogue.tags().stream()
+                .map(NumericVersion::leading)
+                .flatMap(Optional::stream)
+                .map(NumericVersion::major)
+                .collect(Collectors.toSet());
     }
 
     private static @Nullable Found newest(TagShape pinned, List<TagShape> higher, Predicate<TagShape> slot) {
@@ -69,7 +85,8 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
                 && catalogue.tags().stream()
                         .map(TagUpdates::version)
                         .flatMap(Optional::stream)
-                        .anyMatch(version -> isNews(version, pinned, running));
+                        .anyMatch(version ->
+                                version.isDated() == pinned.version().isDated() && isNews(version, pinned, running));
     }
 
     /** Adds the version that {@code latest} states, when the tags confirm that it is a higher one. */
@@ -105,8 +122,7 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
 
     /** Whether a version is higher than every known one, and not one of them written more precisely. */
     private boolean isNews(NumericVersion version, TagShape pinned, @Nullable String running) {
-        return version.isDated() == pinned.version().isDated()
-                && isHigher(version, pinned, running)
+        return isHigher(version, pinned, running)
                 && !version.refines(pinned.version())
                 && Stream.of(minor, major)
                         .filter(Objects::nonNull)
