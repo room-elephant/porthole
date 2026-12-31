@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 class IconUrlsTest {
     private final IconUrls urls = new IconUrls(
-            new DashboardProperties(new DashboardProperties.Icons("/unused", "https://cdn.example.com/icons", ".svg")));
+            new DashboardProperties(new DashboardProperties.Icons("https://cdn.example.com/icons", ".svg")));
 
     @Test
     void libraryIconUsesConfiguredCdn() {

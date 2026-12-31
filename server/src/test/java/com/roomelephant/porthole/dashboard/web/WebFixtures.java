@@ -63,7 +63,7 @@ final class WebFixtures {
     static class Config {
         @Bean
         DashboardProperties dashboardProperties() {
-            return new DashboardProperties(new DashboardProperties.Icons("/unused/icons.yml", CDN, ".webp"));
+            return new DashboardProperties(new DashboardProperties.Icons(CDN, ".webp"));
         }
     }
 }

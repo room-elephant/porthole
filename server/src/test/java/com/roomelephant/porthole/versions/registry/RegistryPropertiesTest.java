@@ -93,7 +93,6 @@ class RegistryPropertiesTest {
                         "porthole.registry.cache.version-max-size=250",
                         "porthole.registry.ghcr.registry-url=https://custom-ghcr/",
                         "porthole.registry.ghcr.auth-url=https://custom-ghcr-auth/",
-                        "porthole.dashboard.icons.path=/custom/icons.yml",
                         "porthole.dashboard.icons.url=https://custom-icons/",
                         "porthole.dashboard.icons.extension=.svg")
                 .run(context -> assertNamespacedOverrides(
@@ -109,7 +108,6 @@ class RegistryPropertiesTest {
                         "PORTHOLE_REGISTRY_CACHE_VERSIONMAXSIZE", "250",
                         "PORTHOLE_REGISTRY_GHCR_REGISTRYURL", "https://custom-ghcr/",
                         "PORTHOLE_REGISTRY_GHCR_AUTHURL", "https://custom-ghcr-auth/",
-                        "PORTHOLE_DASHBOARD_ICONS_PATH", "/custom/icons.yml",
                         "PORTHOLE_DASHBOARD_ICONS_URL", "https://custom-icons/",
                         "PORTHOLE_DASHBOARD_ICONS_EXTENSION", ".svg"))
                 .run(context -> assertNamespacedOverrides(
@@ -123,7 +121,6 @@ class RegistryPropertiesTest {
         assertThat(registry.cache().versionMaxSize()).isEqualTo(250);
         assertThat(registry.ghcr().registryUrl()).isEqualTo("https://custom-ghcr/");
         assertThat(registry.ghcr().authUrl()).isEqualTo("https://custom-ghcr-auth/");
-        assertThat(dashboard.icons().path()).isEqualTo("/custom/icons.yml");
         assertThat(dashboard.icons().url()).isEqualTo("https://custom-icons/");
         assertThat(dashboard.icons().extension()).isEqualTo(".svg");
     }
