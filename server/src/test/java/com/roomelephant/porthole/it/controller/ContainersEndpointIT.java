@@ -135,11 +135,11 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
     }
 
     @Test
-    void shouldLinkToHttpsContainerPortsWithHttpsWhetherOrNotTheContainerRuns() throws Exception {
+    void shouldLinkToContainerPort443WithHttpsWhetherOrNotTheContainerRuns() throws Exception {
         String name = "porthole-https-" + UUID.randomUUID();
         int port = freePort();
         DockerClient docker = DockerClientFactory.instance().client();
-        String id = createPublishing(docker, name, port, "bridge", ExposedPort.tcp(8443));
+        String id = createPublishing(docker, name, port, "bridge", ExposedPort.tcp(443));
         try {
             String url = "https://127.0.0.1:" + port + "/";
             startPorthole();

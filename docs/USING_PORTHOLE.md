@@ -231,17 +231,17 @@ If that leaves more than one possibility, clicking the tile opens the container'
 
 ### Published Ports
 
-Each published TCP port becomes `http://<published-host>:<port>/`, or `https://` when the **container port** is 443 or 8443, using the connection's [`published-host`](#docker-connections). Set it to the address your browser should use, since the default, `127.0.0.1`, works only on the Docker host itself. Porthole never guesses it from the address you opened the dashboard with.
+Each published TCP port becomes `http://<published-host>:<port>/`, or `https://` when the **container port** is 443, using the connection's [`published-host`](#docker-connections). Set it to the address your browser should use, since the default, `127.0.0.1`, works only on the Docker host itself. Porthole never guesses it from the address you opened the dashboard with.
 
 The container port decides, because the host port is often remapped. With `docker.example.com` as the published host:
 
 | Published as | URL |
 | --- | --- |
 | `443:443` | `https://docker.example.com/` |
-| `9443:8443` | `https://docker.example.com:9443/` |
+| `9443:443` | `https://docker.example.com:9443/` |
 | `8443:80` | `http://docker.example.com:8443/` |
 
-This is a guess from the port number. Set a [custom URL](#choosing-what-a-tile-opens) for an app that serves plain HTTP on one of those ports, such as `linuxserver/code-server` on 8443, or HTTPS on another one, such as Portainer on 9443.
+This is a guess from the port number. Set a [custom URL](#choosing-what-a-tile-opens) for an app that serves HTTPS on another container port, such as Portainer on 9443. Port 8443 keeps `http://` because apps use it for both: `linuxserver/code-server` serves plain HTTP there.
 
 Not every published port is a web page: a database is listed as an `http://` URL too. Choose another URL or **No web UI** for those. UDP ports are left out, because a browser can't open them.
 

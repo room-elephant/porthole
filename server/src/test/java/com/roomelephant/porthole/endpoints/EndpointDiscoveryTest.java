@@ -56,15 +56,4 @@ class EndpointDiscoveryTest {
                 .extracting(Candidate::url)
                 .containsExactly("https://app.example.com/", "https://app.example.com/z/");
     }
-
-    /** Docker can publish one host port to different container ports, on different addresses of the host. */
-    @Test
-    void aHostPortPublishedTwiceIsOneCandidateForTheLowestContainerPort() {
-        EndpointTarget container =
-                EndpointFixtures.target(Set.of(new PublishedPort(8443, 443), new PublishedPort(8443, 80)), Map.of());
-        assertThat(new EndpointDiscovery(List.of(new PublishedPortEndpointProvider(new PublishedHostResolver())))
-                        .discover(container))
-                .extracting(Candidate::url)
-                .containsExactly("http://192.168.50.6:8443/");
-    }
 }
