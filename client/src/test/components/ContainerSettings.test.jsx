@@ -242,7 +242,7 @@ describe('ContainerSettings', () => {
   it('names a higher version that the variant does not have', () => {
     renderUpdates({ ...MAJOR, newestVersion: '19.4' });
 
-    expect(box('New major')).toHaveTextContent('19.4 is available, but not for this variant');
+    expect(box('New major')).toHaveTextContent('19.4 is available, but no tag like yours has it');
   });
 
   it('says when the tag changes more than the version', () => {
@@ -261,7 +261,7 @@ describe('ContainerSettings', () => {
     expect(screen.getByText('Update available')).toBeInTheDocument();
     expect(screen.getByText('17.2')).toBeInTheDocument();
     expect(screen.getByText(note)).toBeInTheDocument();
-    expect(screen.getByText('17.12 is available, but not for this variant')).toBeInTheDocument();
+    expect(screen.getByText('17.12 is available, but no tag like yours has it')).toBeInTheDocument();
     expect(screen.queryByText('Latest')).not.toBeInTheDocument();
   });
 

@@ -95,6 +95,11 @@ class TagShapeTest {
         "17-alpine3.20, 19-alpine3.23, true",
         "4.0.5.1710-ls240, 4.0.20.3014-ls329, false",
         "4.1.5-r0-ls377, 4.1.6-r2-ls380, false",
+        "21.0.5_11-jre-alpine, 21.0.6_7-jre-alpine, false",
+        "2.0.0-rc1, 2.1.0-rc3, false",
+        "2.0.0-beta.1, 2.1.0-beta.4, false",
+        "2.4.0-1, 2.5.0-3, false",
+        "9.0.1-17-slim, 9.0.2-21-slim, true",
         "version-1.41.2.9200-c6bbc1b53, version-1.43.6.11212-fa660d0cd, false"
     })
     void aBuildIsNotAChangedVariant(String pinned, String candidate, boolean changed) {

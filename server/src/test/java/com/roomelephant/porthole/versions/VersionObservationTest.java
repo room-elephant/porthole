@@ -159,7 +159,11 @@ class VersionObservationTest {
         // A rebuild that can be pulled wins over a version that can't.
         "8.2.1-alpine, 8.2.1, 8.2.1, 8.2.1-alpine 9.0.0-alpine, REBUILT null 8.2.1-alpine; NEW_MAJOR_VERSION 9.0.0 9.0.0-alpine, ",
         "7.0.50-jammy, 7.0.50, 7.0.50, 7.0.50-jammy 7.0.51, REBUILT null 7.0.50-jammy, 7.0.51",
-        "17.2-alpine, 17.2, 17.2, 17.2-alpine 17.12-alpine, NEWER_VERSION 17.12 17.12-alpine, "
+        "17.2-alpine, 17.2, 17.2, 17.2-alpine 17.12-alpine, NEWER_VERSION 17.12 17.12-alpine, ",
+        // The tag itself moved to a new major version: one is enough, and one that can be pulled wins.
+        "3, 3.9.0, 4.0.1, 3 3.9.0 4 4.0.1, NEW_MAJOR_VERSION 4 4, ",
+        "3-slim, 3.9.0, 4.0.1, 3-slim 3.9.0 4 4.0.1, NEW_MAJOR_VERSION 4.0.1 3-slim, ",
+        "3-slim, 3.9.0, 4.0.1, 3-slim 3.9.0 4 4.0.1 5 5.0.0, NEW_MAJOR_VERSION 4.0.1 3-slim, 5"
     })
     void aChangedImageShowsNextToWhatTheTagsOffer(
             String tag, String label, String replacement, String tags, String updates, @Nullable String newest) {
@@ -170,6 +174,7 @@ class VersionObservationTest {
                 .thenReturn(new ImageInspection(List.of("acme/app@" + A), "linux", "arm64", List.of(), labels(label)));
         when(registry.listTags(image))
                 .thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of(tags.split(" ")))));
+        when(registry.readManifests(any(), any())).thenReturn(unavailable());
         when(registry.readManifests(image, List.of(A))).thenReturn(manifest(true));
         when(registry.readImage(image, B, "linux", "arm64"))
                 .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), labels(replacement))));

@@ -20,15 +20,21 @@ public record TagShape(String tag, String before, String number, NumericVersion 
     /** Such as 17 in 17-alpine3.20. A longer number is a build or a date. */
     private static final Pattern SINGLE = Pattern.compile("v?(\\d{1,3})(?=$|-[A-Za-z])");
     /** Not right after a word, where it is another program's: Alpine's in stable-alpine3.20. */
-    private static final Pattern DOTTED = Pattern.compile("(?:^v?|(?<=[-_]|[A-Za-z]\\.)v?)(\\d++(?:\\.\\d++)++)");
+    private static final Pattern DOTTED = Pattern.compile("(?:(?:^)|(?<=[-_]|[A-Za-z]\\.))v?(\\d++(?:\\.\\d++)++)");
 
     private static final String HASH = "(?<![0-9a-z])[0-9a-f]{7,}+(?![0-9a-z])";
     private static final String ARCHITECTURE = "(?<![0-9a-z])(?:arm64v8|arm32v[567]|amd64|arm64|armv7|armhf|i386|386"
             + "|x86_64|s390x|ppc64le|riscv64)(?![0-9a-z])";
     private static final Pattern CHANGEABLE =
             Pattern.compile("(?<hash>" + HASH + ")|(?<architecture>" + ARCHITECTURE + ")|\\d++(?:\\.\\d++)*+");
-    private static final Pattern BUILD = Pattern.compile("-(?:ls|r)(\\d++)|" + HASH);
-    private static final Pattern NUMBER = Pattern.compile("\\d++");
+    private static final String PRE_RELEASE = "(?:alpha|beta|rc|develop|dev|nightly|snapshot|preview|pre|canary)";
+    /** LinuxServer.io's, Alpine's and Temurin's build numbers, a pre-release's, and a package's at the end: 2.4.0-1. */
+    private static final Pattern BUILD =
+            Pattern.compile("(?:-(?:ls|r|" + PRE_RELEASE + "[.-]?)|(?:^_)|(?:^-(?=\\d++$)))(\\d++)|" + HASH);
+
+    private static final Pattern UNRELEASED =
+            Pattern.compile("(?<![a-z])" + PRE_RELEASE + "(?![a-z])", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DIGITS = Pattern.compile("\\d++");
 
     public static Optional<TagShape> tryParse(@Nullable String tag) {
         if (tag == null) return Optional.empty();
@@ -53,6 +59,11 @@ public record TagShape(String tag, String before, String number, NumericVersion 
 
     boolean isSingleNumber() {
         return version.components().size() == 1;
+    }
+
+    /** Whether the text after the version marks one that isn't out yet, as in 2.1.0-dev. */
+    boolean isPreRelease() {
+        return UNRELEASED.matcher(after).find();
     }
 
     /** Repositories keep tags from abandoned schemes, such as dates, that would otherwise outrank every release. */
@@ -85,7 +96,7 @@ public record TagShape(String tag, String before, String number, NumericVersion 
     private static int compareCloseness(List<BigInteger> left, List<BigInteger> right, List<BigInteger> wanted) {
         int leftSide = compareNumbers(left, wanted);
         int rightSide = compareNumbers(right, wanted);
-        if (leftSide >= 0 && rightSide >= 0) return compareNumbers(right, left);
+        if (leftSide >= 0 && rightSide >= 0) return -compareNumbers(left, right);
         if (leftSide < 0 && rightSide < 0) return compareNumbers(left, right);
         return Integer.compare(leftSide, rightSide);
     }
@@ -122,7 +133,7 @@ public record TagShape(String tag, String before, String number, NumericVersion 
     }
 
     static List<BigInteger> numbers(String text) {
-        return NUMBER.matcher(text)
+        return DIGITS.matcher(text)
                 .results()
                 .map(number -> new BigInteger(number.group()))
                 .toList();

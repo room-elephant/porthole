@@ -239,7 +239,7 @@ const CHANGED_IMAGE_NOTES = {
 };
 const VERSION_LABELS = { NEWER_VERSION: 'Latest', NEW_MAJOR_VERSION: 'New major' };
 
-const unavailable = version => `${version} is available, but not for this variant`;
+const unavailable = version => `${version} is available, but no tag like yours has it`;
 
 /** The tag to change to. One that doesn't name the version, such as latest, says less than the version does. */
 const versionText = ({ tag, version }) => tag?.includes(version) ? tag : version;

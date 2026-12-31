@@ -11,6 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class TagUpdatesTest {
     private static final String JELLYFIN = "10.11.11 12.0 12.4 latest";
@@ -96,6 +97,9 @@ class TagUpdatesTest {
                 row("1.25", "1.25.3", "1.25 1.26 1.27.1", tag("1.26", "1.26"), null),
                 row("v1.0.2", "v1.0.2", "v1.0.3", tag("1.0.3", "v1.0.3"), null),
                 row("2.0.0-rc1", null, "2.0.0 2.0.1", unavailable("2.0.1"), null),
+                row("2.0.0-rc1", null, "2.1.0-rc1 2.1.0-rc3 2.1.0-rc2", tag("2.1.0", "2.1.0-rc3"), null),
+                row("2.4.0-1", null, "2.5.0-1 2.5.0-10 2.5.0-3", tag("2.5.0", "2.5.0-10"), null),
+                row("release-1.4.0", null, "release-1.4.0 1.5.0", unavailable("1.5.0"), null),
                 // Numbers that no release confirms: an abandoned rewrite, and builds of pull requests.
                 row("2", "2.17.1", "2 2.17.1 v3 3-nightly", null, null),
                 row("11", null, "11 11.4.8 12.3.2-ls1 12 158", null, tag("12", "12")),
@@ -155,6 +159,33 @@ class TagUpdatesTest {
         assertEquals(new TagUpdates(tag("4.1", "4.1"), null), withLatest("4.0.5", "4.0.5 4.0.6 4.1", "4.1"));
         assertEquals(
                 new TagUpdates(tag("2027.1", "2027.1"), null), withLatest("2026.12.3", "2026.12.3 2027.1", "2027.1"));
+    }
+
+    @Test
+    void latestDoesNotHideATagThatCanBePulled() {
+        assertEquals(
+                new TagUpdates(new Found("4.0.6", "4.0.6", false, "4.1"), null),
+                withLatest("4.0.5", "4.0.5 4.0.6 4.1-ls5 latest", "4.1"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "10.11.11 12.4 latest, 12.4.0",
+        "10.11.11 12.3 12.4 latest, 12.4.1",
+        "10.11.11 12.4 v12.4 latest, v12.4.0",
+        // The bare number may be a build's.
+        "10.11.11 12 12.4 latest, 12.4.1"
+    })
+    void latestsVersionMayBeWrittenMorePreciselyThanItsTag(String tags, String stated) {
+        assertEquals(new TagUpdates(null, tag("12.4", "12.4")), withLatest("10.11.11", tags, stated));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"2.1.0-dev", "2.1.0-beta.2", "2.1.0-rc1", "2.1.0-SNAPSHOT", "2.1.0-nightly-2026", "2.1.0-develop"
+            })
+    void aPreReleaseBehindLatestIsNotAVersionToUpdateTo(String stated) {
+        assertEquals(TagUpdates.NONE, withLatest("2.0.0", "2.0.0 2.1.0-beta.1 latest", stated));
     }
 
     // As Pi-hole did.

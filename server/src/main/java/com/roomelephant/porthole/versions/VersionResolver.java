@@ -72,14 +72,7 @@ public class VersionResolver {
                 && registry.readImage(reference.get(), replacement.get(), installed.os(), installed.architecture())
                         instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata))
             observation = observation.withReplacement(metadata);
-        if (observation.asksLatest()) {
-            RegistryLookup<ImageMetadata> latest = readLatest(reference.get(), matching, installed);
-            // A failed read doesn't take back what an earlier one said.
-            RegistryLookup<ImageMetadata> before =
-                    previous != null && previous.belongsTo(image, imageId) ? previous.latest() : null;
-            observation = observation.withLatest(
-                    before != null && latest instanceof RegistryLookup.Unavailable<ImageMetadata> ? before : latest);
-        }
+        observation = withLatest(observation, reference.get(), matching, installed, previous);
         Map<UpdateKind, ReleaseLink> links = new EnumMap<>(UpdateKind.class);
         for (VersionUpdate update : observation.toVersionInfo().updates()) {
             ReleaseLink link = findRelease(
@@ -89,10 +82,27 @@ public class VersionResolver {
         return observation.withReleases(links);
     }
 
+    /** Adds what {@code latest} states, when only that can tell whether there is a newer version. */
+    private VersionObservation withLatest(
+            VersionObservation observation,
+            ImageReference reference,
+            List<String> installedDigests,
+            ImageInspection installed,
+            @Nullable VersionObservation previous) {
+        if (!observation.asksLatest()) return observation;
+        RegistryLookup<ImageMetadata> latest = readLatest(reference, installedDigests, installed);
+        // A failed read doesn't take back what an earlier one said.
+        boolean keepsPrevious = latest instanceof RegistryLookup.Unavailable<ImageMetadata>
+                && previous != null
+                && previous.latest() != null
+                && previous.belongsTo(observation.image(), Objects.requireNonNull(observation.imageId()));
+        return observation.withLatest(keepsPrevious ? previous.latest() : latest);
+    }
+
     private RegistryLookup<ImageMetadata> readLatest(
             ImageReference reference, List<String> installedDigests, ImageInspection installed) {
         ImageReference latest =
-                new ImageReference(reference.registry(), reference.repository(), VersionObservation.LATEST, null);
+                new ImageReference(reference.registry(), reference.repository(), VersionObservation.LATEST_TAG, null);
         return switch (registry.readManifests(latest, installedDigests).tagged()) {
             case RegistryLookup.Available<ManifestMetadata>(ManifestMetadata manifest) ->
                 registry.readImage(latest, manifest.digest(), installed.os(), installed.architecture());
@@ -147,6 +157,7 @@ public class VersionResolver {
             VersionObservation observation,
             VersionUpdate update,
             AtomicBoolean unknownImage) {
+        String tag = update.tag();
         List<String> stated;
         if (changesTheTagsImage(reference, update)) {
             // The same version as before names the release that is already running.
@@ -155,10 +166,10 @@ public class VersionResolver {
             stated = observation.statedByReplacement().stream()
                     .filter(version -> !running.contains(version))
                     .toList();
-        } else if (update.tag() == null) {
+        } else if (tag == null) {
             stated = observation.statedByLatest();
         } else {
-            stated = statedByRelease(reference, installed, installedDigests, update.tag(), unknownImage);
+            stated = statedByRelease(reference, installed, installedDigests, tag, unknownImage);
         }
         Optional<NumericVersion> release = TagShape.tryParse(update.version()).map(TagShape::version);
         // Images inherit labels, so another version may be the base image's.
