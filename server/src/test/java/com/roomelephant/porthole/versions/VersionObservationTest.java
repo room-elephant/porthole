@@ -9,6 +9,7 @@ import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 class VersionObservationTest {
@@ -418,29 +419,77 @@ class VersionObservationTest {
                 exact, service.resolve(KEY, null).toVersionInfo().releases().exact());
     }
 
-    // A tag without a release today keeps the link that an earlier check found for the same update.
-    @Test
-    void anExactLinkSurvivesALookupThatFails() {
-        newerImageStates("2.0.0");
-        GitHubRepository repository = new GitHubRepository("acme", "app");
-        when(pages.find(repository, "v2.0")).thenReturn(ReleasePages.Answer.FOUND);
-        VersionObservation first = service.resolve(KEY, null);
-        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.UNAVAILABLE);
+    private static final ReleaseLink BUILD_THREE =
+            new ReleaseLink("https://github.com/acme/app/releases/tag/2.0.0-ls3", true);
 
-        assertEquals(
-                new ReleaseLink("https://github.com/acme/app/releases/tag/v2.0", true),
-                service.resolve(KEY, first).toVersionInfo().releases());
+    private VersionObservation linkedToBuildThree() {
+        newerImageStates("2.0.0-ls3");
+        when(pages.find(new GitHubRepository("acme", "app"), "2.0.0-ls3")).thenReturn(ReleasePages.Answer.FOUND);
+        VersionObservation first = service.resolve(KEY, null);
+        assertEquals(BUILD_THREE, first.toVersionInfo().releases());
+        return first;
+    }
+
+    @Test
+    void anExactLinkSurvivesARegistryThatDoesNotSayWhatTheUpdateIs() {
+        VersionObservation first = linkedToBuildThree();
+        when(registry.readManifests(NEWER, List.of(A))).thenReturn(unavailable());
+
+        assertEquals(BUILD_THREE, service.resolve(KEY, first).toVersionInfo().releases());
+    }
+
+    // The tag moved to a build whose release isn't published yet.
+    @Test
+    void anExactLinkIsNotKeptWhenTheTagNamesAnotherImage() {
+        VersionObservation first = linkedToBuildThree();
+        when(registry.readImage(NEWER, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), stated("2.0.0-ls4"))));
+
+        assertFalse(service.resolve(KEY, first).toVersionInfo().releases().exact());
     }
 
     @Test
     void anExactLinkIsNotKeptForAnotherUpdate() {
-        newerImageStates("2.0.0");
-        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.FOUND);
-        VersionObservation first = service.resolve(KEY, null);
-        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.UNAVAILABLE);
+        VersionObservation first = linkedToBuildThree();
         when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("3.0"))));
+        when(registry.readManifests(ImageReference.tryParse("nginx:3.0").orElseThrow(), List.of(A)))
+                .thenReturn(unavailable());
 
         assertFalse(service.resolve(KEY, first).toVersionInfo().releases().exact());
+    }
+
+    // As official images do. Their label, if any, can be the base image's.
+    @ParameterizedTest
+    @ValueSource(strings = {"", "26.04"})
+    void aNewerVersionLinksToTheReleaseItsVariableNames(String label) {
+        newerImageStates("");
+        when(registry.readImage(NEWER, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(
+                        new ImageMetadata(List.of("NGINX_VERSION=2.0.7"), stated(label))));
+        when(pages.find(new GitHubRepository("acme", "app"), "v2.0.7")).thenReturn(ReleasePages.Answer.FOUND);
+
+        assertEquals(
+                new ReleaseLink("https://github.com/acme/app/releases/tag/v2.0.7", true),
+                service.resolve(KEY, null).toVersionInfo().releases());
+    }
+
+    @Test
+    void buildMetadataInTheLabelDoesNotHideTheRelease() {
+        newerImageStates("2.0.7+abc");
+        when(pages.find(new GitHubRepository("acme", "app"), "v2.0.7")).thenReturn(ReleasePages.Answer.FOUND);
+
+        assertEquals(
+                new ReleaseLink("https://github.com/acme/app/releases/tag/v2.0.7", true),
+                service.resolve(KEY, null).toVersionInfo().releases());
+    }
+
+    // The base version's notes don't describe a pre-release.
+    @Test
+    void aPreReleaseDoesNotLinkToTheFinalVersion() {
+        newerImageStates("2.0.7-beta.1");
+        when(pages.find(new GitHubRepository("acme", "app"), "v2.0.7")).thenReturn(ReleasePages.Answer.FOUND);
+
+        assertFalse(service.resolve(KEY, null).toVersionInfo().releases().exact());
     }
 
     @ParameterizedTest

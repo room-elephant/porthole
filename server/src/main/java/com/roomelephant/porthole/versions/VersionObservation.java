@@ -71,22 +71,25 @@ public record VersionObservation(
     }
 
     /**
-     * The full version that the image behind the tag states in its label. Empty when it may be the base image's: it
-     * must agree with a numeric tag, and behind any other tag the repository must have a tag for it.
+     * The versions that the image behind the tag states, without those that may be the base image's: they must agree
+     * with a numeric tag, and behind any other tag the repository must have a tag for them.
      */
-    Optional<String> statedByReplacement() {
+    List<String> statedByReplacement() {
         Optional<ImageReference> reference = checkedReference();
-        if (reference.isEmpty() || replacement == null) return Optional.empty();
+        if (reference.isEmpty() || replacement == null) return List.of();
         Optional<NumericVersion> tagged =
                 NumericVersion.tryParse(reference.get().lookupTag());
-        return InstalledVersionDetector.stated(replacement.labels())
+        return DETECTOR
+                .statedVersions(new ContainerInspection(image, null, replacement.environment(), replacement.labels()))
+                .stream()
                 .filter(version -> NumericVersion.leading(version)
                         .filter(number -> tagged.map(number::refines)
                                 .orElseGet(() -> catalogue != null && catalogue.mentions(number)))
-                        .isPresent());
+                        .isPresent())
+                .toList();
     }
 
-    /** Whether both checks found the same update, so that a link found by one is right for the other. */
+    /** Whether both checks found the same update, as far as they know: a tag may have moved to another image. */
     boolean isSameUpdateAs(VersionObservation other) {
         VersionInfo mine = toVersionInfo();
         VersionInfo theirs = other.toVersionInfo();

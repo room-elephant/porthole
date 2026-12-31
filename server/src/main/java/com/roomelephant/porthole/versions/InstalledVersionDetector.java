@@ -90,8 +90,20 @@ public final class InstalledVersionDetector {
         return generic;
     }
 
+    /**
+     * The versions an image states, most exact first: its standard label as written, then the declared one. Either may
+     * be the base image's.
+     */
+    List<String> statedVersions(ContainerInspection inspection) {
+        return Stream.concat(
+                        stated(inspection.labels()).stream(),
+                        declared(inspection).map(DeclaredVersion::display).stream())
+                .distinct()
+                .toList();
+    }
+
     /** The version an image states in the standard label, exactly as it is. */
-    static Optional<String> stated(Map<String, String> labels) {
+    private static Optional<String> stated(Map<String, String> labels) {
         return Optional.ofNullable(nonBlank(labels.get(LABEL_OCI_IMAGE_VERSION)));
     }
 

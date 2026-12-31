@@ -223,4 +223,46 @@ class GitHubReleasePagesTest {
                         "porthole.github.api-url=https://api.github.com")
                 .run(context -> assertThat(context).hasNotFailed());
     }
+
+    // Each question costs one of the 60 requests an hour that GitHub's API allows.
+    @Test
+    void asksTheApiAgainAboutATagWithoutAReleaseOnlyAtTheNextHourlyCheck() {
+        answers(200);
+        release(404);
+        pages.find(APP, "v1.2.0");
+        release(200);
+
+        now.addAndGet(Duration.ofMinutes(49).toNanos());
+        pages.invalidateCache();
+        assertThat(pages.find(APP, "v1.2.0")).isEqualTo(MISSING);
+        github.verify(1, getRequestedFor(urlEqualTo(RELEASE)));
+
+        now.addAndGet(Duration.ofMinutes(1).toNanos());
+        assertThat(pages.find(APP, "v1.2.0")).isEqualTo(FOUND);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {403, 429})
+    void leavesGitHubAloneForAMinuteWhenItsLimitIsReached(int status) {
+        answers(200);
+        release(status);
+        pages.find(APP, "v1.2.0");
+
+        assertThat(pages.find(new GitHubRepository("acme", "other"), "v1.2.0")).isEqualTo(UNAVAILABLE);
+        github.verify(1, headRequestedFor(anyUrl()));
+
+        now.addAndGet(Duration.ofMinutes(1).toNanos());
+        release(200);
+        assertThat(pages.find(APP, "v1.2.0")).isEqualTo(FOUND);
+    }
+
+    @Test
+    void stillKnowsAFoundReleaseWhileGitHubCannotBeReached() {
+        answers(200);
+        pages.find(APP, "v1.2.0");
+        github.stubFor(head(anyUrl()).willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+
+        assertThat(pages.find(APP, "1.2.0")).isEqualTo(UNAVAILABLE);
+        assertThat(pages.find(APP, "v1.2.0")).isEqualTo(FOUND);
+    }
 }

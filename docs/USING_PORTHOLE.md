@@ -311,7 +311,7 @@ For multi-platform images the digest covers every platform, so a change to anoth
 
 When there is an update, the container's settings show where to read what changed:
 
-- **Release notes for 1.2.0** opens the new version's release on GitHub, if Porthole finds one tagged with that version, such as `1.2.0`, `v1.2.0` or `version/1.2.0`, or with the full version in the new image's `org.opencontainers.image.version` label, such as LinuxServer.io's `4.1.5-r0-ls378`. When the version isn't known, as for some rebuilt images, the link says **Release notes for this update**.
+- **Release notes for 1.2.0** opens the new version's release on GitHub, if Porthole finds one tagged with that version, such as `1.2.0`, `v1.2.0` or `version/1.2.0`, or with the full version that the new image states in its `org.opencontainers.image.version` label or a variable, such as LinuxServer.io's `4.1.5-r0-ls378`. When the version isn't known, as for some rebuilt images, the link says **Release notes for this update**.
 - **Browse all releases** opens the project's list of releases, whose top entry may not be your update. You get it when none of those tags has a release, or when Porthole can't reach GitHub.
 
 The project is the GitHub repository in the image's `org.opencontainers.image.source` label. For popular images without a usable one, such as `nginx` or `redis`, Porthole [knows the repository](../server/src/main/resources/releases.yml), whatever the image's own label says. Otherwise the settings say that no release notes were found. Some images name the repository that packages the app instead of the app's own: LinuxServer.io's releases say what changed in their image. Others inherit the label of the image they are built on, and link to that project. To link somewhere else, or when Porthole doesn't know the project, set the label on the container:
@@ -320,6 +320,8 @@ The project is the GitHub repository in the image's `org.opencontainers.image.so
 labels:
   org.opencontainers.image.source: https://github.com/caddyserver/caddy
 ```
+
+For an image that Porthole knows, a label that repeats the image's own has no effect, because Docker doesn't say which of the two set it.
 
 ### Version Check Settings
 

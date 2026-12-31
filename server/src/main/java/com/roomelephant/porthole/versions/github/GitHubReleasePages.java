@@ -12,6 +12,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpStatusCodeException;
@@ -28,14 +29,19 @@ public final class GitHubReleasePages implements ReleasePages {
     private static final int ENTRIES = 1_000;
     /** Long enough that replicas checked in one run share an answer, and short enough that the next run asks again. */
     private static final Duration SHARED_ANSWER = Duration.ofMinutes(1);
+    /** Learning this costs an API request, so it is kept for almost all of the hour until the next check. */
+    private static final Duration TAG_ONLY_ANSWER = Duration.ofMinutes(50);
 
     private final RestClient http;
     private final String url;
     private final String apiUrl;
     private final Ticker ticker;
-    private final Cache<String, Answer> answers;
-    /** When a request last failed without an answer. Until it is old, other lookups don't wait for a timeout too. */
-    private volatile @Nullable Long unreachableSince;
+    private final Cache<String, Page> pages;
+    /**
+     * When GitHub last gave no answer or said that its limit was reached. Until that is old, other lookups neither wait
+     * for a timeout nor ask for more.
+     */
+    private volatile @Nullable Long pausedSince;
 
     GitHubReleasePages(RestClient http, String url, String apiUrl, Ticker ticker) {
         this.http = http;
@@ -43,54 +49,86 @@ public final class GitHubReleasePages implements ReleasePages {
         this.apiUrl = apiUrl;
         this.ticker = ticker;
         // Releases are hardly ever deleted, so a page that was found isn't checked again.
-        this.answers = Caffeine.newBuilder()
+        this.pages = Caffeine.newBuilder()
                 .ticker(ticker)
                 .maximumSize(ENTRIES)
-                .expireAfter(Expiry.<String, Answer>writing(
-                        (_, answer) -> answer == Answer.FOUND ? Duration.ofNanos(Long.MAX_VALUE) : SHARED_ANSWER))
+                .expireAfter(Expiry.<String, Page>writing((_, page) -> page.lifetime()))
                 .build();
     }
 
     @Override
     public Answer find(GitHubRepository repository, String tag) {
-        return answers.get(repository.releasePath(tag), _ -> ask(repository, tag));
+        return switch (pages.get(repository.releasePath(tag), _ -> ask(repository, tag))) {
+            case RELEASE -> Answer.FOUND;
+            case TAG_ONLY, NONE -> Answer.MISSING;
+            case UNKNOWN -> Answer.UNAVAILABLE;
+        };
     }
 
     @Override
     public void invalidateCache() {
-        unreachableSince = null;
-        answers.asMap().values().removeIf(answer -> answer != Answer.FOUND);
+        pausedSince = null;
+        pages.asMap().values().removeIf(page -> page == Page.NONE || page == Page.UNKNOWN);
     }
 
-    private Answer ask(GitHubRepository repository, String tag) {
+    private Page ask(GitHubRepository repository, String tag) {
         String path = repository.releasePath(tag);
-        Long failedAt = unreachableSince;
-        if (failedAt != null && ticker.read() - failedAt < SHARED_ANSWER.toNanos()) return Answer.UNAVAILABLE;
+        Long paused = pausedSince;
+        if (paused != null && ticker.read() - paused < SHARED_ANSWER.toNanos()) return Page.UNKNOWN;
         try {
             HttpStatusCode page = http.head()
                     .uri(URI.create(url + path))
                     .retrieve()
                     .toBodilessEntity()
                     .getStatusCode();
-            if (!page.is2xxSuccessful()) return unavailable(path, "GitHub responded " + page.value());
+            if (!page.is2xxSuccessful()) return unknown(path, "GitHub responded " + page.value());
+        } catch (HttpClientErrorException.NotFound _) {
+            return Page.NONE;
+        } catch (RestClientException | IllegalArgumentException e) {
+            return failed(path, e);
+        }
+        try {
             http.get()
                     .uri(URI.create(apiUrl + repository.releaseApiPath(tag)))
                     .retrieve()
                     .toBodilessEntity();
-            return Answer.FOUND;
+            return Page.RELEASE;
         } catch (HttpClientErrorException.NotFound _) {
-            return Answer.MISSING;
-        } catch (HttpStatusCodeException e) {
-            return unavailable(path, "GitHub responded " + e.getStatusCode().value());
+            return Page.TAG_ONLY;
         } catch (RestClientException | IllegalArgumentException e) {
-            unreachableSince = ticker.read();
-            log.debug("GitHub failure looking up {}", path, e);
-            return unavailable(path, "GitHub request unavailable");
+            return failed(path, e);
         }
     }
 
-    private static Answer unavailable(String path, String reason) {
+    private Page failed(String path, RuntimeException failure) {
+        if (failure instanceof HttpStatusCodeException response) {
+            int status = response.getStatusCode().value();
+            if (status == HttpStatus.FORBIDDEN.value() || status == HttpStatus.TOO_MANY_REQUESTS.value())
+                pausedSince = ticker.read();
+            return unknown(path, "GitHub responded " + status);
+        }
+        pausedSince = ticker.read();
+        log.debug("GitHub failure looking up {}", path, failure);
+        return unknown(path, "GitHub request unavailable");
+    }
+
+    private static Page unknown(String path, String reason) {
         log.warn("Could not look up release page {}: {}", path, reason);
-        return Answer.UNAVAILABLE;
+        return Page.UNKNOWN;
+    }
+
+    private enum Page {
+        RELEASE,
+        TAG_ONLY,
+        NONE,
+        UNKNOWN;
+
+        private Duration lifetime() {
+            return switch (this) {
+                case RELEASE -> Duration.ofNanos(Long.MAX_VALUE);
+                case TAG_ONLY -> TAG_ONLY_ANSWER;
+                case NONE, UNKNOWN -> SHARED_ANSWER;
+            };
+        }
     }
 }

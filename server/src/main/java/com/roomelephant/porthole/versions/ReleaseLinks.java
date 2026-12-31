@@ -34,8 +34,8 @@ public final class ReleaseLinks {
      *
      * @param containerLabels the container's labels, which include its image's
      * @param version the version to update to, when known
-     * @param stated reads the full version that the new image states, such as 7.1.2.11103-ls333 for 7.1.2; only asked
-     *     when {@code version} leads to no release
+     * @param stated reads the versions that the new image states, such as 7.1.2.11103-ls333 for 7.1.2, most exact
+     *     first; only asked when {@code version} leads to no release
      */
     @Nullable
     ReleaseLink find(
@@ -43,7 +43,7 @@ public final class ReleaseLinks {
             Map<String, String> containerLabels,
             Map<String, String> imageLabels,
             @Nullable String version,
-            Supplier<Optional<String>> stated) {
+            Supplier<List<String>> stated) {
         Optional<SourceRepositories.Source> source = sources.find(image, containerLabels, imageLabels);
         if (source.isEmpty()) return null;
         GitHubRepository repository = source.get().repository();
@@ -51,7 +51,7 @@ public final class ReleaseLinks {
                         tags(version, source.get().tagPrefix()).stream(),
                         Stream.of(stated)
                                 .map(Supplier::get)
-                                .flatMap(Optional::stream)
+                                .flatMap(List::stream)
                                 .filter(ReleaseLinks::canBeTag)
                                 .flatMap(full -> Stream.concat(
                                         Stream.of(full), tags(full, source.get().tagPrefix()).stream())))
@@ -59,10 +59,9 @@ public final class ReleaseLinks {
                 .iterator();
         while (tags.hasNext()) {
             String tag = tags.next();
-            ReleasePages.Answer answer = pages.find(repository, tag);
-            if (answer == ReleasePages.Answer.FOUND) return new ReleaseLink(GITHUB + repository.releasePath(tag), true);
-            // The other tags would most likely fail the same way, each after a timeout.
-            if (answer == ReleasePages.Answer.UNAVAILABLE) break;
+            // An unavailable answer doesn't end the search: another tag's release may be known from before.
+            if (pages.find(repository, tag) == ReleasePages.Answer.FOUND)
+                return new ReleaseLink(GITHUB + repository.releasePath(tag), true);
         }
         return new ReleaseLink(GITHUB + repository.releasesPath(), false);
     }
