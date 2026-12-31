@@ -4,6 +4,7 @@ import com.roomelephant.porthole.entries.EndpointChoice;
 import com.roomelephant.porthole.entries.EntryPatch;
 import com.roomelephant.porthole.entries.Icon;
 import com.roomelephant.porthole.entries.PatchField;
+import com.roomelephant.porthole.entries.UpdateBadge;
 import com.roomelephant.porthole.shared.UrlScheme;
 import java.util.Map;
 import java.util.Set;
@@ -15,7 +16,7 @@ import tools.jackson.databind.JsonNode;
 /** Reads a JSON Merge Patch body, where a missing key keeps a value and {@code null} removes it. */
 @NullMarked
 final class EntryPatchReader {
-    private static final Set<String> FIELDS = Set.of("name", "icon", "endpoint", "stack", "hidden", "showUpdateBadge");
+    private static final Set<String> FIELDS = Set.of("name", "icon", "endpoint", "stack", "hidden", "updateBadge");
     private static final String NONE = "none";
 
     private EntryPatchReader() {}
@@ -31,7 +32,7 @@ final class EntryPatchReader {
                 field(body, "endpoint", EntryPatchReader::endpoint),
                 textField(body, "stack"),
                 booleanField(body, "hidden"),
-                booleanField(body, "showUpdateBadge"));
+                field(body, "updateBadge", EntryPatchReader::updateBadge));
     }
 
     private static PatchField<String> textField(JsonNode body, String name) {
@@ -40,6 +41,10 @@ final class EntryPatchReader {
 
     private static PatchField<Boolean> booleanField(JsonNode body, String name) {
         return field(body, name, value -> bool(value, name));
+    }
+
+    private static UpdateBadge updateBadge(JsonNode value) {
+        return UpdateBadge.parse(value.isString() ? value.stringValue() : "");
     }
 
     private static Boolean bool(JsonNode value, String field) {

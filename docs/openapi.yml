@@ -97,10 +97,10 @@ paths:
       tags:
       - Entries
     patch:
-      description: "JSON Merge Patch of name, icon, endpoint, stack, hidden and showUpdateBadge.\
+      description: "JSON Merge Patch of name, icon, endpoint, stack, hidden and updateBadge.\
         \ A missing field is kept and null removes the override. A link needs a name\
         \ and a URL, and only links have a stack. Only containers have hidden and\
-        \ showUpdateBadge. endpoint is {\"id\": candidate} or \"none\" for containers,\
+        \ updateBadge. endpoint is {\"id\": candidate} or \"none\" for containers,\
         \ or {\"url\": url} for either. A container is accepted whether or not it\
         \ is currently running, if its source is configured."
       operationId: updateEntry
@@ -304,10 +304,6 @@ components:
         self:
           type: boolean
           description: Whether this is the container Porthole runs in
-        showUpdateBadge:
-          type: boolean
-          description: "Whether the user wants a badge for an update. Only affects\
-            \ the badge: version always reports the update."
         sourceId:
           type: string
         state:
@@ -318,6 +314,15 @@ components:
           type:
           - string
           - "null"
+        updateBadge:
+          type: string
+          description: "Which updates the user wants a badge for: all of them, all\
+            \ but new major versions, or none. Only affects the badge: version always\
+            \ reports every update."
+          enum:
+          - all
+          - minor
+          - none
         version:
           description: Cached version check result; null until checked
           oneOf:
@@ -454,17 +459,22 @@ components:
           - string
           - "null"
           description: "Name shown on the tile, 1–255 characters. Required for links."
-        showUpdateBadge:
-          type:
-          - boolean
-          - "null"
-          description: Whether to show a badge when the container has an update; null
-            for true. Containers only.
         stack:
           type:
           - string
           - "null"
           description: Stack the link belongs to; blank or null for none. Links only.
+        updateBadge:
+          type:
+          - string
+          - "null"
+          description: "Which updates show the badge: all of them, all but new major\
+            \ versions, or none; null for all. Containers only."
+          enum:
+          - all
+          - minor
+          - none
+          - null
     EntryResponse:
       type: object
       description: "A container or link on the dashboard, with saved overrides applied"

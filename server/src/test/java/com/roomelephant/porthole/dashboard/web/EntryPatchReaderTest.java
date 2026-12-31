@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.roomelephant.porthole.entries.EndpointChoice;
 import com.roomelephant.porthole.entries.EntryPatch;
 import com.roomelephant.porthole.entries.Icon;
+import com.roomelephant.porthole.entries.UpdateBadge;
 import com.roomelephant.porthole.shared.UrlScheme;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,7 +34,7 @@ class EntryPatchReaderTest {
     void nullMeansRemoved() {
         assertThat(
                         read(
-                                "{\"name\":null,\"icon\":null,\"endpoint\":null,\"stack\":null,\"hidden\":null,\"showUpdateBadge\":null}"))
+                                "{\"name\":null,\"icon\":null,\"endpoint\":null,\"stack\":null,\"hidden\":null,\"updateBadge\":null}"))
                 .isEqualTo(new EntryPatch(removed(), removed(), removed(), removed(), removed(), removed()));
     }
 
@@ -92,8 +93,9 @@ class EntryPatchReaderTest {
                 "{\"stack\":true}",
                 "{\"hidden\":\"yes\"}",
                 "{\"hidden\":1}",
-                "{\"showUpdateBadge\":\"no\"}",
-                "{\"showUpdateBadge\":0}"
+                "{\"updateBadge\":\"major\"}",
+                "{\"updateBadge\":true}",
+                "{\"showUpdateBadge\":false}"
             })
     void rejectsMalformedValues(String json) {
         assertThatThrownBy(() -> read(json)).isInstanceOf(IllegalArgumentException.class);
@@ -127,16 +129,22 @@ class EntryPatchReaderTest {
     }
 
     @Test
-    void readsShowUpdateBadge() {
-        assertThat(read("{\"showUpdateBadge\":true}").showUpdateBadge()).isEqualTo(set(true));
-        assertThat(read("{\"showUpdateBadge\":false}").showUpdateBadge()).isEqualTo(set(false));
+    void readsUpdateBadge() {
+        assertThat(read("{\"updateBadge\":\"all\"}").updateBadge()).isEqualTo(set(UpdateBadge.ALL));
+        assertThat(read("{\"updateBadge\":\"minor\"}").updateBadge()).isEqualTo(set(UpdateBadge.MINOR));
+        assertThat(read("{\"updateBadge\":\"none\"}").updateBadge()).isEqualTo(set(UpdateBadge.NONE));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"major\"", "true"})
+    void namesTheUpdateBadgeChoices(String value) {
+        assertThatThrownBy(() -> read("{\"updateBadge\":" + value + "}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("updateBadge must be \"all\", \"minor\", \"none\" or null");
     }
 
     @Test
     void namesTheBooleanFieldThatIsWrong() {
-        assertThatThrownBy(() -> read("{\"showUpdateBadge\":\"no\"}"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("showUpdateBadge must be true, false or null");
         assertThatThrownBy(() -> read("{\"hidden\":1}"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("hidden must be true, false or null");

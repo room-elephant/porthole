@@ -395,7 +395,7 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
                             "status",
                             "self",
                             "version",
-                            "showUpdateBadge");
+                            "updateBadge");
             assertThat(entry.path("hasWebUi").isBoolean()).isTrue();
             long selected = entry.path("endpoints")
                     .valueStream()

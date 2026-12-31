@@ -15,6 +15,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.roomelephant.porthole.entries.EntryRecord;
 import com.roomelephant.porthole.entries.EntryRef.ContainerRef;
+import com.roomelephant.porthole.entries.UpdateBadge;
 import com.roomelephant.porthole.fleet.ContainerKey;
 import com.roomelephant.porthole.fleet.Source;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
@@ -164,7 +165,7 @@ class DashboardChangesTest {
         logger.setLevel(Level.DEBUG);
 
         changes.onSnapshot(snapshot());
-        changes.onEntriesChanged(APP, new EntryRecord(APP, "App", null, null, null, false, true));
+        changes.onEntriesChanged(APP, new EntryRecord(APP, "App", null, null, null, false, UpdateBadge.ALL));
         changes.onEntriesChanged(APP, null);
         changes.onVersionsChanged(
                 new VersionChange.Result(new ContainerKey("lab-a", "abc"), null, VersionInfos.newer("1.0", "1.1")));
@@ -175,7 +176,7 @@ class DashboardChangesTest {
                 .containsExactly(
                         "Dashboard revision " + (START + 1) + ": walker DOWN (Waiting for first check)",
                         "Dashboard revision " + (START + 2) + ": entry container:lab-a:app saved: "
-                                + new EntryRecord(APP, "App", null, null, null, false, true),
+                                + new EntryRecord(APP, "App", null, null, null, false, UpdateBadge.ALL),
                         "Dashboard revision " + (START + 3) + ": entry container:lab-a:app deleted",
                         "Dashboard revision " + (START + 4) + ": version of lab-a/abc: null → "
                                 + VersionInfos.newer("1.0", "1.1"),

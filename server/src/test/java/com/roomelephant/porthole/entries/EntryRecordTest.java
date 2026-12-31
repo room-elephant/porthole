@@ -21,49 +21,50 @@ class EntryRecordTest {
 
     @Test
     void linkRequiresNameAndCustomEndpoint() {
-        assertThatThrownBy(() -> new EntryRecord(LINK, null, null, URL, null, false, true))
+        assertThatThrownBy(() -> new EntryRecord(LINK, null, null, URL, null, false, UpdateBadge.ALL))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link needs a name");
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, null, null, false, true))
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, null, null, false, UpdateBadge.ALL))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link needs a URL");
         Discovered discovered = new Discovered("traefik:x");
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, discovered, null, false, true))
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, discovered, null, false, UpdateBadge.ALL))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link's endpoint must be a URL");
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, EndpointChoice.NONE, null, false, true))
+        assertThatThrownBy(
+                        () -> new EntryRecord(LINK, "Router", null, EndpointChoice.NONE, null, false, UpdateBadge.ALL))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A link's endpoint must be a URL");
     }
 
     @Test
     void containerRejectsStack() {
-        assertThatThrownBy(() -> new EntryRecord(CONTAINER, null, null, null, "base", false, true))
+        assertThatThrownBy(() -> new EntryRecord(CONTAINER, null, null, null, "base", false, UpdateBadge.ALL))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Containers take their stack from Docker Compose");
     }
 
     @Test
     void trimsNameAndStackAndBlankStackIsNull() {
-        EntryRecord link = new EntryRecord(LINK, "  Router ", null, URL, " base ", false, true);
+        EntryRecord link = new EntryRecord(LINK, "  Router ", null, URL, " base ", false, UpdateBadge.ALL);
 
         assertThat(link.name()).isEqualTo("Router");
         assertThat(link.stack()).isEqualTo("base");
-        assertThat(new EntryRecord(LINK, "Router", null, URL, "   ", false, true).stack())
+        assertThat(new EntryRecord(LINK, "Router", null, URL, "   ", false, UpdateBadge.ALL).stack())
                 .isNull();
     }
 
     @Test
     void rejectsNameOver255AndBlankName() {
-        assertThatCode(() -> new EntryRecord(LINK, "a".repeat(255), null, URL, null, false, true))
+        assertThatCode(() -> new EntryRecord(LINK, "a".repeat(255), null, URL, null, false, UpdateBadge.ALL))
                 .doesNotThrowAnyException();
-        assertThatThrownBy(() -> new EntryRecord(LINK, TOO_LONG, null, URL, null, false, true))
+        assertThatThrownBy(() -> new EntryRecord(LINK, TOO_LONG, null, URL, null, false, UpdateBadge.ALL))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("name must be at most 255 characters");
-        assertThatThrownBy(() -> new EntryRecord(CONTAINER, "  ", null, null, null, false, true))
+        assertThatThrownBy(() -> new EntryRecord(CONTAINER, "  ", null, null, null, false, UpdateBadge.ALL))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("name must not be blank");
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, URL, TOO_LONG, false, true))
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, URL, TOO_LONG, false, UpdateBadge.ALL))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("stack must be at most 255 characters");
     }
@@ -71,13 +72,14 @@ class EntryRecordTest {
     @Test
     void emptyContainerRecordIsEmpty() {
         assertThat(EntryRecord.container(CONTAINER).isEmpty()).isTrue();
-        assertThat(new EntryRecord(CONTAINER, "x", null, null, null, false, true).isEmpty())
+        assertThat(new EntryRecord(CONTAINER, "x", null, null, null, false, UpdateBadge.ALL).isEmpty())
                 .isFalse();
-        assertThat(new EntryRecord(CONTAINER, null, new Library("coredns"), null, null, false, true).isEmpty())
+        assertThat(new EntryRecord(CONTAINER, null, new Library("coredns"), null, null, false, UpdateBadge.ALL)
+                        .isEmpty())
                 .isFalse();
-        assertThat(new EntryRecord(CONTAINER, null, null, EndpointChoice.NONE, null, false, true).isEmpty())
+        assertThat(new EntryRecord(CONTAINER, null, null, EndpointChoice.NONE, null, false, UpdateBadge.ALL).isEmpty())
                 .isFalse();
-        assertThat(new EntryRecord(LINK, "Router", null, URL, null, false, true).isEmpty())
+        assertThat(new EntryRecord(LINK, "Router", null, URL, null, false, UpdateBadge.ALL).isEmpty())
                 .isFalse();
     }
 
@@ -108,26 +110,26 @@ class EntryRecordTest {
 
     @Test
     void hiddenAloneIsNotEmpty() {
-        assertThat(new EntryRecord(CONTAINER, null, null, null, null, true, true).isEmpty())
+        assertThat(new EntryRecord(CONTAINER, null, null, null, null, true, UpdateBadge.ALL).isEmpty())
                 .isFalse();
     }
 
     @Test
     void linkCannotBeHidden() {
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, URL, null, true, true))
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, URL, null, true, UpdateBadge.ALL))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Links can't be hidden");
     }
 
     @Test
     void badgeOffAloneIsNotEmpty() {
-        assertThat(new EntryRecord(CONTAINER, null, null, null, null, false, false).isEmpty())
+        assertThat(new EntryRecord(CONTAINER, null, null, null, null, false, UpdateBadge.NONE).isEmpty())
                 .isFalse();
     }
 
     @Test
     void linkHasNoUpdateBadge() {
-        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, URL, null, false, false))
+        assertThatThrownBy(() -> new EntryRecord(LINK, "Router", null, URL, null, false, UpdateBadge.NONE))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Links have no update badge");
     }

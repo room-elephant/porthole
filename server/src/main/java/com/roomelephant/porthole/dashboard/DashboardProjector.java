@@ -11,6 +11,7 @@ import com.roomelephant.porthole.entries.EntryRef.ContainerRef;
 import com.roomelephant.porthole.entries.EntryRef.LinkRef;
 import com.roomelephant.porthole.entries.EntryState;
 import com.roomelephant.porthole.entries.Icon;
+import com.roomelephant.porthole.entries.UpdateBadge;
 import com.roomelephant.porthole.fleet.ContainerKey;
 import com.roomelephant.porthole.fleet.ContainerSnapshot;
 import com.roomelephant.porthole.fleet.SelfContainer;
@@ -114,7 +115,7 @@ public class DashboardProjector {
                 container.status(),
                 isSelf,
                 versions.find(new ContainerKey(source.id(), id)),
-                saved == null || saved.showUpdateBadge());
+                saved == null ? UpdateBadge.ALL : saved.updateBadge());
         IconSource icon = savedIcon != null
                 ? iconSource(savedIcon)
                 : isSelf ? new IconSource.Self() : new IconSource.Library(icons.nameFor(container.image()));

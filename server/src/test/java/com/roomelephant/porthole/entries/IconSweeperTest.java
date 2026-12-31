@@ -45,7 +45,13 @@ class IconSweeperTest {
         EntryService entries = mock(EntryService.class);
         when(entries.state())
                 .thenReturn(EntryState.EMPTY.with(new EntryRecord(
-                        new ContainerRef("walker", "app"), null, new Upload(referenced), null, null, false, true)));
+                        new ContainerRef("walker", "app"),
+                        null,
+                        new Upload(referenced),
+                        null,
+                        null,
+                        false,
+                        UpdateBadge.ALL)));
         clock.advance(Duration.ofHours(2));
 
         new IconSweeper(entries, icons, PROPERTIES, clock).sweep();

@@ -14,6 +14,7 @@ import com.roomelephant.porthole.dashboard.DashboardService;
 import com.roomelephant.porthole.dashboard.IconSource;
 import com.roomelephant.porthole.dashboard.ResolvedEndpoint;
 import com.roomelephant.porthole.entries.EntryRef.ContainerRef;
+import com.roomelephant.porthole.entries.UpdateBadge;
 import com.roomelephant.porthole.fleet.Source;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
 import com.roomelephant.porthole.shared.UrlScheme;
@@ -218,7 +219,7 @@ class DashboardControllerTest {
                 facts.status(),
                 facts.self(),
                 facts.version(),
-                false);
+                UpdateBadge.NONE);
         serve(new DashboardEntry(
                 sonarr.ref(),
                 sonarr.name(),
@@ -231,7 +232,7 @@ class DashboardControllerTest {
                 badgeOff));
 
         mockMvc.perform(get("/api/dashboard"))
-                .andExpect(jsonPath("$.entries[0].container.showUpdateBadge").value(false))
+                .andExpect(jsonPath("$.entries[0].container.updateBadge").value("none"))
                 .andExpect(jsonPath("$.entries[0].container.version.updates[0].kind")
                         .value("NEWER_VERSION"));
     }

@@ -1,5 +1,6 @@
 package com.roomelephant.porthole.dashboard;
 
+import com.roomelephant.porthole.entries.UpdateBadge;
 import com.roomelephant.porthole.versions.VersionInfo;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -7,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * @param name the Docker container name
  * @param defaultName the name shown when the user saved none, after Compose prefixes and collisions
- * @param showUpdateBadge whether the user wants a badge for an update; {@code version} reports it either way
+ * @param updateBadge which updates the user wants a badge for; {@code version} reports them all either way
  */
 @NullMarked
 public record ContainerFacts(
@@ -19,4 +20,4 @@ public record ContainerFacts(
         @Nullable String status,
         boolean self,
         @Nullable VersionInfo version,
-        boolean showUpdateBadge) {}
+        UpdateBadge updateBadge) {}
