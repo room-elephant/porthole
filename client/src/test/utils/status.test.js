@@ -31,14 +31,22 @@ describe('containerStatus', () => {
 });
 
 describe('updateShown', () => {
-  const update = { currentVersion: '1.0', checked: true, updates: [{ kind: 'NEWER_VERSION', version: '1.1' }] };
   it.each([
-    [{ version: update, showUpdateBadge: true }, true],
-    [{ version: update, showUpdateBadge: false }, false],
-    [{ version: { ...update, updates: [] }, showUpdateBadge: true }, false],
-    [{ version: null, showUpdateBadge: true }, false],
-  ])('for %o is %s', (o, expected) => {
-    expect(updateShown(c(o))).toBe(expected);
+    // updates, then whether the badge shows for all, only minor and none
+    [['NEWER_VERSION'], true, true, false],
+    [['REBUILT'], true, true, false],
+    [['CHANGED'], true, true, false],
+    [['NEW_MAJOR_VERSION'], true, false, false],
+    [['NEWER_VERSION', 'NEW_MAJOR_VERSION'], true, true, false],
+    [[], false, false, false],
+  ])('for %o is %s with all, %s with only minor, %s with none', (kinds, all, minor, none) => {
+    const version = { currentVersion: '1.0', checked: true, updates: kinds.map(kind => ({ kind })) };
+    const shown = updateBadge => updateShown(c({ version, updateBadge }));
+    expect([shown('all'), shown('minor'), shown('none')]).toEqual([all, minor, none]);
+  });
+
+  it('is false before the first check', () => {
+    expect(updateShown(c({ version: null, updateBadge: 'all' }))).toBe(false);
   });
 });
 

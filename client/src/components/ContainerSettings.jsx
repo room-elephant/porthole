@@ -5,6 +5,8 @@ import ContainerIcon from './ContainerIcon';
 import IconPicker from './IconPicker';
 import EditableTitle from './EditableTitle';
 import ProtocolSwitch from './ProtocolSwitch';
+import SaveErrors from './SaveErrors';
+import UpdateBadgePicker from './UpdateBadgePicker';
 import UrlField from './UrlField';
 import UpdatedNotice from './UpdatedNotice';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
@@ -376,8 +378,7 @@ function SavedToggle({ label, help, checked, onChange, saving, className = '' })
                     onChange={event => onChange(event.target.checked)} />
                 <span className="toggle-slider" aria-hidden="true"></span>
             </div>
-            {saving.saveError && <p role="alert" className="selection-error">Could not save: {saving.saveError.message}</p>}
-            {saving.refreshError && <p role="alert" className="selection-error">Saved, but containers could not be refreshed. Reload to see the change.</p>}
+            <SaveErrors saving={saving} />
         </>
     );
 }
@@ -467,8 +468,7 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
             <div className="settings-section">
                 <h3 className="settings-heading">Image</h3>
                 <ImageCard container={container} />
-                <SavedToggle label="Show update badge" help="Applies to every browser. The new version is still listed here."
-                    checked={container.showUpdateBadge} onChange={updateBadge.setShown} saving={updateBadge} />
+                <UpdateBadgePicker current={container.updateBadge} updateBadge={updateBadge} />
             </div>
             <div className="settings-divider" />
 

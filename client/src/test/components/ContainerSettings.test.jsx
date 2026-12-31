@@ -17,7 +17,7 @@ describe('ContainerSettings', () => {
     selectedEndpointId: 'published-port:80',
     onClose: vi.fn(),
     onSelectEndpoint: vi.fn(),
-    updateBadge: { setShown: vi.fn(), isSaving: false, saveError: null, refreshError: null },
+    updateBadge: { choose: vi.fn(), isSaving: false, saveError: null, refreshError: null },
     icon: {
       selectIcon: vi.fn(),
       uploadIcon: vi.fn(),
@@ -107,32 +107,36 @@ describe('ContainerSettings', () => {
     expect(onSelectEndpoint).toHaveBeenCalledWith({ id: 'none', source: 'none' });
   });
 
-  it('should render version updates toggle', () => {
+  const badgeChoices = () => screen.getByRole('group', { name: 'Update badge' });
+  const pressed = () => within(badgeChoices()).getAllByRole('button', { pressed: true }).map(button => button.textContent);
+
+  it('offers which updates show the badge', () => {
     render(<ContainerSettings {...defaultProps} />);
 
-    const toggle = screen.getByRole('checkbox', { name: 'Show update badge' });
-    expect(toggle).toHaveAccessibleName('Show update badge');
-    expect(toggle).toHaveAccessibleDescription('Applies to every browser. The new version is still listed here.');
+    expect(within(badgeChoices()).getAllByRole('button').map(button => button.textContent)).toEqual(['All', 'Only minor', 'None']);
+    expect(badgeChoices()).toHaveAccessibleDescription(
+      'Only minor includes patches and rebuilds, and leaves out new major versions. Every update is still listed here.');
   });
 
-  it('reflects the saved badge setting and asks to change it', () => {
-    const view = render(<ContainerSettings {...defaultProps} />);
-    const toggle = screen.getByRole('checkbox', { name: 'Show update badge' });
-    expect(toggle).toBeChecked();
-    fireEvent.click(toggle);
-    expect(defaultProps.updateBadge.setShown).toHaveBeenLastCalledWith(false);
-
-    view.rerender(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, showUpdateBadge: false }} />);
-    expect(toggle).not.toBeChecked();
-    fireEvent.click(toggle);
-    expect(defaultProps.updateBadge.setShown).toHaveBeenLastCalledWith(true);
+  it.each([['all', 'All'], ['minor', 'Only minor'], ['none', 'None']])('marks the saved choice %s', (updateBadge, label) => {
+    render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, updateBadge }} />);
+    expect(pressed()).toEqual([label]);
   });
 
-  it('marks the badge toggle busy while saving, without disabling it', () => {
+  it('asks to change the badge only for another choice', () => {
+    render(<ContainerSettings {...defaultProps} />);
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(defaultProps.updateBadge.choose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Only minor' }));
+    expect(defaultProps.updateBadge.choose).toHaveBeenLastCalledWith('minor');
+    // Confirmed by the server before it shows.
+    expect(pressed()).toEqual(['All']);
+  });
+
+  it('marks the badge choices busy while saving, without disabling them', () => {
     render(<ContainerSettings {...defaultProps} updateBadge={{ ...defaultProps.updateBadge, isSaving: true }} />);
-    const toggle = screen.getByRole('checkbox', { name: 'Show update badge' });
-    expect(toggle).toHaveAttribute('aria-busy', 'true');
-    expect(toggle).toBeEnabled();
+    expect(badgeChoices()).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name: 'None' })).toBeEnabled();
   });
 
   it.each([
@@ -141,6 +145,13 @@ describe('ContainerSettings', () => {
   ])('shows a badge %s', (kind, message) => {
     render(<ContainerSettings {...defaultProps} updateBadge={{ ...defaultProps.updateBadge, [kind]: new Error('Disk full') }} />);
     expect(screen.getByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('lists a new major version whatever the badge shows', () => {
+    const version = createVersion('17.2', { kind: 'NEW_MAJOR_VERSION', version: '19.0' });
+    render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, version, updateBadge: 'minor' }} />);
+    expect(screen.getByText('New major version')).toBeInTheDocument();
+    expect(screen.getByText('19.0')).toBeInTheDocument();
   });
 
   it('should call onClose when modal is closed', () => {

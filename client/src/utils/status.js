@@ -46,5 +46,11 @@ export const statusDetail = (container, status) => {
   };
 };
 
-/** Whether the update badge shows: there is an update and the user didn't turn the badge off. */
-export const updateShown = container => container.showUpdateBadge && (container.version?.updates.length ?? 0) > 0;
+const BADGE_SHOWS = {
+  all: () => true,
+  minor: update => update.kind !== 'NEW_MAJOR_VERSION',
+  none: () => false,
+};
+
+/** Whether the update badge shows: there is an update of the kinds that the user wants it for. */
+export const updateShown = container => (container.version?.updates ?? []).some(BADGE_SHOWS[container.updateBadge]);

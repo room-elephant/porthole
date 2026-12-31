@@ -63,8 +63,8 @@ export const renameEntry = ({ entryId, name }) => patchEntry(entryId, { name });
 /** Hides a container from everyone's dashboard, or shows it again. */
 export const setEntryHidden = ({ entryId, hidden }) => patchEntry(entryId, { hidden });
 
-/** Turns a container's update badge on or off in every browser. */
-export const setEntryShowUpdateBadge = ({ entryId, showUpdateBadge }) => patchEntry(entryId, { showUpdateBadge });
+/** Chooses which updates show a container's badge in every browser: all, minor or none. */
+export const setEntryUpdateBadge = ({ entryId, updateBadge }) => patchEntry(entryId, { updateBadge });
 
 export const selectEntryIcon = ({ entryId, name }) => patchEntry(entryId, { icon: { library: name } });
 

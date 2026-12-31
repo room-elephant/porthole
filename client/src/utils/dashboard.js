@@ -22,7 +22,7 @@ export const toContainerView = (entry) => ({
   version: entry.container.version,
   self: entry.container.self,
   hidden: entry.hidden,
-  showUpdateBadge: entry.container.showUpdateBadge,
+  updateBadge: entry.container.updateBadge,
 });
 
 /** A link entry in the shape the link tile and its settings read. */

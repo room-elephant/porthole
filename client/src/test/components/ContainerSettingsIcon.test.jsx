@@ -39,7 +39,7 @@ const props = (overrides = {}) => ({
   selectedEndpointId: 'published-port:80',
   onClose: vi.fn(),
   onSelectEndpoint: vi.fn(),
-  updateBadge: { setShown: vi.fn(), isSaving: false, saveError: null, refreshError: null },
+  updateBadge: { choose: vi.fn(), isSaving: false, saveError: null, refreshError: null },
   hiding: { setHidden: vi.fn(), isSaving: false, saveError: null, refreshError: null },
   icon: iconActions(),
   name: { rename: vi.fn(), clearError: vi.fn(), isSaving: false, saveError: null, refreshError: null },

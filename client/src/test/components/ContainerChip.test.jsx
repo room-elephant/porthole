@@ -54,7 +54,7 @@ describe('ContainerChip', () => {
     });
 
     it('shows no badge when the user turned it off', () => {
-      renderWithQuery(<ContainerChip container={headless({ version, showUpdateBadge: false })} />);
+      renderWithQuery(<ContainerChip container={headless({ version, updateBadge: 'none' })} />);
       const chip = screen.getByRole('button', { name: 'Test Container settings' });
       expect(chip.querySelector('.chip-update-badge')).toBeNull();
     });

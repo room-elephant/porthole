@@ -5,8 +5,8 @@ import userEvent from '@testing-library/user-event';
 import ContainerTile from '../../components/ContainerTile';
 import { createMockContainer, publishedEndpoint, renderCardWithSettings, inventoryWithSelection, createVersion } from '../testUtils';
 
-import { selectContainerEndpoint, setEntryShowUpdateBadge } from '../../api';
-vi.mock('../../api', () => ({ selectContainerEndpoint: vi.fn(), setEntryShowUpdateBadge: vi.fn() }));
+import { selectContainerEndpoint, setEntryUpdateBadge } from '../../api';
+vi.mock('../../api', () => ({ selectContainerEndpoint: vi.fn(), setEntryUpdateBadge: vi.fn() }));
 
 let savedSelections;
 let savedBadge;
@@ -38,7 +38,7 @@ describe('ContainerTile', () => {
     localStorage.clear();
     savedSelections = [];
     savedBadge = {};
-    setEntryShowUpdateBadge.mockImplementation(async ({ showUpdateBadge }) => { savedBadge = { showUpdateBadge }; });
+    setEntryUpdateBadge.mockImplementation(async ({ updateBadge }) => { savedBadge = { updateBadge }; });
     selectContainerEndpoint.mockImplementation(async request => { savedSelections.push(request); });
   });
 
@@ -286,8 +286,8 @@ describe('ContainerTile', () => {
       renderLiveTile(createMockContainer({ endpoints: [], hasEndpoints: false }));
       expect(screen.queryByRole('link')).not.toBeInTheDocument();
       fireEvent.click(screen.getAllByRole('button', { name: settingsName })[0]);
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
-      await waitFor(() => expect(setEntryShowUpdateBadge).toHaveBeenCalledWith({ entryId: 'container:local:test-container', showUpdateBadge: false }));
+      fireEvent.click(screen.getByRole('button', { name: 'None' }));
+      await waitFor(() => expect(setEntryUpdateBadge).toHaveBeenCalledWith({ entryId: 'container:local:test-container', updateBadge: 'none' }));
     });
   });
 
@@ -327,7 +327,7 @@ describe('ContainerTile', () => {
       const container = createMockContainer({ version: update });
       const view = renderWithQuery(<ContainerTile container={container} />);
       expect(screen.getByTitle('Update available')).toBeInTheDocument();
-      view.rerender(<ContainerTile container={{ ...container, showUpdateBadge: false }} />);
+      view.rerender(<ContainerTile container={{ ...container, updateBadge: 'none' }} />);
       expect(screen.queryByTitle('Update available')).not.toBeInTheDocument();
       view.rerender(<ContainerTile container={container} />);
       expect(screen.getByTitle('Update available')).toBeInTheDocument();
@@ -344,9 +344,9 @@ describe('ContainerTile', () => {
       openSettings();
       // The tile and the open dialog's icon both carry the badge.
       expect(screen.getAllByTitle('Update available')).toHaveLength(2);
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
+      fireEvent.click(screen.getByRole('button', { name: 'None' }));
       await waitFor(() => expect(screen.queryByTitle('Update available')).not.toBeInTheDocument());
-      expect(screen.getByRole('checkbox', { name: 'Show update badge' })).not.toBeChecked();
+      expect(screen.getByRole('button', { name: 'None' })).toHaveAttribute('aria-pressed', 'true');
     });
   });
 
@@ -359,8 +359,8 @@ describe('ContainerTile', () => {
       expect(screen.queryByRole('link')).not.toBeInTheDocument();
       expect(tile()).not.toHaveClass('tile--dashed');
       expect(selectContainerEndpoint).toHaveBeenCalledWith({ entryId: 'container:local:test-container', selectedEndpoint: { id: 'none', source: 'none' } });
-      await user.click(screen.getByRole('checkbox', { name: 'Show update badge' }));
-      expect(setEntryShowUpdateBadge).toHaveBeenCalledWith({ entryId: 'container:local:test-container', showUpdateBadge: false });
+      await user.click(screen.getByRole('button', { name: 'None' }));
+      expect(setEntryUpdateBadge).toHaveBeenCalledWith({ entryId: 'container:local:test-container', updateBadge: 'none' });
       await user.click(screen.getByRole('radio', { name: 'http://localhost:53/' }));
       await user.keyboard('{Escape}');
       expect(screen.getByRole('link', { name: /Test Container/ })).toHaveAttribute('href', 'http://localhost:53/');
