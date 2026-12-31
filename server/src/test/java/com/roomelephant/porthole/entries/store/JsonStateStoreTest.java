@@ -108,10 +108,10 @@ class JsonStateStoreTest {
     }
 
     @Test
-    void writesSchemaVersion1() throws IOException {
+    void writesTheSchemaVersion() throws IOException {
         store().save(EntryState.EMPTY);
 
-        assertThat(Files.readString(file())).isEqualTo("{\"schemaVersion\":1,\"entries\":[]}");
+        assertThat(Files.readString(file())).isEqualTo("{\"schemaVersion\":2,\"entries\":[]}");
     }
 
     @Test
@@ -147,9 +147,9 @@ class JsonStateStoreTest {
 
     @Test
     void failsOnSchemaVersionAboveBuild() throws IOException {
-        write("{\"schemaVersion\":2,\"entries\":[]}");
+        write("{\"schemaVersion\":3,\"entries\":[]}");
 
-        assertLoadFails().hasMessageContaining("schemaVersion 2");
+        assertLoadFails().hasMessageContaining("schemaVersion 3");
     }
 
     @ParameterizedTest
@@ -281,11 +281,13 @@ class JsonStateStoreTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"\"sometimes\"", "\"ALL\"", "false"})
+    @ValueSource(strings = {"\"sometimes\"", "\"ALL\"", "false", "null"})
     void failsOnAnUnknownUpdateBadge(String value) throws IOException {
         write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:db\",\"updateBadge\":" + value + "}]}");
 
-        assertLoadFails().hasMessageContaining("updateBadge must be");
+        assertLoadFails()
+                .hasMessageContaining("updateBadge must be \"all\", \"minor\" or \"none\"")
+                .hasMessageNotContaining("or null");
     }
 
     // Written by v0.13.0. The release notes tell users to choose again.

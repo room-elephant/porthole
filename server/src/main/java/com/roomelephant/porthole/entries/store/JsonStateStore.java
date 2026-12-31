@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
@@ -30,7 +31,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @NullMarked
 public final class JsonStateStore implements StateStore {
-    public static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 2;
 
     private static final String NONE = "none";
     private static final String SCHEME = "scheme";
@@ -104,7 +105,11 @@ public final class JsonStateStore implements StateStore {
     }
 
     private static UpdateBadge readUpdateBadge(@Nullable JsonNode badge) {
-        return badge == null ? UpdateBadge.ALL : UpdateBadge.parse(badge.isString() ? badge.stringValue() : "");
+        if (badge == null) return UpdateBadge.ALL;
+        return Optional.of(badge)
+                .filter(JsonNode::isString)
+                .flatMap(value -> UpdateBadge.tryParse(value.stringValue()))
+                .orElseThrow(() -> new IllegalArgumentException("updateBadge must be \"all\", \"minor\" or \"none\""));
     }
 
     private static @Nullable Icon readIcon(@Nullable JsonNode icon) {

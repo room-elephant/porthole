@@ -1,5 +1,7 @@
 package com.roomelephant.porthole.entries;
 
+import java.util.Arrays;
+import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 
 /** Which updates of a container show the badge. All of them are listed in its settings either way. */
@@ -21,12 +23,9 @@ public enum UpdateBadge {
         return value;
     }
 
-    public static UpdateBadge parse(String value) {
-        return switch (value) {
-            case "all" -> ALL;
-            case "minor" -> MINOR;
-            case "none" -> NONE;
-            default -> throw new IllegalArgumentException("updateBadge must be \"all\", \"minor\", \"none\" or null");
-        };
+    public static Optional<UpdateBadge> tryParse(String value) {
+        return Arrays.stream(values())
+                .filter(badge -> badge.value.equals(value))
+                .findFirst();
     }
 }

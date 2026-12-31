@@ -7,6 +7,7 @@ import com.roomelephant.porthole.entries.PatchField;
 import com.roomelephant.porthole.entries.UpdateBadge;
 import com.roomelephant.porthole.shared.UrlScheme;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import org.jspecify.annotations.NullMarked;
@@ -44,7 +45,11 @@ final class EntryPatchReader {
     }
 
     private static UpdateBadge updateBadge(JsonNode value) {
-        return UpdateBadge.parse(value.isString() ? value.stringValue() : "");
+        return Optional.of(value)
+                .filter(JsonNode::isString)
+                .flatMap(choice -> UpdateBadge.tryParse(choice.stringValue()))
+                .orElseThrow(
+                        () -> new IllegalArgumentException("updateBadge must be \"all\", \"minor\", \"none\" or null"));
     }
 
     private static Boolean bool(JsonNode value, String field) {

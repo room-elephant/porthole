@@ -293,7 +293,7 @@ Not checked: private images, other registries, images pinned by digest, and imag
 
 A container can have two updates: one that keeps your major version, the first number, and one to a higher major version, which may break something or need a migration. The settings show both.
 
-| Update | Badge appears when | In the API |
+| Update | Reported when | In the API |
 | --- | --- | --- |
 | Newer version | The registry has a higher version with the same first number as yours | `NEWER_VERSION` |
 | New major version | The registry has a version with a higher first number | `NEW_MAJOR_VERSION` |

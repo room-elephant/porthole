@@ -20,7 +20,7 @@ For a short overview, see the [Porthole page](https://roomelephant.com/projects/
 - 🎨 **Automatic Icons**: Matches images to [Dashboard Icons](https://dashboardicons.com). Choose another one, or upload your own.
 - 🚦 **Status Indicators**: Shows each container's state and health: green for running, yellow for starting, red for unhealthy, grey for stopped.
 - 🔗 **External Links**: Add your own pages, like a router or a NAS, next to your containers.
-- ⚙️ **Per-Container Settings**: Rename a container, choose what its tile opens, turn off its update badge, or hide it. Settings are saved on the server and shared by every browser.
+- ⚙️ **Per-Container Settings**: Rename a container, choose what its tile opens, choose which updates show its badge, or hide it. Settings are saved on the server and shared by every browser.
 - 🐳 **Docker Native**: Runs as a single, lightweight container for `amd64` and `arm64`.
 
 ## Quick Start
