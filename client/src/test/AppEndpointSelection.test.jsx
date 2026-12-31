@@ -78,26 +78,73 @@ describe('App protocol switch', () => {
     fetchDashboard.mockReset();
     fetchDashboard.mockResolvedValueOnce(before).mockResolvedValue(after);
     selectContainerEndpoint.mockReset();
-    selectContainerEndpoint.mockResolvedValue(undefined);
+    renameEntry.mockReset();
     renderWithQuery(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Test Container settings' }));
   };
 
-  it('opens the switched URL from the tile and keeps focus on the switch', async () => {
+  /** Holds the next save open and takes focus away, as a browser does when the list is disabled for the save. */
+  const holdSave = () => {
+    let finish;
+    selectContainerEndpoint.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    return {
+      loseFocus: async () => {
+        await waitFor(() => expect(document.querySelector('.endpoint-selection')).toBeDisabled());
+        act(() => document.activeElement.blur());
+      },
+      finish: () => act(async () => finish()),
+    };
+  };
+  const https = () => screen.getByRole('button', { name: 'https' });
+  const httpsPort = port(9443, true, 'https://localhost:9443/');
+
+  it('opens the switched URL from the tile and returns focus to the switch', async () => {
     const user = userEvent.setup();
-    await openWith(ports(port(9443, true)), ports(port(9443, true, 'https://localhost:9443/')));
-    await user.click(screen.getByRole('button', { name: 'https' }));
+    await openWith(ports(port(9443, true)), ports(httpsPort));
+    const save = holdSave();
+    await user.click(https());
+    await save.loseFocus();
+    await save.finish();
     await waitFor(() => expect(document.querySelector('.tile-main')).toHaveAttribute('href', 'https://localhost:9443/'));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'https' })).toHaveFocus());
-    expect(screen.getByRole('button', { name: 'https' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(https()).toHaveFocus());
+    expect(https()).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('keeps focus on a port selected in the list', async () => {
+  it('returns focus to a port selected in the list', async () => {
     const user = userEvent.setup();
     await openWith(ports(port(8080, true), port(9443, false)), ports(port(8080, false), port(9443, true)));
+    const save = holdSave();
     await user.click(screen.getByRole('radio', { name: 'http://localhost:9443/' }));
+    await save.loseFocus();
+    await save.finish();
     await waitFor(() => expect(screen.getByRole('radio', { name: 'http://localhost:9443/' })).toBeChecked());
     await waitFor(() => expect(screen.getByRole('radio', { name: 'http://localhost:9443/' })).toHaveFocus());
+  });
+
+  it('returns focus to the switch when it closed the custom URL panel', async () => {
+    const user = userEvent.setup();
+    await openWith(ports(port(9443, true)), ports(httpsPort));
+    const save = holdSave();
+    await user.click(screen.getByRole('button', { name: 'Add custom URL' }));
+    await user.click(https());
+    await save.loseFocus();
+    await save.finish();
+    await waitFor(() => expect(https()).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(https()).toHaveFocus());
+  });
+
+  it('leaves focus alone when the user started renaming during the save', async () => {
+    const user = userEvent.setup();
+    await openWith(ports(port(9443, true)), ports(httpsPort));
+    const save = holdSave();
+    await user.click(https());
+    await save.loseFocus();
+    await user.click(screen.getByRole('button', { name: 'Rename Test Container' }));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Port');
+    await save.finish();
+    await waitFor(() => expect(https()).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+    expect(renameEntry).not.toHaveBeenCalled();
   });
 });
 

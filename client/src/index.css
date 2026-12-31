@@ -902,7 +902,13 @@ input:checked + .toggle-slider::before {
 .endpoint-option--port {
   flex-wrap: wrap;
   row-gap: 4px;
-  cursor: default;
+  position: relative;
+}
+
+.endpoint-option--port > input,
+.endpoint-option--port > .protocol-switch {
+  position: relative;
+  z-index: 1;
 }
 
 .endpoint-port-label {
@@ -913,6 +919,13 @@ input:checked + .toggle-slider::before {
   align-items: center;
   gap: 12px;
   cursor: pointer;
+}
+
+/* Clicking anywhere in the row selects it, as in the rows that are one label. */
+.endpoint-port-label::before {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 .segmented.protocol-switch {
@@ -2103,6 +2116,11 @@ input:checked + .toggle-slider::before {
 
   .segmented button {
     flex: 1;
+  }
+
+  .segmented.protocol-switch button {
+    min-height: 44px;
+    padding: 0 14px;
   }
 }
 

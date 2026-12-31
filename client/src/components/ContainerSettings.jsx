@@ -150,13 +150,23 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
     const radioRef = useRef(null);
     const addRef = useRef(null);
     const focusTarget = useRef(null);
+    const fieldsetRef = useRef(null);
+    // The control a save disabled, which gets focus back once that save has settled.
+    const savingControl = useRef(null);
     // The panel's controls unmount, and are disabled during a save, so focus moves
     // once the target control exists and the save has settled.
     useEffect(() => {
+        if (isSaving && savingControl.current) {
+            focusTarget.current = savingControl;
+            return;
+        }
         const target = focusTarget.current?.current;
         if (!target || editing || isSaving) return;
         focusTarget.current = null;
-        target.focus();
+        savingControl.current = null;
+        // Not if the user moved on during the save: that would end what they are typing elsewhere.
+        const active = document.activeElement;
+        if (!active || active === document.body || fieldsetRef.current.contains(active)) target.focus();
     });
 
     const endpoints = groupEndpointsBySource(container.endpoints.filter(endpoint => endpoint.source !== 'custom')).flatMap(group => group.endpoints);
@@ -167,12 +177,14 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
         setSubmittedUrl(null);
     };
     const select = (selection, target = null) => {
-        focusTarget.current = target && { current: target };
+        focusTarget.current = null;
+        savingControl.current = target;
         closePanel();
         onSelectEndpoint(selection);
     };
     const save = url => {
         focusTarget.current = radioRef;
+        savingControl.current = null;
         if (url === serverUrl) {
             closePanel();
             return;
@@ -197,7 +209,7 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
     );
 
     return (
-        <fieldset className="settings-section endpoint-selection" disabled={isSaving} aria-busy={isSaving}>
+        <fieldset ref={fieldsetRef} className="settings-section endpoint-selection" disabled={isSaving} aria-busy={isSaving}>
             <legend className="settings-heading">Tile opens</legend>
             {endpoints.map(endpoint => endpoint.suggestedScheme ? (
                 <PortOption key={endpoint.id} endpoint={endpoint} selectionName={selectionName}
