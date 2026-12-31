@@ -90,6 +90,18 @@ class MultipleDockerSourcesIT {
                 http.get().uri(app.baseUrl() + DashboardView.PATH).retrieve().body(String.class));
     }
 
+    /**
+     * Porthole checks versions by itself when it starts, and a check requested meanwhile joins that one instead of
+     * reading the registry again. Tests that change the registry's replies must let it finish first.
+     */
+    private void awaitStartupVersionCheck() {
+        await().atMost(Duration.ofSeconds(20))
+                .untilAsserted(() -> assertThat(inventory().containers())
+                        .extracting(ContainerView::version)
+                        .hasSize(2)
+                        .doesNotContainNull());
+    }
+
     @AfterEach
     void stop(org.junit.jupiter.api.TestInfo info) throws Exception {
         if (app != null && app.isRunning())
@@ -134,6 +146,7 @@ class MultipleDockerSourcesIT {
     void aMovedTagSaysWhatIsBehindIt(String replacement, String latest, UpdateKind expected) {
         String child = "sha256:" + "c".repeat(64);
         String config = "sha256:" + "d".repeat(64);
+        awaitStartupVersionCheck();
         registry.stubFor(
                 get(urlPathEqualTo("/v2/library/nginx/tags/list")).willReturn(okJson("{\"tags\":[\"1.0\",\"2.0\"]}")));
         registry.stubFor(get(urlEqualTo("/v2/library/nginx/manifests/" + B))
