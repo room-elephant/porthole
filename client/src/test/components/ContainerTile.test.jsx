@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import ContainerTile from '../../components/ContainerTile';
-import { createMockContainer, publishedEndpoint, renderCardWithSettings, inventoryWithSelection } from '../testUtils';
+import { createMockContainer, publishedEndpoint, renderCardWithSettings, inventoryWithSelection, createVersion } from '../testUtils';
 
 import { selectContainerEndpoint, setEntryShowUpdateBadge } from '../../api';
 vi.mock('../../api', () => ({ selectContainerEndpoint: vi.fn(), setEntryShowUpdateBadge: vi.fn() }));
@@ -28,7 +28,7 @@ const renderWithQuery = (ui) => {
 
 const settingsName = 'Test Container settings';
 const openSettings = () => fireEvent.click(screen.getByRole('button', { name: settingsName }));
-const update = { currentVersion: '1.0', latestVersion: '2.0', update: 'NEWER_VERSION' };
+const update = createVersion('1.0', { version: '1.1' });
 const dot = () => document.querySelector('.status-dot');
 const tile = () => document.querySelector('.tile');
 
@@ -301,14 +301,14 @@ describe('ContainerTile', () => {
       expect(dot()).toHaveAttribute('title', 'Running');
     });
 
-    it.each([null, { currentVersion: '1.0', latestVersion: '1.0', update: null }])('shows no badge for version %s', version => {
+    it.each([null, createVersion('1.0')])('shows no badge for version %s', version => {
       renderWithQuery(<ContainerTile container={createMockContainer({ version })} />);
       expect(screen.queryByTitle('Update available')).not.toBeInTheDocument();
       expect(screen.queryByText('Update')).not.toBeInTheDocument();
     });
 
-    it.each(['NEWER_VERSION', 'REBUILT', 'CHANGED'])('shows the same badge for a %s update', kind => {
-      renderWithQuery(<ContainerTile container={createMockContainer({ version: { ...update, update: kind } })} />);
+    it.each(['NEWER_VERSION', 'NEW_MAJOR_VERSION', 'REBUILT', 'CHANGED'])('shows the same badge for a %s update', kind => {
+      renderWithQuery(<ContainerTile container={createMockContainer({ version: createVersion('1.0', { kind }) })} />);
       expect(screen.getByTitle('Update available')).toHaveClass('update-badge');
     });
 
@@ -319,7 +319,7 @@ describe('ContainerTile', () => {
       const updated = { ...container, version: update };
       view.rerender(<ContainerTile container={updated} />);
       expect(screen.getByTitle('Update available')).toBeInTheDocument();
-      view.rerender(<ContainerTile container={{ ...updated, version: { ...update, update: null } }} />);
+      view.rerender(<ContainerTile container={{ ...updated, version: createVersion('1.0') }} />);
       expect(screen.queryByTitle('Update available')).not.toBeInTheDocument();
     });
 
