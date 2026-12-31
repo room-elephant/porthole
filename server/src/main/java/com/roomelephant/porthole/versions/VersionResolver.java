@@ -92,11 +92,13 @@ public class VersionResolver {
         if (!observation.asksLatest()) return observation;
         RegistryLookup<ImageMetadata> latest = readLatest(reference, installedDigests, installed);
         // A failed read doesn't take back what an earlier one said.
-        boolean keepsPrevious = latest instanceof RegistryLookup.Unavailable<ImageMetadata>
-                && previous != null
-                && previous.latest() != null
-                && previous.belongsTo(observation.image(), Objects.requireNonNull(observation.imageId()));
-        return observation.withLatest(keepsPrevious ? previous.latest() : latest);
+        if (previous != null
+                && latest instanceof RegistryLookup.Unavailable<ImageMetadata>
+                && previous.belongsTo(observation.image(), Objects.requireNonNull(observation.imageId()))) {
+            RegistryLookup<ImageMetadata> before = previous.latest();
+            if (before != null) return observation.withLatest(before);
+        }
+        return observation.withLatest(latest);
     }
 
     private RegistryLookup<ImageMetadata> readLatest(

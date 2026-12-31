@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -20,7 +21,7 @@ public record TagShape(String tag, String before, String number, NumericVersion 
     /** Such as 17 in 17-alpine3.20. A longer number is a build or a date. */
     private static final Pattern SINGLE = Pattern.compile("v?(\\d{1,3})(?=$|-[A-Za-z])");
     /** Not right after a word, where it is another program's: Alpine's in stable-alpine3.20. */
-    private static final Pattern DOTTED = Pattern.compile("(?:(?:^)|(?<=[-_]|[A-Za-z]\\.))v?(\\d++(?:\\.\\d++)++)");
+    private static final Pattern DOTTED = Pattern.compile("(?<![^-_.])(?<![^A-Za-z]\\.)v?(\\d++(?:\\.\\d++)++)");
 
     private static final String HASH = "(?<![0-9a-z])[0-9a-f]{7,}+(?![0-9a-z])";
     private static final String ARCHITECTURE = "(?<![0-9a-z])(?:arm64v8|arm32v[567]|amd64|arm64|armv7|armhf|i386|386"
@@ -28,9 +29,10 @@ public record TagShape(String tag, String before, String number, NumericVersion 
     private static final Pattern CHANGEABLE =
             Pattern.compile("(?<hash>" + HASH + ")|(?<architecture>" + ARCHITECTURE + ")|\\d++(?:\\.\\d++)*+");
     private static final String PRE_RELEASE = "(?:alpha|beta|rc|develop|dev|nightly|snapshot|preview|pre|canary)";
-    /** LinuxServer.io's, Alpine's and Temurin's build numbers, a pre-release's, and a package's at the end: 2.4.0-1. */
-    private static final Pattern BUILD =
-            Pattern.compile("(?:-(?:ls|r|" + PRE_RELEASE + "[.-]?)|(?:^_)|(?:^-(?=\\d++$)))(\\d++)|" + HASH);
+    /** Right after the version: Temurin's build number, as in 21.0.5_11-jre, or a package's at the end: 2.4.0-1. */
+    private static final Pattern REVISION = Pattern.compile("(?:_|-(?=\\d++$))\\d++");
+    /** LinuxServer.io's and Alpine's build numbers, a pre-release's, and hashes. */
+    private static final Pattern BUILD = Pattern.compile("-(?:ls|r|" + PRE_RELEASE + "[.-]?)(\\d++)|" + HASH);
 
     private static final Pattern UNRELEASED =
             Pattern.compile("(?<![a-z])" + PRE_RELEASE + "(?![a-z])", Pattern.CASE_INSENSITIVE);
@@ -117,15 +119,23 @@ public record TagShape(String tag, String before, String number, NumericVersion 
     }
 
     private List<BigInteger> variantNumbers() {
-        return numbers(BUILD.matcher(after).replaceAll(""));
+        return numbers(BUILD.matcher(after.substring(revisionEnd())).replaceAll(""));
     }
 
     private List<BigInteger> builds() {
-        return BUILD.matcher(after)
-                .results()
-                .filter(build -> build.group(1) != null)
-                .map(build -> new BigInteger(build.group(1)))
+        int end = revisionEnd();
+        return Stream.concat(
+                        numbers(after.substring(0, end)).stream(),
+                        BUILD.matcher(after.substring(end))
+                                .results()
+                                .filter(build -> build.group(1) != null)
+                                .map(build -> new BigInteger(build.group(1))))
                 .toList();
+    }
+
+    private int revisionEnd() {
+        Matcher revision = REVISION.matcher(after);
+        return revision.lookingAt() ? revision.end() : 0;
     }
 
     private boolean hasPrefix() {
