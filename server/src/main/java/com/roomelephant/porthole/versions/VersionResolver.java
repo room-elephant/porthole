@@ -72,13 +72,21 @@ public class VersionResolver {
             observation = observation.withReplacement(metadata);
         VersionObservation result = observation;
         VersionInfo info = result.toVersionInfo();
-        return info.update() == null
-                ? result
-                : result.withReleases(releaseLinks.find(
-                        reference.get(),
-                        inspection.labels(),
-                        info.latestVersion(),
-                        () -> statedByUpdate(reference.get(), installed, matching, result, info.latestVersion())));
+        if (info.update() == null) return result;
+        ReleaseLink link = releaseLinks.find(
+                reference.get(),
+                inspection.labels(),
+                installed.labels(),
+                info.latestVersion(),
+                () -> statedByUpdate(reference.get(), installed, matching, result, info.latestVersion()));
+        // GitHub or the registry may just be unreachable, and a release that was found is hardly ever deleted.
+        boolean keepPrevious = link != null
+                && !link.exact()
+                && previous != null
+                && previous.releases() != null
+                && previous.releases().exact()
+                && result.isSameUpdateAs(previous);
+        return result.withReleases(keepPrevious ? previous.releases() : link);
     }
 
     /** The full version that the image to update to states, unless it can't be the update's. */
@@ -88,24 +96,34 @@ public class VersionResolver {
             List<String> installedDigests,
             VersionObservation observation,
             @Nullable String latest) {
-        ImageMetadata replacement = observation.replacement();
         // The same version as before names the release that is already running.
-        if (replacement != null)
-            return InstalledVersionDetector.stated(replacement.labels())
-                    .filter(version ->
-                            !Optional.of(version).equals(InstalledVersionDetector.stated(installed.labels())));
-        Optional<NumericVersion> release = NumericVersion.tryParse(latest);
-        if (release.isEmpty()) return Optional.empty();
-        ImageReference updated = new ImageReference(reference.registry(), reference.repository(), latest, null);
-        if (!(registry.readManifests(updated, installedDigests).tagged()
-                        instanceof RegistryLookup.Available<ManifestMetadata>(ManifestMetadata manifest))
-                || !(registry.readImage(updated, manifest.digest(), installed.os(), installed.architecture())
-                        instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata)))
-            return Optional.empty();
+        Optional<String> stated = observation.replacement() == null
+                ? statedByRelease(reference, installed, installedDigests, latest)
+                : observation
+                        .statedByReplacement()
+                        .filter(version ->
+                                !Optional.of(version).equals(InstalledVersionDetector.stated(installed.labels())));
+        Optional<NumericVersion> release = NumericVersion.leading(latest);
         // Images inherit labels, so another version may be the base image's.
-        return InstalledVersionDetector.stated(metadata.labels())
-                .filter(version -> NumericVersion.leading(version)
+        return stated.filter(version -> release.isEmpty()
+                || NumericVersion.leading(version)
                         .filter(number -> number.refines(release.get()))
                         .isPresent());
+    }
+
+    /** What the image tagged with the version to update to states. */
+    private Optional<String> statedByRelease(
+            ImageReference reference,
+            ImageInspection installed,
+            List<String> installedDigests,
+            @Nullable String latest) {
+        if (latest == null) return Optional.empty();
+        ImageReference updated = new ImageReference(reference.registry(), reference.repository(), latest, null);
+        if (registry.readManifests(updated, installedDigests).tagged()
+                        instanceof RegistryLookup.Available<ManifestMetadata>(ManifestMetadata manifest)
+                && registry.readImage(updated, manifest.digest(), installed.os(), installed.architecture())
+                        instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata))
+            return InstalledVersionDetector.stated(metadata.labels());
+        return Optional.empty();
     }
 }

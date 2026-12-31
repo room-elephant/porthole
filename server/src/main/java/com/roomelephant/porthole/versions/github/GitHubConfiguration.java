@@ -19,7 +19,7 @@ public class GitHubConfiguration {
 
     @Bean
     public GitHubReleasePages gitHubReleasePages(GitHubProperties properties) {
-        return new GitHubReleasePages(httpClient(), properties.url(), Ticker.systemTicker());
+        return new GitHubReleasePages(httpClient(), properties.url(), properties.apiUrl(), Ticker.systemTicker());
     }
 
     // Not a bean: the registry clients expect theirs to be the only one, and it must not follow redirects.

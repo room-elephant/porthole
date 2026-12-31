@@ -70,6 +70,33 @@ public record VersionObservation(
         return Optional.of(tagged.digest());
     }
 
+    /**
+     * The full version that the image behind the tag states in its label. Empty when it may be the base image's: it
+     * must agree with a numeric tag, and behind any other tag the repository must have a tag for it.
+     */
+    Optional<String> statedByReplacement() {
+        Optional<ImageReference> reference = checkedReference();
+        if (reference.isEmpty() || replacement == null) return Optional.empty();
+        Optional<NumericVersion> tagged =
+                NumericVersion.tryParse(reference.get().lookupTag());
+        return InstalledVersionDetector.stated(replacement.labels())
+                .filter(version -> NumericVersion.leading(version)
+                        .filter(number -> tagged.map(number::refines)
+                                .orElseGet(() -> catalogue != null && catalogue.mentions(number)))
+                        .isPresent());
+    }
+
+    /** Whether both checks found the same update, so that a link found by one is right for the other. */
+    boolean isSameUpdateAs(VersionObservation other) {
+        VersionInfo mine = toVersionInfo();
+        VersionInfo theirs = other.toVersionInfo();
+        return Objects.equals(image, other.image)
+                && Objects.equals(imageId, other.imageId)
+                && mine.update() == theirs.update()
+                && Objects.equals(mine.latestVersion(), theirs.latestVersion())
+                && Objects.equals(replacement, other.replacement);
+    }
+
     public VersionInfo toVersionInfo() {
         Optional<ImageReference> reference = checkedReference();
         if (reference.isEmpty()) return new VersionInfo(currentVersion, null, null, null);

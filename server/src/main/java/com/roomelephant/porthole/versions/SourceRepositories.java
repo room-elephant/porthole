@@ -9,8 +9,7 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.NullMarked;
 
 /**
- * Knows which GitHub repository an image comes from: the one its label names, else the built-in one for that exact
- * image.
+ * Knows which GitHub repository an image comes from, from its label or the built-in list, which matches the exact image.
  */
 @NullMarked
 public final class SourceRepositories {
@@ -41,9 +40,17 @@ public final class SourceRepositories {
                 Optional.ofNullable(entry.group(3)).orElse(""));
     }
 
-    Optional<Source> find(ImageReference image, Map<String, String> labels) {
-        return GitHubRepository.fromLabels(labels)
-                .map(repository -> new Source(repository, ""))
-                .or(() -> Optional.ofNullable(builtIn.get(image.canonicalRepository())));
+    /**
+     * Prefers a label the user set on the container, then the built-in repository, then the image's own label, which
+     * it may have inherited from its base image.
+     */
+    Optional<Source> find(ImageReference image, Map<String, String> containerLabels, Map<String, String> imageLabels) {
+        Optional<Source> known = Optional.ofNullable(builtIn.get(image.canonicalRepository()));
+        Optional<Source> labelled = GitHubRepository.fromLabels(containerLabels)
+                .map(repository -> known.filter(source -> source.repository().isSameAs(repository))
+                        .orElseGet(() -> new Source(repository, "")));
+        boolean setByUser =
+                !GitHubRepository.fromLabels(imageLabels).equals(GitHubRepository.fromLabels(containerLabels));
+        return setByUser ? labelled.or(() -> known) : known.or(() -> labelled);
     }
 }

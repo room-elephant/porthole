@@ -314,7 +314,7 @@ When there is an update, the container's settings show where to read what change
 - **Release notes for 1.2.0** opens the new version's release on GitHub, if Porthole finds one tagged with that version, such as `1.2.0`, `v1.2.0` or `version/1.2.0`, or with the full version in the new image's `org.opencontainers.image.version` label, such as LinuxServer.io's `4.1.5-r0-ls378`. When the version isn't known, as for some rebuilt images, the link says **Release notes for this update**.
 - **Browse all releases** opens the project's list of releases, whose top entry may not be your update. You get it when none of those tags has a release, or when Porthole can't reach GitHub.
 
-The project is the GitHub repository in the image's `org.opencontainers.image.source` label. For popular images without a usable one, such as `nginx` or `redis`, Porthole [knows the repository](../server/src/main/resources/releases.yml). Otherwise the settings say that no release notes were found. Some images name the repository that packages the app instead of the app's own: LinuxServer.io's releases say what changed in their image. To link somewhere else, or when Porthole doesn't know the project, set the label on the container:
+The project is the GitHub repository in the image's `org.opencontainers.image.source` label. For popular images without a usable one, such as `nginx` or `redis`, Porthole [knows the repository](../server/src/main/resources/releases.yml), whatever the image's own label says. Otherwise the settings say that no release notes were found. Some images name the repository that packages the app instead of the app's own: LinuxServer.io's releases say what changed in their image. Others inherit the label of the image they are built on, and link to that project. To link somewhere else, or when Porthole doesn't know the project, set the label on the container:
 
 ```yaml
 labels:
@@ -342,7 +342,7 @@ To send registry requests through a proxy that you trust, change where they go. 
 
 This changes only the address. It doesn't add support for another registry.
 
-`PORTHOLE_GITHUB_URL` (default `https://github.com`, without a `/` at the end) does the same for release page lookups. The links you open still go to `github.com`.
+`PORTHOLE_GITHUB_URL` (default `https://github.com`) and `PORTHOLE_GITHUB_APIURL` (default `https://api.github.com`) do the same for release page lookups. Neither can end with a `/`. The links you open still go to `github.com`.
 
 ## Icons
 
@@ -370,6 +370,6 @@ Useful to know behind a firewall or without internet. Porthole works without any
 | From | To | For |
 | --- | --- | --- |
 | The Porthole container | `registry-1.docker.io`, `auth.docker.io`, `ghcr.io`, and the storage hosts these redirect to | Version checks |
-| The Porthole container | `github.com` | Finding a new version's release notes. Without it, the link opens the list of releases. |
+| The Porthole container | `github.com`, `api.github.com` | Finding a new version's release notes. Without it, the link opens the list of releases. |
 | Your browser | `cdn.jsdelivr.net` | Icons and the icon library. Uploaded icons don't need it. |
 | Your browser | `fonts.googleapis.com`, `fonts.gstatic.com` | The dashboard's fonts; it falls back to your system's |

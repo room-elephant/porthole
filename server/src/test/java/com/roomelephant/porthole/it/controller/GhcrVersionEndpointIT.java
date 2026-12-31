@@ -82,6 +82,9 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         wireMockClient()
                 .stubFor(
                         head(urlEqualTo("/github/acme/app/releases/tag/v2.0.0")).willReturn(ok()));
+        wireMockClient()
+                .stubFor(get(urlEqualTo("/github-api/repos/acme/app/releases/tags/v2.0.0"))
+                        .willReturn(okJson("{}")));
         var version = fetchVersion(fixture);
         assertThat(version.currentVersion()).isEqualTo(INSTALLED);
         assertThat(version.latestVersion()).isEqualTo("2.0.0");

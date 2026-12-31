@@ -1,5 +1,6 @@
 # The GitHub repositories whose releases describe popular images that don't name one in their
-# org.opencontainers.image.source label, or name something else. A label that does name one wins.
+# org.opencontainers.image.source label, or name something else, such as their base image's. This list wins over the
+# image's own label, but not over one that the user sets on the container.
 #
 # image, as Docker names it: owner/repository [what the release tags have before the version]
 #
@@ -34,6 +35,7 @@ nginx: nginx/nginx release-
 node: nodejs/node
 nousresearch/hermes-agent: NousResearch/hermes-agent
 onlyoffice/documentserver: ONLYOFFICE/DocumentServer
+openspeedtest/latest: openspeedtest/Docker-Image
 portainer/portainer-ce: portainer/portainer
 prometheuscommunity/postgres-exporter: prometheus-community/postgres_exporter
 redis: redis/redis

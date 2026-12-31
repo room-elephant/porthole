@@ -29,7 +29,7 @@ class SourceRepositoriesTest {
         "ghcr.io/acme/tool:1.0, acme, tool, ''"
     })
     void knowsTheRepositoryOfAListedImage(String image, String owner, String name, String prefix) {
-        assertThat(sources.find(image(image), Map.of()))
+        assertThat(sources.find(image(image), Map.of(), Map.of()))
                 .contains(new SourceRepositories.Source(new GitHubRepository(owner, name), prefix));
     }
 
@@ -37,20 +37,42 @@ class SourceRepositoriesTest {
     @ParameterizedTest
     @CsvSource({"other/nginx:1.25", "ghcr.io/acme/app:1.0", "acme/tool:1.0", "app:1.0"})
     void ignoresAnImageThatOnlyLooksLikeAListedOne(String image) {
-        assertThat(sources.find(image(image), Map.of())).isEmpty();
+        assertThat(sources.find(image(image), Map.of(), Map.of())).isEmpty();
+    }
+
+    private static Map<String, String> label(String source) {
+        return Map.of("org.opencontainers.image.source", source);
+    }
+
+    // The image may have inherited its label from its base image.
+    @Test
+    void theListWinsOverTheImagesLabel() {
+        assertThat(sources.find(image("nginx:1.25"), LABELS, LABELS))
+                .contains(new SourceRepositories.Source(new GitHubRepository("nginx", "nginx"), "release-"));
     }
 
     @Test
-    void theLabelWinsOverTheList() {
-        assertThat(sources.find(image("nginx:1.25"), LABELS))
+    void aLabelSetOnTheContainerWinsOverTheList() {
+        assertThat(sources.find(image("nginx:1.25"), LABELS, label("https://github.com/acme/base")))
                 .contains(new SourceRepositories.Source(new GitHubRepository("acme", "labelled"), ""));
     }
 
     @Test
-    void theListFillsInForALabelThatNamesNoRepository() {
-        assertThat(sources.find(
-                        image("nginx:1.25"), Map.of("org.opencontainers.image.source", "https://dev.azure.com/acme")))
+    void theTagPrefixIsKeptWhenTheContainersLabelNamesTheSameRepository() {
+        assertThat(sources.find(image("nginx:1.25"), label("https://github.com/NGINX/nginx"), Map.of()))
                 .contains(new SourceRepositories.Source(new GitHubRepository("nginx", "nginx"), "release-"));
+    }
+
+    @Test
+    void theListFillsInForAContainersLabelThatNamesNoRepository() {
+        assertThat(sources.find(image("nginx:1.25"), label("https://dev.azure.com/acme"), Map.of()))
+                .contains(new SourceRepositories.Source(new GitHubRepository("nginx", "nginx"), "release-"));
+    }
+
+    @Test
+    void anImageThatIsNotListedUsesItsLabel() {
+        assertThat(sources.find(image("acme/other:1.0"), LABELS, LABELS))
+                .contains(new SourceRepositories.Source(new GitHubRepository("acme", "labelled"), ""));
     }
 
     @ParameterizedTest
@@ -63,10 +85,11 @@ class SourceRepositoriesTest {
     @CsvSource({
         "coredns/coredns:1.15.0, coredns, coredns, ''",
         "nginx:1.31.11, nginx, nginx, release-",
+        "openspeedtest/latest, openspeedtest, Docker-Image, ''",
         "ghcr.io/requarks/wiki:2, requarks, wiki, ''"
     })
     void theBuiltInListIsReadable(String image, String owner, String name, String prefix) throws IOException {
-        assertThat(new VersionsConfiguration().sourceRepositories().find(image(image), Map.of()))
+        assertThat(new VersionsConfiguration().sourceRepositories().find(image(image), Map.of(), Map.of()))
                 .contains(new SourceRepositories.Source(new GitHubRepository(owner, name), prefix));
     }
 }

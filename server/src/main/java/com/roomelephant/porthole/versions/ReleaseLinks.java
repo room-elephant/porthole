@@ -32,6 +32,7 @@ public final class ReleaseLinks {
      * Links to the update's release if GitHub has a page for it, and otherwise to the list of releases. Null when
      * the image's GitHub repository isn't known.
      *
+     * @param containerLabels the container's labels, which include its image's
      * @param version the version to update to, when known
      * @param stated reads the full version that the new image states, such as 7.1.2.11103-ls333 for 7.1.2; only asked
      *     when {@code version} leads to no release
@@ -39,10 +40,11 @@ public final class ReleaseLinks {
     @Nullable
     ReleaseLink find(
             ImageReference image,
-            Map<String, String> labels,
+            Map<String, String> containerLabels,
+            Map<String, String> imageLabels,
             @Nullable String version,
             Supplier<Optional<String>> stated) {
-        Optional<SourceRepositories.Source> source = sources.find(image, labels);
+        Optional<SourceRepositories.Source> source = sources.find(image, containerLabels, imageLabels);
         if (source.isEmpty()) return null;
         GitHubRepository repository = source.get().repository();
         Iterator<String> tags = Stream.concat(
@@ -50,7 +52,10 @@ public final class ReleaseLinks {
                         Stream.of(stated)
                                 .map(Supplier::get)
                                 .flatMap(Optional::stream)
-                                .filter(ReleaseLinks::canBeTag))
+                                .filter(ReleaseLinks::canBeTag)
+                                .flatMap(full -> Stream.concat(
+                                        Stream.of(full), tags(full, source.get().tagPrefix()).stream())))
+                .distinct()
                 .iterator();
         while (tags.hasNext()) {
             String tag = tags.next();

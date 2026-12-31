@@ -66,6 +66,7 @@ porthole:
   # Where release pages are looked up, for the link shown with an update
   github:
     url: https://github.com
+    api-url: https://api.github.com
   # Icon configuration
   dashboard:
     icons:

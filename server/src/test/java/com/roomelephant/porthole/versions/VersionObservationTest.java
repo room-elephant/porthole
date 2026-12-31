@@ -417,4 +417,77 @@ class VersionObservationTest {
         assertEquals(
                 exact, service.resolve(KEY, null).toVersionInfo().releases().exact());
     }
+
+    // A tag without a release today keeps the link that an earlier check found for the same update.
+    @Test
+    void anExactLinkSurvivesALookupThatFails() {
+        newerImageStates("2.0.0");
+        GitHubRepository repository = new GitHubRepository("acme", "app");
+        when(pages.find(repository, "v2.0")).thenReturn(ReleasePages.Answer.FOUND);
+        VersionObservation first = service.resolve(KEY, null);
+        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.UNAVAILABLE);
+
+        assertEquals(
+                new ReleaseLink("https://github.com/acme/app/releases/tag/v2.0", true),
+                service.resolve(KEY, first).toVersionInfo().releases());
+    }
+
+    @Test
+    void anExactLinkIsNotKeptForAnotherUpdate() {
+        newerImageStates("2.0.0");
+        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.FOUND);
+        VersionObservation first = service.resolve(KEY, null);
+        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.UNAVAILABLE);
+        when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("3.0"))));
+
+        assertFalse(service.resolve(KEY, first).toVersionInfo().releases().exact());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // tag, tags in the registry, the new image's label, whether it leads to a release
+        "latest, 1.5.0 1.5.1, 3.22.1, false",
+        "latest, 1.5.0 1.5.1, 1.5.1-ls2, true",
+        "1.5, 1.5, 3.22.1, false",
+        "1.5, 1.5, 1.5.1-ls2, true",
+        "1.5, 1.5, nightly, false"
+    })
+    void aChangedImagesLabelCountsOnlyWhenItIsNotTheBaseImages(String tag, String tags, String label, boolean exact) {
+        String name = "acme/app:" + tag;
+        ImageReference image = ImageReference.tryParse(name).orElseThrow();
+        when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection(name, A, List.of(), SOURCE));
+        when(docker.inspectImage("local", A))
+                .thenReturn(new ImageInspection(List.of("acme/app@" + A), "linux", "arm64", List.of(), SOURCE));
+        when(registry.listTags(image))
+                .thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of(tags.split(" ")))));
+        when(registry.readManifests(image, List.of(A))).thenReturn(manifest(true));
+        when(registry.readImage(image, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), stated(label))));
+        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.MISSING);
+        when(pages.find(new GitHubRepository("acme", "app"), label)).thenReturn(ReleasePages.Answer.FOUND);
+
+        assertEquals(
+                exact, service.resolve(KEY, null).toVersionInfo().releases().exact());
+    }
+
+    // The variable decides which version is shown, so a label with another one isn't about this update.
+    @Test
+    void aLabelThatDisagreesWithTheShownVersionIsIgnored() {
+        labelledSource();
+        when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("1.0"))));
+        when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true));
+        when(docker.inspectImage("local", A))
+                .thenReturn(new ImageInspection(
+                        List.of("nginx@" + A), "linux", "arm64", List.of("NGINX_VERSION=1.0.1"), Map.of()));
+        when(registry.readImage(IMAGE, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(
+                        new ImageMetadata(List.of("NGINX_VERSION=1.0.2"), stated("1.0.9"))));
+        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.MISSING);
+        when(pages.find(new GitHubRepository("acme", "app"), "1.0.9")).thenReturn(ReleasePages.Answer.FOUND);
+
+        VersionInfo info = service.resolve(KEY, null).toVersionInfo();
+
+        assertEquals("1.0.2", info.latestVersion());
+        assertFalse(info.releases().exact());
+    }
 }

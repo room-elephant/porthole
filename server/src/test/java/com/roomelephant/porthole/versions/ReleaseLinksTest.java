@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -32,7 +33,9 @@ class ReleaseLinksTest {
                     }
 
                     @Override
-                    public void invalidateCache() {}
+                    public void invalidateCache() {
+                        // Nothing is cached.
+                    }
                 },
                 new SourceRepositories(
                         Map.of("coredns/coredns", "coredns/coredns", "clamav/clamav", "Cisco-Talos/clamav clamav-")));
@@ -48,20 +51,20 @@ class ReleaseLinksTest {
         "4.1.5-r0-ls378, 4.1.5-r0-ls378"
     })
     void linksToTheReleaseTaggedWithTheVersion(String version, String tag) {
-        assertThat(links(tag, ReleasePages.Answer.MISSING).find(IMAGE, LABELS, version, Optional::empty))
+        assertThat(links(tag, ReleasePages.Answer.MISSING).find(IMAGE, LABELS, LABELS, version, Optional::empty))
                 .isEqualTo(new ReleaseLink("https://github.com/acme/app/releases/tag/" + tag, true));
     }
 
     @Test
     void linksToTheListWhenNoTagHasARelease() {
-        assertThat(links(null, ReleasePages.Answer.MISSING).find(IMAGE, LABELS, "1.2.0", Optional::empty))
+        assertThat(links(null, ReleasePages.Answer.MISSING).find(IMAGE, LABELS, LABELS, "1.2.0", Optional::empty))
                 .isEqualTo(LIST);
         assertThat(asked).containsExactly("1.2.0", "v1.2.0", "version/1.2.0");
     }
 
     @Test
     void stopsAskingWhenGitHubDoesNotAnswer() {
-        assertThat(links(null, ReleasePages.Answer.UNAVAILABLE).find(IMAGE, LABELS, "1.2.0", Optional::empty))
+        assertThat(links(null, ReleasePages.Answer.UNAVAILABLE).find(IMAGE, LABELS, LABELS, "1.2.0", Optional::empty))
                 .isEqualTo(LIST);
         assertThat(asked).containsExactly("1.2.0");
     }
@@ -70,14 +73,14 @@ class ReleaseLinksTest {
     @NullSource
     @ValueSource(strings = {"1.2/../../other", "1.2?x", "1.2 beta", "1.2#x"})
     void linksToTheListWithoutAskingWhenTheVersionCannotBeATag(String version) {
-        assertThat(links(null, ReleasePages.Answer.FOUND).find(IMAGE, LABELS, version, Optional::empty))
+        assertThat(links(null, ReleasePages.Answer.FOUND).find(IMAGE, LABELS, LABELS, version, Optional::empty))
                 .isEqualTo(LIST);
         assertThat(asked).isEmpty();
     }
 
     @Test
     void hasNoLinkWithoutARepository() {
-        assertThat(links(null, ReleasePages.Answer.FOUND).find(IMAGE, Map.of(), "1.2.0", Optional::empty))
+        assertThat(links(null, ReleasePages.Answer.FOUND).find(IMAGE, Map.of(), Map.of(), "1.2.0", Optional::empty))
                 .isNull();
         assertThat(asked).isEmpty();
     }
@@ -85,7 +88,7 @@ class ReleaseLinksTest {
     @Test
     void linksToTheReleaseTaggedWithTheVersionTheNewImageStates() {
         assertThat(links("1.2.0.11-ls3", ReleasePages.Answer.MISSING)
-                        .find(IMAGE, LABELS, "1.2.0", () -> Optional.of("1.2.0.11-ls3")))
+                        .find(IMAGE, LABELS, LABELS, "1.2.0", () -> Optional.of("1.2.0.11-ls3")))
                 .isEqualTo(new ReleaseLink("https://github.com/acme/app/releases/tag/1.2.0.11-ls3", true));
         assertThat(asked).containsExactly("1.2.0", "v1.2.0", "version/1.2.0", "1.2.0.11-ls3");
     }
@@ -93,23 +96,49 @@ class ReleaseLinksTest {
     @Test
     void theNewImageDecidesWhenTheVersionIsUnknown() {
         assertThat(links("1.2.0-ls3", ReleasePages.Answer.MISSING)
-                        .find(IMAGE, LABELS, null, () -> Optional.of("1.2.0-ls3")))
+                        .find(IMAGE, LABELS, LABELS, null, () -> Optional.of("1.2.0-ls3")))
                 .isEqualTo(new ReleaseLink("https://github.com/acme/app/releases/tag/1.2.0-ls3", true));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"1.2.0-ls3", "1.2.0/../../x", ""})
     void linksToTheListWhenTheNewImagesVersionHasNoRelease(String stated) {
-        assertThat(links(null, ReleasePages.Answer.MISSING).find(IMAGE, LABELS, "1.2.0", () -> Optional.of(stated)))
+        assertThat(links(null, ReleasePages.Answer.MISSING)
+                        .find(IMAGE, LABELS, LABELS, "1.2.0", () -> Optional.of(stated)))
                 .isEqualTo(LIST);
     }
 
     @ParameterizedTest
     @CsvSource({"1.2.0, MISSING", "none, UNAVAILABLE"})
     void readsTheNewImageOnlyWhenItCanHelp(String existing, ReleasePages.Answer otherwise) {
-        links(existing, otherwise).find(IMAGE, LABELS, "1.2.0", () -> {
-            throw new AssertionError("The image was read");
+        AtomicBoolean read = new AtomicBoolean();
+
+        links(existing, otherwise).find(IMAGE, LABELS, LABELS, "1.2.0", () -> {
+            read.set(true);
+            return Optional.empty();
         });
+
+        assertThat(read).isFalse();
+    }
+
+    @Test
+    void triesTheCommonTagsForTheVersionTheNewImageStates() {
+        assertThat(links("v1.26.3", ReleasePages.Answer.MISSING)
+                        .find(IMAGE, LABELS, LABELS, "1.26", () -> Optional.of("1.26.3")))
+                .isEqualTo(new ReleaseLink("https://github.com/acme/app/releases/tag/v1.26.3", true));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"clamav-1.5.5", "1.5.5"})
+    void triesTheProjectsPrefixAndTheVersionAsStated(String tag) {
+        assertThat(links(tag, ReleasePages.Answer.MISSING)
+                        .find(
+                                ImageReference.tryParse("clamav/clamav").orElseThrow(),
+                                Map.of(),
+                                Map.of(),
+                                null,
+                                () -> Optional.of("1.5.5")))
+                .isEqualTo(new ReleaseLink("https://github.com/Cisco-Talos/clamav/releases/tag/" + tag, true));
     }
 
     @ParameterizedTest
@@ -120,7 +149,12 @@ class ReleaseLinksTest {
     })
     void linksAListedImageWithoutALabel(String image, String version, String path, String tag) {
         assertThat(links(tag, ReleasePages.Answer.MISSING)
-                        .find(ImageReference.tryParse(image).orElseThrow(), Map.of(), version, Optional::empty))
+                        .find(
+                                ImageReference.tryParse(image).orElseThrow(),
+                                Map.of(),
+                                Map.of(),
+                                version,
+                                Optional::empty))
                 .isEqualTo(new ReleaseLink("https://github.com/" + path, true));
     }
 }

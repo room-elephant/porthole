@@ -137,6 +137,7 @@ public class PortholeContainer extends GenericContainer<PortholeContainer> {
                 .withEnv("PORTHOLE_REGISTRY_GHCR_REGISTRYURL", base + "/ghcr/v2/")
                 .withEnv("PORTHOLE_REGISTRY_GHCR_AUTHURL", base + "/ghcr/token?service=ghcr.io&scope=repository:")
                 .withEnv("PORTHOLE_GITHUB_URL", base + "/github")
+                .withEnv("PORTHOLE_GITHUB_APIURL", base + "/github-api")
                 .withEnv("PORTHOLE_REGISTRY_CACHE_TTL", "1ms")
                 .withEnv("PORTHOLE_REGISTRY_CACHE_VERSIONMAXSIZE", "1");
     }

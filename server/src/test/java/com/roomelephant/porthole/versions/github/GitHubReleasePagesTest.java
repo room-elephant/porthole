@@ -9,6 +9,7 @@ import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.roomelephant.porthole.versions.GitHubRepository;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 class GitHubReleasePagesTest {
     private static final GitHubRepository APP = new GitHubRepository("acme", "app");
     private static final String PAGE = "/acme/app/releases/tag/v1.2.0";
+    private static final String RELEASE = "/api/repos/acme/app/releases/tags/v1.2.0";
 
     private final WireMockServer github =
             new WireMockServer(WireMockConfiguration.options().dynamicPort());
@@ -29,7 +31,8 @@ class GitHubReleasePagesTest {
     @BeforeEach
     void start() {
         github.start();
-        pages = new GitHubReleasePages(GitHubConfiguration.httpClient(), github.baseUrl(), now::get);
+        pages = new GitHubReleasePages(
+                GitHubConfiguration.httpClient(), github.baseUrl(), github.baseUrl() + "/api", now::get);
     }
 
     @AfterEach
@@ -39,6 +42,12 @@ class GitHubReleasePagesTest {
 
     private void answers(int status) {
         github.stubFor(head(urlEqualTo(PAGE)).willReturn(aResponse().withStatus(status)));
+        release(200);
+    }
+
+    private void release(int status) {
+        github.stubFor(get(urlPathMatching("/api/repos/acme/.+/releases/tags/v1.2.0"))
+                .willReturn(aResponse().withStatus(status)));
     }
 
     @Test
@@ -74,6 +83,7 @@ class GitHubReleasePagesTest {
     @ParameterizedTest
     @ValueSource(ints = {200, 404})
     void followsARenamedRepository(int status) {
+        release(200);
         github.stubFor(head(urlEqualTo(PAGE)).willReturn(permanentRedirect("/acme/renamed/releases/tag/v1.2.0")));
         github.stubFor(head(urlEqualTo("/acme/renamed/releases/tag/v1.2.0"))
                 .willReturn(aResponse().withStatus(status)));
@@ -121,17 +131,86 @@ class GitHubReleasePagesTest {
 
         new ApplicationContextRunner()
                 .withUserConfiguration(GitHubConfiguration.class)
-                .withPropertyValues("porthole.github.url=" + github.baseUrl())
+                .withPropertyValues(
+                        "porthole.github.url=" + github.baseUrl(),
+                        "porthole.github.api-url=" + github.baseUrl() + "/api")
                 .run(context -> assertThat(
                                 context.getBean(GitHubReleasePages.class).find(APP, "v1.2.0"))
                         .isEqualTo(FOUND));
     }
 
+    // GitHub has a page for every tag, whether or not it has a release.
     @Test
-    void aBlankAddressIsRejected() {
-        new ApplicationContextRunner()
-                .withUserConfiguration(GitHubConfiguration.class)
-                .withPropertyValues("porthole.github.url= ")
-                .run(context -> assertThat(context).hasFailed());
+    void aTagWithoutAReleaseIsMissing() {
+        answers(200);
+        release(404);
+
+        assertThat(pages.find(APP, "v1.2.0")).isEqualTo(MISSING);
+    }
+
+    @Test
+    void isUnavailableWhenTheApiRefusesToSay() {
+        answers(200);
+        release(403);
+
+        assertThat(pages.find(APP, "v1.2.0")).isEqualTo(UNAVAILABLE);
+    }
+
+    @Test
+    void theApiIsOnlyAskedAboutPagesThatExist() {
+        answers(404);
+
+        pages.find(APP, "v1.2.0");
+
+        github.verify(0, getRequestedFor(urlEqualTo(RELEASE)));
+    }
+
+    // Otherwise every image would wait for its own timeout.
+    @Test
+    void doesNotAskAgainForAMinuteWhenGitHubCannotBeReached() {
+        github.stubFor(head(anyUrl()).willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+        pages.find(APP, "v1.2.0");
+        github.resetAll();
+        answers(200);
+
+        assertThat(pages.find(APP, "v1.3.0")).isEqualTo(UNAVAILABLE);
+        github.verify(0, headRequestedFor(anyUrl()));
+
+        now.addAndGet(Duration.ofMinutes(1).toNanos());
+        assertThat(pages.find(APP, "v1.2.0")).isEqualTo(FOUND);
+    }
+
+    @Test
+    void asksAnUnreachableGitHubAgainOnceInvalidated() {
+        github.stubFor(head(anyUrl()).willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+        pages.find(APP, "v1.2.0");
+        github.resetAll();
+        answers(200);
+        pages.invalidateCache();
+
+        assertThat(pages.find(APP, "v1.2.0")).isEqualTo(FOUND);
+    }
+
+    @Test
+    void anAddressThatCannotBeAskedIsUnavailable() {
+        GitHubReleasePages broken =
+                new GitHubReleasePages(GitHubConfiguration.httpClient(), "github.example.com", "nowhere", now::get);
+
+        assertThat(broken.find(APP, "v1.2.0")).isEqualTo(UNAVAILABLE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"", " ", "github.example.com", "ftp://github.example.com", "https://", "https://github.com/"})
+    void startupStopsOnAnAddressThatIsNotAPlainUrl(String url) {
+        for (String property : List.of("url", "api-url")) {
+            new ApplicationContextRunner()
+                    .withUserConfiguration(GitHubConfiguration.class)
+                    .withPropertyValues(
+                            "porthole.github.url=https://github.com",
+                            "porthole.github.api-url=https://api.github.com",
+                            "porthole.github." + property + "=" + url)
+                    .run(context -> assertThat(context).hasFailed());
+        }
     }
 }

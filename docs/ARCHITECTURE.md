@@ -171,18 +171,19 @@ What counts as an update, as users see it, is in [Version Checks](USING_PORTHOLE
 
 ### Release Links
 
-When a check finds an update, `ReleaseLinks` makes the link that the dashboard returns with the version. `SourceRepositories` gives it the GitHub repository:
+When a check finds an update, `ReleaseLinks` makes the link that the dashboard returns with the version. `SourceRepositories` gives it the GitHub repository, from the first of these that has one:
 
-- **From the container's `org.opencontainers.image.source` label.** It is free text, so only a plain `https://github.com/<owner>/<repo>` counts, and the link is built from its owner and repository.
-- **Else from [`releases.yml`](../server/src/main/resources/releases.yml),** the built-in list for popular images without a usable label. It matches the registry and the whole repository name, because someone else's `nginx` may be another project. An entry can give the prefix of the project's release tags, such as `release-`.
+1. **An `org.opencontainers.image.source` label set on the container,** which is one that differs from the image's.
+2. **[`releases.yml`](../server/src/main/resources/releases.yml),** the built-in list for popular images without a usable label. It matches the registry and the whole repository name, because someone else's `nginx` may be another project. An entry can give the prefix of the project's release tags, such as `release-`.
+3. **The image's own label.** It comes after the list because an image can inherit it from its base image, which can't be told apart.
 
-Then it looks for the page:
+A label is free text, so only a plain `https://github.com/<owner>/<repo>` counts, and the link is built from its owner and repository. Then it looks for the page:
 
-- **Which page:** `versions/github` asks whether the release page of each likely tag exists, through the `ReleasePages` port. The first one found is linked; otherwise the list of releases is.
-- **Full versions:** some projects tag releases with build numbers that the version lacks, such as LinuxServer.io's `4.1.5-r0-ls378`. When the version alone leads to no release, `VersionResolver` reads the new image from the registry and tries its `org.opencontainers.image.version` label. It ignores a label that disagrees with the version, which may be the base image's, and one that didn't change in a rebuild. The highest `-ls` number in the tag list isn't used, because it isn't always the current build.
-- **How it asks:** a `HEAD` request to GitHub's website, because its API allows anonymous clients only 60 requests an hour. It follows redirects, since GitHub redirects every page of a renamed repository, even those that don't exist.
-- **Caching:** a page that was found is kept until evicted. Any other answer is shared for one minute and asked for again at the next check, because a release is often published after its image.
-- **Failures:** logged at WARN. The other tags aren't tried, and the link goes to the list.
+- **Which page:** `versions/github` asks whether each likely tag has a release, through the `ReleasePages` port. The first one found is linked; otherwise the list of releases is.
+- **Full versions:** some projects tag releases with build numbers that the version lacks, such as LinuxServer.io's `4.1.5-r0-ls378`. When the version alone leads to no release, `VersionResolver` reads the new image from the registry and tries its `org.opencontainers.image.version` label. It ignores a label that disagrees with the version or the tag, or that no tag in the repository confirms, since it may be the base image's, and one that didn't change in a rebuild. The highest `-ls` number in the tag list isn't used, because it isn't always the current build.
+- **How it asks:** first a `HEAD` request to GitHub's website, because its API allows anonymous clients only 60 requests an hour. The website has a page for every tag, so the API then confirms that the tag has a release. Both follow redirects, since GitHub redirects every page of a renamed repository, even those that don't exist.
+- **Caching:** a release that was found is kept until evicted. Any other answer is shared for one minute and asked for again at the next check, because a release is often published after its image.
+- **Failures:** logged at WARN. The other tags aren't tried, and when GitHub can't be reached at all, no lookup tries again for a minute. The link goes to the list, unless an earlier check found the release of the same update.
 
 ### Entries
 
