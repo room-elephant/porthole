@@ -73,7 +73,7 @@ To open a container's settings, use the **⋮** menu on its tile, or click its c
 
 Click the pencil next to the name to change it; clear it to go back to the default. The default is the Docker name without the Compose project and replica number: `smh-sonarr-1` in project `smh` shows as `sonarr`.
 
-Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, JPEG or SVG of up to 1 MB. A chosen icon no longer follows [the automatic one](#icons), even if it is the same. To go back to the automatic icon, use the API: `PATCH /api/entries/{id}` with `{"icon": null}`.
+Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, JPEG or SVG of up to 1 MB. A chosen icon stays until you change it, even if [the automatic one](#icons) changes. To go back to the automatic icon, use the API: `PATCH /api/entries/{id}` with `{"icon": null}`.
 
 #### Choosing What a Tile Opens
 
