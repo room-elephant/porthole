@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import ProtocolSwitch from './ProtocolSwitch';
 import { splitUrl, urlFromText } from '../utils/urls';
 
@@ -7,6 +8,18 @@ import { splitUrl, urlFromText } from '../utils/urls';
  */
 export default function UrlField({ value, onChange, onSwitch, onLeave, inputRef, className = '', ...inputProps }) {
   const { scheme, rest } = splitUrl(value);
+  const textRef = useRef(null);
+  // Where the cursor belongs after a protocol left the text: rewriting the text sends it to the end.
+  const [cursor, setCursor] = useState(null);
+  useLayoutEffect(() => {
+    if (cursor) textRef.current.setSelectionRange(cursor.at, cursor.at);
+  }, [cursor]);
+  const changeText = ({ target }) => {
+    const url = urlFromText(target.value, scheme);
+    const removed = target.value.length - splitUrl(url).rest.length;
+    if (removed > 0) setCursor({ at: Math.max(0, target.selectionStart - removed) });
+    onChange(url);
+  };
   const switchTo = (next) => {
     const url = `${next}://${rest}`;
     onChange(url);
@@ -15,18 +28,22 @@ export default function UrlField({ value, onChange, onSwitch, onLeave, inputRef,
   const leave = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) onLeave?.();
   };
+  // Safari doesn't focus a clicked button, so pressing the switch while typing would look like leaving the field.
+  const keepFocus = (event) => {
+    if (document.activeElement === textRef.current) event.preventDefault();
+  };
   return (
     <div className="url-field" onBlur={leave}>
-      <ProtocolSwitch current={scheme} onSwitch={switchTo} />
+      <ProtocolSwitch current={scheme} onSwitch={switchTo} onMouseDown={keepFocus} />
       <input
         {...inputProps}
-        ref={inputRef}
+        ref={(node) => { textRef.current = node; if (inputRef) inputRef.current = node; }}
         className={`url-field-input ${className}`}
         type="url"
         inputMode="url"
         placeholder="app.example.com"
         value={rest}
-        onChange={event => onChange(urlFromText(event.target.value, scheme))}
+        onChange={changeText}
       />
     </div>
   );

@@ -134,6 +134,17 @@ describe('LinkSettings saving', () => {
     await waitFor(() => expect(updateLink).toHaveBeenCalledExactlyOnceWith(link.id, { ...details, url: 'https://nas.lan' }));
   });
 
+  it('waits until the field is left to report an address missing after a switch', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.clear(urlField());
+    await user.click(screen.getByRole('button', { name: 'https' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(stackField());
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an http or https address');
+    expect(updateLink).not.toHaveBeenCalled();
+  });
+
   it('saves the stack dropdown on change, and none as null', async () => {
     setup();
     fireEvent.change(stackField(), { target: { value: 's:home' } });

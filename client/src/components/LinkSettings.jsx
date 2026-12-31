@@ -208,7 +208,7 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
           aria-invalid={Boolean(urlProblem)}
           aria-describedby={urlProblem ? `${formId}-url-note` : undefined}
           onChange={value => changeField('url', value)}
-          onSwitch={value => commit('url', value)}
+          onSwitch={(value) => { if (!VALIDATORS.url(value)) commit('url', value); }}
           onLeave={() => commit('url')}
         />
         {urlProblem && <span id={`${formId}-url-note`} role="alert" className="selection-error">{urlProblem}</span>}

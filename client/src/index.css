@@ -2133,10 +2133,14 @@ input:checked + .toggle-slider::before {
     flex: 1;
   }
 
-  .segmented.protocol-switch button {
+  .segmented.protocol-switch button,
+  .url-field .segmented.protocol-switch button {
     min-height: 44px;
     padding: 0 14px;
   }
+
+  /* As tall as the switch beside it. */
+  .url-field .url-field-input { height: 50px; }
 }
 
 /* Container settings: status row */

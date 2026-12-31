@@ -52,6 +52,35 @@ describe('UrlField', () => {
     expect(input()).toHaveValue('nas.lan');
   });
 
+  it('keeps the cursor in place when a protocol is typed before other text', async () => {
+    const { user } = setup('https://192.168.50.1:8080/admin');
+    await user.type(input(), 'http://nas.lan', { initialSelectionStart: 0, initialSelectionEnd: '192.168.50.1'.length });
+    expect(scheme()).toBe('http');
+    expect(input()).toHaveValue('nas.lan:8080/admin');
+    expect(input().selectionStart).toBe('nas.lan'.length);
+  });
+
+  it('keeps the cursor in place when the pasted protocol changes nothing', async () => {
+    const { user } = setup('https://nas.lan');
+    await user.click(input());
+    input().setSelectionRange(0, 0);
+    await user.paste('https://');
+    expect(input()).toHaveValue('nas.lan');
+    expect(input().selectionStart).toBe(0);
+  });
+
+  it('keeps focus in the text when the switch is pressed, on a button or beside it', async () => {
+    const onLeave = vi.fn();
+    const { user } = setup('https://nas.lan/', { onLeave });
+    await user.click(input());
+    await user.click(screen.getByRole('group', { name: 'Protocol' }));
+    expect(input()).toHaveFocus();
+    await user.click(button('http'));
+    expect(input()).toHaveFocus();
+    expect(scheme()).toBe('http');
+    expect(onLeave).not.toHaveBeenCalled();
+  });
+
   it('keeps the switch for text without a protocol', async () => {
     const { onChange, user } = setup('http://');
     await user.click(input());
