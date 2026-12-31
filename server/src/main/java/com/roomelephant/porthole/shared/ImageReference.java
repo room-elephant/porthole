@@ -89,6 +89,12 @@ public record ImageReference(
         return repository.substring(repository.lastIndexOf('/') + 1);
     }
 
+    /** The last two parts of the repository, or its only part: {@code vaultwarden/server}. */
+    public String ownerAndName() {
+        int name = repository.lastIndexOf('/');
+        return repository.substring(repository.lastIndexOf('/', name - 1) + 1);
+    }
+
     public @Nullable String lookupTag() {
         if (digest != null) return null;
         return tag == null ? "latest" : tag;

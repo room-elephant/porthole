@@ -7,7 +7,7 @@ import { createMockContainer, renderWithQuery } from '../testUtils';
 
 vi.mock('../../api', () => ({ fetchIconLibrary: vi.fn() }));
 
-const CDN = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp';
+const CDN = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/webp';
 const metadata = {
   coredns: {},
   grafana: { aliases: ['dashboards'] },

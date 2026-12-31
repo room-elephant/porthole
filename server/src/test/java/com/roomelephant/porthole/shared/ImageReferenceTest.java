@@ -37,6 +37,18 @@ class ImageReferenceTest {
     }
 
     @ParameterizedTest
+    @CsvSource({
+        "nginx:1.25, library/nginx",
+        "vaultwarden/server, vaultwarden/server",
+        "ghcr.io/goauthentik/server:2026.11.1, goauthentik/server",
+        "registry.lan:5000/hub/vaultwarden/server, vaultwarden/server",
+        "registry.lan/server, server"
+    })
+    void ownerAndNameIsTheEndOfTheRepository(String image, String expected) {
+        assertEquals(expected, ImageReference.tryParse(image).orElseThrow().ownerAndName());
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"nginx@", "nginx:1.25@"})
     void recognizesPins(String prefix) {
         var reference = ImageReference.tryParse(prefix + DIGEST).orElseThrow();

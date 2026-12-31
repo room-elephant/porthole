@@ -12,7 +12,7 @@ vi.mock('../../api', () => ({
   uploadEntryIcon: vi.fn(),
 }));
 
-const CDN = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp';
+const CDN = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/webp';
 const container = createMockContainer({
   name: 'transmission-1',
   displayName: 'transmission',

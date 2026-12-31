@@ -342,15 +342,15 @@ my-custom-app: react
 transmission-openvpn: transmission
 ```
 
-The key is the last part of the image name, without registry, owner or tag: `transmission-openvpn` for `ghcr.io/example/transmission-openvpn:5`. The value is the name of an icon in [Dashboard Icons](https://dashboardicons.com).
+The key is the last part of the image name, without registry, owner or tag: `transmission-openvpn` for `ghcr.io/example/transmission-openvpn:5`. When several projects use the same name, put the owner in front, as in `vaultwarden/server: vaultwarden`. A key with an owner wins over one without. The value is the name of an icon in [Dashboard Icons](https://dashboardicons.com).
 
-Three mappings are built in, and your file can override them: `mongo` → `mongodb`, `postgres` → `postgresql`, `cassandra` → `apache-cassandra`.
+Mappings for popular images are [built in](../server/src/main/resources/icons.yml), such as `postgres` → `postgresql`. Your file can override them.
 
 ### Icon Settings
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PORTHOLE_DASHBOARD_ICONS_URL` | `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp` | Where icons are loaded from |
+| `PORTHOLE_DASHBOARD_ICONS_URL` | `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/webp` | Where icons are loaded from |
 | `PORTHOLE_DASHBOARD_ICONS_EXTENSION` | `.webp` | File extension of those icons |
 | `PORTHOLE_DASHBOARD_ICONS_PATH` | `/app/config/icons.yml` | Where the mappings file is |
 

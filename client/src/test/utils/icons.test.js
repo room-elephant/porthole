@@ -73,7 +73,7 @@ describe('imageSearchTerm', () => {
 
 describe('library icon urls', () => {
   it('builds library tile urls', () => {
-    expect(libraryIconUrl('coredns')).toBe('https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/coredns.webp');
+    expect(libraryIconUrl('coredns')).toBe('https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/webp/coredns.webp');
   });
 });
 

@@ -6,7 +6,7 @@ porthole:
   # Icon configuration
   dashboard:
     icons:
-      url: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp
+      url: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/webp
       extension: .webp
 
   # Registry configuration

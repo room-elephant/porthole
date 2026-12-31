@@ -137,7 +137,7 @@ describe('api', () => {
     const signal = new AbortController().signal;
     mockGet.mockResolvedValue({ data: { coredns: {} } });
     expect(await fetchIconLibrary({ signal })).toEqual({ coredns: {} });
-    expect(mockGet).toHaveBeenCalledWith('https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/metadata.json', { signal });
+    expect(mockGet).toHaveBeenCalledWith('https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/metadata.json', { signal });
   });
 
   describe('fetchDashboard', () => {
