@@ -121,7 +121,7 @@ public record TagShape(String tag, String before, String number, NumericVersion 
         return tag.startsWith("v", before.length());
     }
 
-    private static List<BigInteger> numbers(String text) {
+    static List<BigInteger> numbers(String text) {
         return NUMBER.matcher(text)
                 .results()
                 .map(number -> new BigInteger(number.group()))
