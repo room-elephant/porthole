@@ -80,6 +80,7 @@ Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, 
 **Tile opens** lists the [discovered URLs](#endpoint-discovery), your custom URL and **No web UI**.
 
 - **A discovered URL** stays chosen while it exists. If it disappears, Porthole picks automatically until it returns.
+- **A published port** can be switched between HTTP and HTTPS once it is selected. The link still follows [`published-host`](#docker-connections), and choosing something else forgets the protocol.
 - **A custom URL** can be any `http://` or `https://` address without a user name or password. It is forgotten once you choose something else and close the dialog.
 - **No web UI** turns the tile into a small chip, which shows only when **Show containers without a web UI** is on.
 
@@ -241,7 +242,7 @@ The container port decides, because the host port is often remapped. With `docke
 | `9443:443` | `https://docker.example.com:9443/` |
 | `8443:80` | `http://docker.example.com:8443/` |
 
-This is a guess from the port number. Set a [custom URL](#choosing-what-a-tile-opens) for an app that serves HTTPS on another container port, such as Portainer on 9443. Port 8443 keeps `http://` because apps use it for both: `linuxserver/code-server` serves plain HTTP there.
+This is a guess from the port number. For an app that serves HTTPS on another container port, such as Portainer on 9443, [switch the port to HTTPS](#choosing-what-a-tile-opens). Port 8443 keeps `http://` because apps use it for both: `linuxserver/code-server` serves plain HTTP there.
 
 Not every published port is a web page: a database is listed as an `http://` URL too. Choose another URL or **No web UI** for those. UDP ports are left out, because a browser can't open them.
 

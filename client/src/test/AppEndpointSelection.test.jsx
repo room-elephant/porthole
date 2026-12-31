@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import App from '../App';
 import { fetchDashboard, renameEntry, selectContainerEndpoint } from '../api';
 import { createMockContainer, publishedEndpoint, renderWithQuery, toDashboard } from './testUtils';
@@ -67,6 +68,36 @@ describe('App endpoint selection refresh', () => {
     expect(selectContainerEndpoint).toHaveBeenCalledWith({ entryId: 'container:local:test-container', selectedEndpoint: { id: 'custom', source: 'custom', url } });
     expect(await screen.findByRole('radio', { name: 'Custom URL' })).toBeChecked();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});
+
+describe('App protocol switch', () => {
+  const port = (number, selected, url = `http://localhost:${number}/`) => ({ ...publishedEndpoint(number, selected), url, suggestedScheme: 'http' });
+  const ports = (...endpoints) => toDashboard({ sources: [source], containers: [createMockContainer({ endpoints })] });
+  const openWith = async (before, after) => {
+    fetchDashboard.mockReset();
+    fetchDashboard.mockResolvedValueOnce(before).mockResolvedValue(after);
+    selectContainerEndpoint.mockReset();
+    selectContainerEndpoint.mockResolvedValue(undefined);
+    renderWithQuery(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Test Container settings' }));
+  };
+
+  it('opens the switched URL from the tile and keeps focus on the switch', async () => {
+    const user = userEvent.setup();
+    await openWith(ports(port(9443, true)), ports(port(9443, true, 'https://localhost:9443/')));
+    await user.click(screen.getByRole('button', { name: 'https' }));
+    await waitFor(() => expect(document.querySelector('.tile-main')).toHaveAttribute('href', 'https://localhost:9443/'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'https' })).toHaveFocus());
+    expect(screen.getByRole('button', { name: 'https' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps focus on a port selected in the list', async () => {
+    const user = userEvent.setup();
+    await openWith(ports(port(8080, true), port(9443, false)), ports(port(8080, false), port(9443, true)));
+    await user.click(screen.getByRole('radio', { name: 'http://localhost:9443/' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'http://localhost:9443/' })).toBeChecked());
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'http://localhost:9443/' })).toHaveFocus());
   });
 });
 

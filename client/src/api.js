@@ -42,7 +42,7 @@ export const toEndpointPatch = (selection) => {
   if (selection == null) return null;
   if (selection.id === 'none') return 'none';
   if (selection.source === 'custom') return { url: selection.url };
-  return { id: selection.id };
+  return selection.scheme ? { id: selection.id, scheme: selection.scheme } : { id: selection.id };
 };
 
 export const selectContainerEndpoint = ({ entryId, selectedEndpoint }) =>

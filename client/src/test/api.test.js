@@ -67,7 +67,9 @@ describe('api', () => {
     expect(toEndpointPatch(undefined)).toBeNull();
     expect(toEndpointPatch({ id: 'none', source: 'none' })).toBe('none');
     expect(toEndpointPatch({ id: 'custom', source: 'custom', url: 'https://app.example.com/' })).toEqual({ url: 'https://app.example.com/' });
-    expect(toEndpointPatch({ id: 'traefik:https://a/', source: 'traefik' })).toEqual({ id: 'traefik:https://a/' });
+    expect(toEndpointPatch({ id: 'traefik:https://a/', source: 'traefik' })).toStrictEqual({ id: 'traefik:https://a/' });
+    expect(toEndpointPatch({ id: 'published-port:9443', source: 'published-port', scheme: 'https' })).toStrictEqual({ id: 'published-port:9443', scheme: 'https' });
+    expect(toEndpointPatch({ id: 'published-port:9443', source: 'published-port' })).toStrictEqual({ id: 'published-port:9443' });
   });
 
   it('saves an endpoint selection on the container entry', async () => {

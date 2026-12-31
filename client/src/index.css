@@ -899,6 +899,35 @@ input:checked + .toggle-slider::before {
   cursor: pointer;
 }
 
+.endpoint-option--port {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  cursor: default;
+}
+
+.endpoint-port-label {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.segmented.protocol-switch {
+  flex: 0 0 auto;
+  align-self: center;
+  padding: 2px;
+}
+
+.segmented.protocol-switch button {
+  min-height: 28px;
+  padding: 0 8px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+}
+
 .endpoint-url--truncate {
   white-space: nowrap;
   overflow: hidden;

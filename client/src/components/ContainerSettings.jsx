@@ -38,6 +38,44 @@ function EndpointOption({ id, label, tag = null, source = null, helper = null, s
     );
 }
 
+const PROTOCOLS = ['http', 'https'];
+
+/**
+ * A published port, whose protocol is Porthole's guess until the user switches it. The radio keeps its place whether or
+ * not the switch shows, so selecting a port doesn't recreate the control that has focus.
+ */
+function PortOption({ endpoint, selectionName, selected, onSelectEndpoint }) {
+    const { id, source, url, suggestedScheme } = endpoint;
+    const radioId = `${selectionName}-${id}`;
+    const tagId = `${radioId}-detail`;
+    const current = url.startsWith('https:') ? 'https' : 'http';
+    const switchTo = (scheme, target) => {
+        if (scheme === current) return;
+        onSelectEndpoint(scheme === suggestedScheme ? { id, source } : { id, source, scheme }, target);
+    };
+
+    return (
+        <div className={`endpoint-option endpoint-option--port ${selected ? 'selected' : ''}`}>
+            <input type="radio" id={radioId} name={selectionName} value={id} aria-label={url} aria-describedby={tagId}
+                checked={selected} onChange={event => onSelectEndpoint({ id, source }, event.currentTarget)} />
+            {selected && (
+                <fieldset aria-label="Protocol" className="segmented protocol-switch">
+                    {PROTOCOLS.map(scheme => (
+                        <button key={scheme} type="button" aria-pressed={scheme === current}
+                            onClick={event => switchTo(scheme, event.currentTarget)}>
+                            {scheme}
+                        </button>
+                    ))}
+                </fieldset>
+            )}
+            <label htmlFor={radioId} className="endpoint-port-label">
+                <span className="endpoint-url">{selected ? url.replace(/^https?:\/\//, '') : url}</span>
+                <span id={tagId} className={`endpoint-tag tag-${source}`}>{endpointTag(source)}</span>
+            </label>
+        </div>
+    );
+}
+
 function CustomUrlRow({ url, selected, selectionName, radioRef, onSelect, onEdit }) {
     const urlId = useId();
     return (
@@ -128,8 +166,8 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
         setEditing(false);
         setSubmittedUrl(null);
     };
-    const select = selection => {
-        focusTarget.current = null;
+    const select = (selection, target = null) => {
+        focusTarget.current = target && { current: target };
         closePanel();
         onSelectEndpoint(selection);
     };
@@ -161,7 +199,10 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
     return (
         <fieldset className="settings-section endpoint-selection" disabled={isSaving} aria-busy={isSaving}>
             <legend className="settings-heading">Tile opens</legend>
-            {endpoints.map(endpoint => (
+            {endpoints.map(endpoint => endpoint.suggestedScheme ? (
+                <PortOption key={endpoint.id} endpoint={endpoint} selectionName={selectionName}
+                    selected={effectiveEndpointId === endpoint.id} onSelectEndpoint={select} />
+            ) : (
                 <EndpointOption key={endpoint.id} id={endpoint.id} label={endpoint.url} source={endpoint.source}
                     tag={endpointTag(endpoint.source)} selectionName={selectionName}
                     selectedEndpointId={effectiveEndpointId} onSelectEndpoint={select} />
