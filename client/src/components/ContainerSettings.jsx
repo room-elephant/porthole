@@ -4,10 +4,13 @@ import Modal from './Modal';
 import ContainerIcon from './ContainerIcon';
 import IconPicker from './IconPicker';
 import EditableTitle from './EditableTitle';
+import ProtocolSwitch from './ProtocolSwitch';
+import UrlField from './UrlField';
 import UpdatedNotice from './UpdatedNotice';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { imageSearchTerm } from '../utils/icons';
 import { statusDetail } from '../utils/status';
+import { EMPTY_URL, splitUrl } from '../utils/urls';
 import { NO_ENDPOINT_ID, endpointTag, groupEndpointsBySource, isValidCustomUrl } from '../utils/endpoints';
 
 function EndpointOption({ id, label, tag = null, source = null, helper = null, selectionName, selectedEndpointId, onSelectEndpoint }) {
@@ -38,8 +41,6 @@ function EndpointOption({ id, label, tag = null, source = null, helper = null, s
     );
 }
 
-const PROTOCOLS = ['http', 'https'];
-
 /**
  * A published port, whose protocol is Porthole's guess until the user switches it. The radio keeps its place whether or
  * not the switch shows, so selecting a port doesn't recreate the control that has focus.
@@ -48,9 +49,8 @@ function PortOption({ endpoint, selectionName, selected, onSelectEndpoint }) {
     const { id, source, url, suggestedScheme } = endpoint;
     const radioId = `${selectionName}-${id}`;
     const tagId = `${radioId}-detail`;
-    const current = url.startsWith('https:') ? 'https' : 'http';
+    const { scheme: current, rest } = splitUrl(url);
     const switchTo = (scheme, target) => {
-        if (scheme === current) return;
         onSelectEndpoint(scheme === suggestedScheme ? { id, source } : { id, source, scheme }, target);
     };
 
@@ -58,18 +58,9 @@ function PortOption({ endpoint, selectionName, selected, onSelectEndpoint }) {
         <div className={`endpoint-option endpoint-option--port ${selected ? 'selected' : ''}`}>
             <input type="radio" id={radioId} name={selectionName} value={id} aria-label={url} aria-describedby={tagId}
                 checked={selected} onChange={event => onSelectEndpoint({ id, source }, event.currentTarget)} />
-            {selected && (
-                <fieldset aria-label="Protocol" className="segmented protocol-switch">
-                    {PROTOCOLS.map(scheme => (
-                        <button key={scheme} type="button" aria-pressed={scheme === current}
-                            onClick={event => switchTo(scheme, event.currentTarget)}>
-                            {scheme}
-                        </button>
-                    ))}
-                </fieldset>
-            )}
+            {selected && <ProtocolSwitch current={current} onSwitch={switchTo} />}
             <label htmlFor={radioId} className="endpoint-port-label">
-                <span className="endpoint-url">{selected ? url.replace(/^https?:\/\//, '') : url}</span>
+                <span className="endpoint-url">{selected ? rest : url}</span>
                 <span id={tagId} className={`endpoint-tag tag-${source}`}>{endpointTag(source)}</span>
             </label>
         </div>
@@ -113,10 +104,9 @@ function CustomUrlPanel({ initialUrl, onSave, onCancel, onRemove }) {
     return (
         <form className="custom-url-panel" onSubmit={save} noValidate>
             <label htmlFor={inputId}>Custom URL</label>
-            <input ref={inputRef} id={inputId} type="url" autoComplete="url" value={url}
-                placeholder="https://app.example.com" aria-invalid={invalid}
+            <UrlField inputRef={inputRef} id={inputId} autoComplete="url" value={url} aria-invalid={invalid}
                 aria-describedby={invalid ? errorId : undefined}
-                onChange={event => { setUrl(event.target.value); setInvalid(false); }} />
+                onChange={(next) => { setUrl(next); setInvalid(false); }} />
             {invalid && <p id={errorId} className="selection-error" role="alert">Enter an http or https address</p>}
             <div className="custom-url-actions">
                 <button type="submit" className="custom-url-save">Save</button>
@@ -206,7 +196,7 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
         onSelectEndpoint(fallback ? { id: fallback.id, source: fallback.source } : { id: NO_ENDPOINT_ID, source: 'none' });
     };
     const panel = (
-        <CustomUrlPanel initialUrl={customUrl ?? ''} onSave={save} onCancel={cancel} onRemove={customUrl ? remove : null} />
+        <CustomUrlPanel initialUrl={customUrl ?? EMPTY_URL} onSave={save} onCancel={cancel} onRemove={customUrl ? remove : null} />
     );
 
     return (

@@ -4,9 +4,11 @@ import Modal from './Modal';
 import IconPicker from './IconPicker';
 import LinkIcon from './LinkIcon';
 import StackSelect from './StackSelect';
+import UrlField from './UrlField';
 import { useCreateLink, useSetLinkIcon } from '../hooks/useLinks';
 import { libraryIconUrl } from '../utils/icons';
 import { urlError } from '../utils/links';
+import { EMPTY_URL } from '../utils/urls';
 
 const SUBTITLE_DETAIL = " · a page Porthole doesn't run, like your router";
 
@@ -49,7 +51,7 @@ const createErrorMessage = error => (error.response?.status === 507
 export default function AddLink({ stacks, onCancel, onClose, onAdded, onIconFailed }) {
   const formId = useId();
   const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(EMPTY_URL);
   const [stack, setStack] = useState(null);
   const [submitted, setSubmitted] = useState(false);
   const [choosingIcon, setChoosingIcon] = useState(false);
@@ -158,21 +160,19 @@ export default function AddLink({ stacks, onCancel, onClose, onAdded, onIconFail
 
         <div className="link-field">
           <label htmlFor={`${formId}-url`} className="link-label">URL</label>
-          <input
-            ref={urlRef}
+          <UrlField
+            inputRef={urlRef}
             id={`${formId}-url`}
             className="link-input link-input--mono"
-            type="url"
-            inputMode="url"
             autoComplete="url"
             value={url}
             aria-invalid={Boolean(showError(addressError))}
             aria-describedby={`${formId}-url-note`}
-            onChange={event => setUrl(event.target.value)}
+            onChange={setUrl}
           />
           {showError(addressError)
             ? <span id={`${formId}-url-note`} role="alert" className="selection-error">{addressError}</span>
-            : <span id={`${formId}-url-note`} className="link-hint">The page the tile opens. Starts with http:// or https://.</span>}
+            : <span id={`${formId}-url-note`} className="link-hint">The page the tile opens.</span>}
         </div>
 
         <div className="link-field">

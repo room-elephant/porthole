@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
 import { fetchDashboard, renameEntry, selectContainerEndpoint } from '../api';
@@ -126,7 +126,9 @@ describe('App protocol switch', () => {
     await openWith(ports(port(9443, true)), ports(httpsPort));
     const save = holdSave();
     await user.click(screen.getByRole('button', { name: 'Add custom URL' }));
-    await user.click(https());
+    // The panel has a switch of its own.
+    const row = screen.getByRole('radio', { name: 'http://localhost:9443/' }).closest('.endpoint-option');
+    await user.click(within(row).getByRole('button', { name: 'https' }));
     await save.loseFocus();
     await save.finish();
     await waitFor(() => expect(https()).toHaveAttribute('aria-pressed', 'true'));

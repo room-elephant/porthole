@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LinkSettings from '../../components/LinkSettings';
 import { deleteEntry, fetchIconLibrary, selectEntryIcon, updateLink } from '../../api';
@@ -112,10 +113,25 @@ describe('LinkSettings saving', () => {
 
   it('does not save an invalid URL and keeps the typed value', () => {
     setup();
-    edit(urlField(), '192.168.50.1');
-    expect(screen.getByText('Add http:// or https:// at the start.')).toBeInTheDocument();
-    expect(urlField()).toHaveValue('192.168.50.1');
+    edit(urlField(), 'ftp://192.168.50.1');
+    expect(screen.getByText('Enter an http or https address')).toBeInTheDocument();
+    expect(urlField()).toHaveValue('ftp://192.168.50.1');
     expect(updateLink).not.toHaveBeenCalled();
+  });
+
+  it('saves a switched protocol at once', async () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'https' }));
+    await waitFor(() => expect(updateLink).toHaveBeenCalledExactlyOnceWith(link.id, { ...details, url: 'https://192.168.50.1/' }));
+  });
+
+  it('saves a typed address once when the protocol is switched next', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.clear(urlField());
+    await user.type(urlField(), 'nas.lan');
+    await user.click(screen.getByRole('button', { name: 'https' }));
+    await waitFor(() => expect(updateLink).toHaveBeenCalledExactlyOnceWith(link.id, { ...details, url: 'https://nas.lan' }));
   });
 
   it('saves the stack dropdown on change, and none as null', async () => {
@@ -139,7 +155,7 @@ describe('LinkSettings saving', () => {
     setup();
     edit(urlField(), 'http://10.0.0.1/');
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save your change.");
-    expect(urlField()).toHaveValue('http://10.0.0.1/');
+    expect(urlField()).toHaveValue('10.0.0.1/');
     expect(updateLink).toHaveBeenCalledTimes(1);
   });
 
@@ -188,7 +204,7 @@ describe('LinkSettings closing with unsaved edits', () => {
   it('closes without saving an invalid URL, while keeping a rename made before', async () => {
     const { onClose } = setup();
     rename('Gateway');
-    fireEvent.change(urlField(), { target: { value: 'nope' } });
+    fireEvent.change(urlField(), { target: { value: 'ftp://nope' } });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalled();
     await waitFor(() => expect(updateLink).toHaveBeenCalledTimes(1));
@@ -208,7 +224,7 @@ describe('LinkSettings refreshes', () => {
     const { update } = setup();
     fireEvent.change(urlField(), { target: { value: 'http://typing/' } });
     update({ link: { ...link, url: 'http://elsewhere/' } });
-    expect(urlField()).toHaveValue('http://typing/');
+    expect(urlField()).toHaveValue('typing/');
   });
 
   it('keeps a rename being typed when a poll brings a different name', () => {
@@ -223,7 +239,7 @@ describe('LinkSettings refreshes', () => {
     const { update } = setup();
     update({ link: { ...link, name: 'Elsewhere', url: 'http://elsewhere/' } });
     expect(screen.getByRole('heading', { name: 'Elsewhere' })).toBeInTheDocument();
-    expect(urlField()).toHaveValue('http://elsewhere/');
+    expect(urlField()).toHaveValue('elsewhere/');
   });
 
   it('adopts values from elsewhere for later saves', async () => {
@@ -307,7 +323,7 @@ describe('LinkSettings icon', () => {
     fireEvent.change(urlField(), { target: { value: 'http://typing/' } });
     fireEvent.click(iconButton());
     fireEvent.click(screen.getByRole('button', { name: 'Back to link settings' }));
-    expect(urlField()).toHaveValue('http://typing/');
+    expect(urlField()).toHaveValue('typing/');
     await act(async () => {});
   });
 });

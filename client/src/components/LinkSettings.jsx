@@ -6,6 +6,7 @@ import EditableTitle from './EditableTitle';
 import UpdatedNotice from './UpdatedNotice';
 import LinkIcon from './LinkIcon';
 import StackSelect from './StackSelect';
+import UrlField from './UrlField';
 import { useDeleteLink, useLinkIcon, useUpdateLink } from '../hooks/useLinks';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { urlError } from '../utils/links';
@@ -106,8 +107,7 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
   };
   const setDraft = (field, value) => setDrafts(current => ({ ...current, [field]: value }));
 
-  const commit = (field) => {
-    const value = drafts[field];
+  const commit = (field, value = drafts[field]) => {
     if (value === undefined) return;
     const error = VALIDATORS[field](value);
     setInvalid(current => ({ ...current, [field]: Boolean(error) }));
@@ -201,20 +201,17 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
 
       <div className="settings-section link-field">
         <label htmlFor={`${formId}-url`} className="settings-heading">Tile opens</label>
-        <input
+        <UrlField
           id={`${formId}-url`}
           className="link-input link-input--mono"
-          type="url"
-          inputMode="url"
           value={drafts.url ?? link.url}
           aria-invalid={Boolean(urlProblem)}
-          aria-describedby={`${formId}-url-note`}
-          onChange={event => changeField('url', event.target.value)}
-          onBlur={() => commit('url')}
+          aria-describedby={urlProblem ? `${formId}-url-note` : undefined}
+          onChange={value => changeField('url', value)}
+          onSwitch={value => commit('url', value)}
+          onLeave={() => commit('url')}
         />
-        {urlProblem
-          ? <span id={`${formId}-url-note`} role="alert" className="selection-error">{urlProblem}</span>
-          : <span id={`${formId}-url-note`} className="link-hint">Starts with http:// or https://.</span>}
+        {urlProblem && <span id={`${formId}-url-note`} role="alert" className="selection-error">{urlProblem}</span>}
       </div>
       <div className="settings-divider" />
 

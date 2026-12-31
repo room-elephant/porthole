@@ -47,16 +47,16 @@ describe('AddLink validation', () => {
     setup();
     expect(screen.getByRole('heading', { name: 'Add link' })).toBeInTheDocument();
     expect(name()).toHaveFocus();
-    expect(screen.getByText('The page the tile opens. Starts with http:// or https://.')).toBeInTheDocument();
+    expect(screen.getByText('The page the tile opens.')).toBeInTheDocument();
     expect(screen.getByText('In Stack view it sits next to the containers of that stack, from any host.')).toBeInTheDocument();
   });
 
   it('shows errors and sends nothing while invalid', () => {
     setup();
-    fireEvent.change(url(), { target: { value: '192.168.50.1' } });
+    fireEvent.change(url(), { target: { value: 'ftp://192.168.50.1' } });
     fireEvent.click(submit());
     expect(screen.getByText('Enter a name')).toBeInTheDocument();
-    expect(screen.getByText('Add http:// or https:// at the start.')).toBeInTheDocument();
+    expect(screen.getByText('Enter an http or https address')).toBeInTheDocument();
     expect(name()).toHaveAttribute('aria-invalid', 'true');
     expect(url()).toHaveAttribute('aria-invalid', 'true');
     expect(name()).toHaveFocus();
@@ -65,7 +65,7 @@ describe('AddLink validation', () => {
 
   it('shows no errors before the first submit', () => {
     setup();
-    fireEvent.change(url(), { target: { value: 'nope' } });
+    fireEvent.change(url(), { target: { value: 'ftp://nope' } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -74,7 +74,7 @@ describe('AddLink validation', () => {
     fireEvent.click(submit());
     fill();
     expect(screen.queryByText('Enter a name')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add http:// or https:// at the start.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Enter an http or https address')).not.toBeInTheDocument();
   });
 });
 
@@ -212,7 +212,8 @@ describe('AddLink icon', () => {
     fireEvent.click(iconButton());
     fireEvent.click(screen.getByRole('button', { name: 'Back to add link' }));
     expect(name()).toHaveValue('Router');
-    expect(url()).toHaveValue('http://192.168.50.1/');
+    expect(url()).toHaveValue('192.168.50.1/');
+    expect(screen.getByRole('button', { name: 'http' })).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(iconButton()).toHaveFocus());
     await act(async () => {});
   });

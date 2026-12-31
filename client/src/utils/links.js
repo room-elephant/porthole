@@ -14,7 +14,4 @@ export const stackOptions = (containers, links) => {
 };
 
 /** The message for an unusable URL, or null. The server enforces the real rule. */
-export const urlError = (value) => {
-  if (isValidCustomUrl(value)) return null;
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? 'Enter an http or https address' : 'Add http:// or https:// at the start.';
-};
+export const urlError = value => (isValidCustomUrl(value) ? null : 'Enter an http or https address');

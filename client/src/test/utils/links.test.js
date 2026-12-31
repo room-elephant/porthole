@@ -28,10 +28,12 @@ describe('stackOptions', () => {
 });
 
 describe('urlError', () => {
-  it('asks for a scheme when one is missing', () => {
-    expect(urlError('192.168.50.1')).toBe('Add http:// or https:// at the start.');
-    expect(urlError('localhost:8080')).toBe('Add http:// or https:// at the start.');
-    expect(urlError('')).toBe('Add http:// or https:// at the start.');
+  it('rejects a protocol without an address', () => {
+    expect(urlError('https://')).toBe('Enter an http or https address');
+  });
+
+  it.each(['https://ftp://x/', 'https://http:/x/'])('rejects %s, where another protocol is taken for the host', value => {
+    expect(urlError(value)).toBe('Enter an http or https address');
   });
 
   it('rejects other schemes and credentials', () => {
