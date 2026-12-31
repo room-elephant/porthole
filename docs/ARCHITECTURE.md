@@ -105,7 +105,7 @@ fleet     ──→ (no slice)
 every slice may use shared; shared and nativehints use no slice
 ```
 
-These are the dependencies allowed, not all used: `endpoints` currently uses no slice. The [server components view](#server-components) draws the ones the code has. `ArchitectureTest` checks these rules against production bytecode with ArchUnit:
+These are the dependencies allowed. The [server components view](#server-components) draws the ones the code has. `ArchitectureTest` checks these rules against production bytecode with ArchUnit:
 
 - Slices have no cycles, and nothing depends on `dashboard`.
 - `dashboard` reaches other slices only through their root packages.
@@ -129,7 +129,7 @@ A source whose latest listing succeeded is `UP`, even when the list is empty. Tr
 
 ### Endpoints
 
-The `endpoints` slice turns a container's labels and published ports into `Candidate(id, source, url, kind)` values. `EndpointProvider` is sealed: `TraefikEndpointProvider` produces `ROUTED` candidates from router rules, and `PublishedPortEndpointProvider` produces `DIRECT` ones from published ports and the source's configured published host. It uses `https` for container ports 443 and 8443 and `http` for the others, without connecting to them. The candidate's ID holds only the host port, so a saved choice doesn't depend on the scheme. Request hostnames and forwarded headers never affect them. A new provider must be a final `@Component` added to the `permits` clause.
+The `endpoints` slice turns a container's labels and published ports into `Candidate(id, source, url, kind)` values. `EndpointProvider` is sealed: `TraefikEndpointProvider` produces `ROUTED` candidates from router rules, and `PublishedPortEndpointProvider` produces `DIRECT` ones from published ports and the source's configured published host. The container port decides the [scheme](USING_PORTHOLE.md#published-ports), without connecting to it. The candidate's ID holds only the host port, so a saved choice doesn't depend on the scheme. Request hostnames and forwarded headers never affect them. A new provider must be a final `@Component` added to the `permits` clause.
 
 `EndpointSelection.automatic` picks what opens when nothing is saved. It considers `ROUTED` candidates if there are any, otherwise `DIRECT` ones, and selects the only one, else the only one at the root path, else none. The dashboard then applies the saved choice, the `endpoint` field of the container's entry:
 
