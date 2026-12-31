@@ -61,7 +61,7 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
                 .filter(slot)
                 .filter(tag -> tag.isVariantOf(pinned))
                 .max(TagShape.closestTo(pinned));
-        Optional<TagShape> plain = pinned.after().isEmpty()
+        Optional<TagShape> plain = pinned.isPlain()
                 ? Optional.empty()
                 : higher.stream()
                         .filter(slot)
@@ -94,22 +94,31 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
         Optional<TagShape> latest = stated.stream()
                 .map(TagShape::tryParse)
                 .flatMap(Optional::stream)
-                .filter(shape -> shape.before().isEmpty() && !shape.isSingleNumber())
+                .filter(shape -> shape.before().isEmpty() && !shape.isSingleNumber() && !shape.isPreRelease())
                 .filter(shape -> catalogue.mentions(shape.version()) && isNews(shape.version(), pinned, running))
                 .findFirst();
         if (latest.isEmpty()) return this;
-        String tag = catalogue.tags().stream()
+        TagShape stating = latest.get();
+        // The image may state 12.4.1, or 12.4.0, where the tag says 12.4.
+        Optional<TagShape> plain = catalogue.tags().stream()
                 .map(TagShape::tryParse)
                 .flatMap(Optional::stream)
-                .filter(shape ->
-                        shape.isPlain() && shape.version().equals(latest.get().version()))
-                .max(TagShape.closestTo(pinned))
-                .map(TagShape::tag)
-                .orElse(null);
-        Found found = new Found(latest.get().number(), tag, false, null);
-        return latest.get().version().isMajorUpdateOf(pinned.version())
-                ? new TagUpdates(minor, found)
-                : new TagUpdates(found, major);
+                .filter(shape -> shape.isPlain() && !shape.isSingleNumber())
+                .filter(shape -> stating.version().refines(shape.version())
+                        || stating.version().compareTo(shape.version()) == 0)
+                .filter(shape -> isHigher(shape.version(), pinned, running))
+                .max(TagShape.closestTo(pinned));
+        boolean isMajor = stating.version().isMajorUpdateOf(pinned.version());
+        Found found = plain.map(tag -> new Found(tag.number(), tag.tag(), false, null))
+                .orElseGet(() -> withoutTag(stating.number(), isMajor ? major : minor));
+        return isMajor ? new TagUpdates(minor, found) : new TagUpdates(found, major);
+    }
+
+    /** A version that has no tag is only named next to an update that has one. */
+    private static Found withoutTag(String version, @Nullable Found offered) {
+        return offered == null || offered.tag() == null
+                ? new Found(version, null, false, null)
+                : new Found(offered.version(), offered.tag(), offered.variantChanged(), version);
     }
 
     /** The version that a tag names, such as 12.4 in 12.4ubu2604-ls66. A single number may be anything. */

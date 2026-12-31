@@ -3,6 +3,7 @@ package com.roomelephant.porthole.versions;
 import com.roomelephant.porthole.fleet.ContainerInspection;
 import com.roomelephant.porthole.shared.ImageReference;
 import java.util.*;
+import java.util.stream.Stream;
 import org.jspecify.annotations.*;
 
 /**
@@ -23,7 +24,7 @@ public record VersionObservation(
         @Nullable ImageMetadata replacement,
         @Nullable RegistryLookup<ImageMetadata> latest,
         Map<UpdateKind, ReleaseLink> releases) {
-    static final String LATEST = "latest";
+    static final String LATEST_TAG = "latest";
 
     private static final UpdatePolicy POLICY = new UpdatePolicy();
     private static final InstalledVersionDetector DETECTOR = new InstalledVersionDetector();
@@ -126,14 +127,20 @@ public record VersionObservation(
         if (reference.isEmpty()) return new VersionInfo(currentVersion, false, List.of());
         TagUpdates offered = offered(reference.get());
         VersionUpdate changed = hasTag(offered.minor()) ? null : changedImage(reference.get(), offered);
-        List<VersionUpdate> updates = new ArrayList<>();
-        if (changed != null) updates.add(changed);
-        else if (offered.minor() != null) updates.add(update(UpdateKind.NEWER_VERSION, offered.minor()));
-        if (offered.major() != null) updates.add(update(UpdateKind.NEW_MAJOR_VERSION, offered.major()));
-        return new VersionInfo(currentVersion, isChecked(reference.get()), updates);
+        boolean changedMajor = changed != null && changed.kind() == UpdateKind.NEW_MAJOR_VERSION;
+        VersionUpdate minor =
+                changed != null && !changedMajor ? changed : update(UpdateKind.NEWER_VERSION, offered.minor());
+        // The tags know the newest major version, but one that can be pulled wins over one that can't.
+        VersionUpdate major = changedMajor && !hasTag(offered.major())
+                ? changed
+                : update(UpdateKind.NEW_MAJOR_VERSION, offered.major());
+        return new VersionInfo(
+                currentVersion,
+                isChecked(reference.get()),
+                Stream.of(minor, major).filter(Objects::nonNull).toList());
     }
 
-    /** The update behind the tag itself. A version that has no tag to change to is only named by it. */
+    /** The update behind the tag itself. It also names a higher version that has no tag to change to. */
     private @Nullable VersionUpdate changedImage(ImageReference reference, TagUpdates offered) {
         ContainerInspection replaced = replacement == null
                 ? null
@@ -143,19 +150,28 @@ public record VersionObservation(
                 : confirmed(reference, DETECTOR.declared(replaced).orElse(null));
         UpdateKind kind = POLICY.kind(manifest(), confirmed(reference, declaredVersion), version);
         if (kind == null) return null;
-        // There is room for one new major version, and the tags know the newest.
-        if (kind == UpdateKind.NEW_MAJOR_VERSION && offered.major() != null) kind = UpdateKind.CHANGED;
-        boolean newer = kind == UpdateKind.NEWER_VERSION || kind == UpdateKind.NEW_MAJOR_VERSION;
+        boolean major = kind == UpdateKind.NEW_MAJOR_VERSION;
+        boolean newer = major || kind == UpdateKind.NEWER_VERSION;
         return new VersionUpdate(
                 kind,
                 newer && replaced != null && version != null ? displayed(replaced, version) : null,
                 reference.lookupTag(),
                 false,
-                offered.minor() == null ? null : offered.minor().version(),
+                newest(major ? offered.major() : offered.minor(), newer ? version : null),
                 releases.get(kind));
     }
 
-    private VersionUpdate update(UpdateKind kind, TagUpdates.Found found) {
+    private static @Nullable String newest(TagUpdates.@Nullable Found offered, @Nullable DeclaredVersion than) {
+        if (offered == null) return null;
+        boolean higher = than == null
+                || TagShape.tryParse(offered.version())
+                        .filter(shape -> shape.version().compareTo(than.number()) > 0)
+                        .isPresent();
+        return higher ? offered.version() : null;
+    }
+
+    private @Nullable VersionUpdate update(UpdateKind kind, TagUpdates.@Nullable Found found) {
+        if (found == null) return null;
         return new VersionUpdate(
                 kind, found.version(), found.tag(), found.variantChanged(), found.newestVersion(), releases.get(kind));
     }
@@ -186,8 +202,8 @@ public record VersionObservation(
         if (image == null || !(latest instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata)))
             return List.of();
         String repository = ImageReference.tryParse(image).orElseThrow().canonicalRepository();
-        return DETECTOR.statedVersions(
-                new ContainerInspection(repository + ":" + LATEST, null, metadata.environment(), metadata.labels()));
+        return DETECTOR.statedVersions(new ContainerInspection(
+                repository + ":" + LATEST_TAG, null, metadata.environment(), metadata.labels()));
     }
 
     /** A tag with a version is compared with the other tags, and any other one with the image it now names. */
