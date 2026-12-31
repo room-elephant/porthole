@@ -1,58 +1,26 @@
 package com.roomelephant.porthole.dashboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class DashboardConfigurationTest {
-    @TempDir
-    Path directory;
-
     @Test
-    void usesDefaultsWhenExternalFileIsMissing() {
-        assertThat(load(directory.resolve("missing.yml")))
+    void loadsTheBuiltInMappings() throws IOException {
+        var mappings = new DashboardConfiguration().iconMappings();
+
+        assertThat(mappings)
                 .containsEntry("mongo", "mongodb")
-                .containsEntry("postgres", "postgresql");
+                .containsEntry("changedetection.io", "changedetection")
+                .containsEntry("vaultwarden/server", "vaultwarden");
     }
 
     @Test
-    void externalMappingsOverrideDefaultsAndAddNewIcons() throws IOException {
-        var file = directory.resolve("icons.yml");
-        Files.writeString(file, "postgres: custom-postgres\nmy-app: custom-app\n");
+    void everyMappingIsAnImageNameAndAnIconName() throws IOException {
+        var mappings = new DashboardConfiguration().iconMappings();
 
-        assertThat(load(file))
-                .containsEntry("mongo", "mongodb")
-                .containsEntry("postgres", "custom-postgres")
-                .containsEntry("my-app", "custom-app");
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"", "# no overrides\n", "null", "broken: ["})
-    void keepsDefaultsWhenExternalFileHasNoUsableMappings(String yaml) throws IOException {
-        var file = directory.resolve("icons.yml");
-        Files.writeString(file, yaml);
-
-        assertThat(load(file)).containsEntry("postgres", "postgresql");
-    }
-
-    @Test
-    void returnedMappingsAreImmutable() {
-        var mappings = load(directory.resolve("missing.yml"));
-
-        assertThatThrownBy(() -> mappings.put("postgres", "changed")).isInstanceOf(UnsupportedOperationException.class);
-    }
-
-    private Map<String, String> load(Path file) {
-        return new DashboardConfiguration()
-                .iconMappings(new DashboardProperties(
-                        new DashboardProperties.Icons(file.toString(), "https://icons.example/", ".webp")));
+        assertThat(mappings.keySet()).allMatch(image -> image.matches("[a-z0-9._-]+(/[a-z0-9._-]+)?"));
+        assertThat(mappings.values()).allMatch(icon -> icon.matches("[a-z0-9-]+"));
     }
 }

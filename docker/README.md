@@ -7,7 +7,7 @@ The images, their entrypoint and their default configuration. Every build uses t
 | `Dockerfile` | Production image, built by the release. Wraps a Linux native executable that must already be at `porthole` in the repository root. |
 | `Dockerfile.jvm` | Runs the JAR from `server/target`. For integration tests, recording native hints and local use. It has no `HEALTHCHECK`. |
 | `entrypoint.sh` | Gives the application access to the Docker socket and drops root |
-| `templates/` | The `application.yml` and `icons.yml` that the images put in `/app/config/` |
+| `templates/` | The `application.yml` that the images put in `/app/config/` |
 | `test_entrypoint.sh` | Tests the entrypoint of an image |
 
 ## Build

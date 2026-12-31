@@ -16,9 +16,6 @@ public record DashboardProperties(
         @Valid @NotNull(message = "Icons configuration is required")
         Icons icons) {
     public record Icons(
-            @NotBlank(message = "Icons path must be configured")
-            String path,
-
             @NotBlank(message = "Icons URL must be configured")
             String url,
 

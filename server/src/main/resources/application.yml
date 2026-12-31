@@ -66,7 +66,6 @@ porthole:
   # Icon configuration
   dashboard:
     icons:
-      path: /app/config/icons.yml
       # Keep @main: without a version, jsDelivr sometimes answers 403 for icons that exist.
       url: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/webp
       extension: .webp

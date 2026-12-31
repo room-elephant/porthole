@@ -73,7 +73,7 @@ To open a container's settings, use the **⋮** menu on its tile, or click its c
 
 Click the pencil next to the name to change it; clear it to go back to the default. The default is the Docker name without the Compose project and replica number: `smh-sonarr-1` in project `smh` shows as `sonarr`.
 
-Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, JPEG or SVG of up to 1 MB. A chosen icon no longer follows [icon mappings](#icon-mappings), even if it is the same as the automatic one. To go back to the automatic icon, use the API: `PATCH /api/entries/{id}` with `{"icon": null}`.
+Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, JPEG or SVG of up to 1 MB. A chosen icon stays until you change it, even if [the automatic one](#icons) changes. To go back to the automatic icon, use the API: `PATCH /api/entries/{id}` with `{"icon": null}`.
 
 #### Choosing What a Tile Opens
 
@@ -117,14 +117,9 @@ Everything has a default, so Porthole starts with nothing but the Docker socket 
 
 **Environment variables** use the property name in upper case, with dots turned into underscores and hyphens removed: `porthole.registry.cache.version-max-size` becomes `PORTHOLE_REGISTRY_CACHE_VERSIONMAXSIZE`. They win over YAML.
 
-**YAML files** go in `/app/config/` inside the container:
+**The YAML file** is `/app/config/application.yml` inside the container. It holds any `porthole.*` property on this page, except `porthole.data.dir`: the image sets `PORTHOLE_DATA_DIR`, which wins, so change that variable instead. The one in the image only repeats the defaults for version checks, the registry and the icon CDN.
 
-| File | Holds |
-| --- | --- |
-| `application.yml` | Any `porthole.*` property on this page, except `porthole.data.dir`: the image sets `PORTHOLE_DATA_DIR`, which wins, so change that variable instead. The one in the image only repeats the defaults for version checks, the registry and the icon CDN. |
-| `icons.yml` | [Icon mappings](#icon-mappings). Empty in the image. |
-
-Mount the whole directory or a single file:
+Mount your own over it:
 
 ```bash
 docker run -d -p 9753:9753 \
@@ -328,23 +323,9 @@ A tile's icon is the first of these that applies:
 
 1. The icon [chosen in the container's settings](#name-and-icon).
 2. Porthole's own logo, for Porthole's container.
-3. The [mapping](#icon-mappings) for the image name.
-4. The [Dashboard Icons](https://dashboardicons.com) entry with the image's name.
+3. The [Dashboard Icons](https://dashboardicons.com) entry for the image. Porthole looks for the image's name, and [knows the icon](../server/src/main/resources/icons.yml) of popular images whose name is different, such as `postgres` → `postgresql`.
 
 If the icon doesn't load, the tile shows Docker's logo, which always comes from `cdn.jsdelivr.net`.
-
-### Icon Mappings
-
-Map an image to another icon when its name isn't the icon's name. Put an `icons.yml` in [`/app/config/`](#how-to-configure-porthole):
-
-```yaml
-my-custom-app: react
-transmission-openvpn: transmission
-```
-
-The key is the last part of the image name, without registry, owner or tag: `transmission-openvpn` for `ghcr.io/example/transmission-openvpn:5`. When several projects use the same name, put the owner in front, as in `vaultwarden/server: vaultwarden`. A key with an owner wins over one without. The value is the name of an icon in [Dashboard Icons](https://dashboardicons.com).
-
-Mappings for popular images are [built in](../server/src/main/resources/icons.yml), such as `postgres` → `postgresql`. Your file can override them.
 
 ### Icon Settings
 
@@ -352,7 +333,6 @@ Mappings for popular images are [built in](../server/src/main/resources/icons.ym
 | --- | --- | --- |
 | `PORTHOLE_DASHBOARD_ICONS_URL` | `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/webp` | Where icons are loaded from |
 | `PORTHOLE_DASHBOARD_ICONS_EXTENSION` | `.webp` | File extension of those icons |
-| `PORTHOLE_DASHBOARD_ICONS_PATH` | `/app/config/icons.yml` | Where the mappings file is |
 
 The icon picker always lists, and previews, icons from `cdn.jsdelivr.net`.
 

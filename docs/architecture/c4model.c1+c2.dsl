@@ -38,7 +38,7 @@ workspace "Porthole" "A Docker dashboard that finds running containers and the p
                 !include c4model.c3.dsl
             }
             data = container "Data directory" "state.json with every saved entry, and the uploaded icon files" "Local filesystem, PORTHOLE_DATA_DIR" "Database"
-            config = container "Configuration" "Docker connections, registry settings and icon mappings" "application.yml, icons.yml" "Database"
+            config = container "Configuration" "Docker connections, registry settings and the icon CDN" "application.yml" "Database"
         }
 
         # C1
