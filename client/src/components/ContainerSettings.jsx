@@ -38,6 +38,44 @@ function EndpointOption({ id, label, tag = null, source = null, helper = null, s
     );
 }
 
+const PROTOCOLS = ['http', 'https'];
+
+/**
+ * A published port, whose protocol is Porthole's guess until the user switches it. The radio keeps its place whether or
+ * not the switch shows, so selecting a port doesn't recreate the control that has focus.
+ */
+function PortOption({ endpoint, selectionName, selected, onSelectEndpoint }) {
+    const { id, source, url, suggestedScheme } = endpoint;
+    const radioId = `${selectionName}-${id}`;
+    const tagId = `${radioId}-detail`;
+    const current = url.startsWith('https:') ? 'https' : 'http';
+    const switchTo = (scheme, target) => {
+        if (scheme === current) return;
+        onSelectEndpoint(scheme === suggestedScheme ? { id, source } : { id, source, scheme }, target);
+    };
+
+    return (
+        <div className={`endpoint-option endpoint-option--port ${selected ? 'selected' : ''}`}>
+            <input type="radio" id={radioId} name={selectionName} value={id} aria-label={url} aria-describedby={tagId}
+                checked={selected} onChange={event => onSelectEndpoint({ id, source }, event.currentTarget)} />
+            {selected && (
+                <fieldset aria-label="Protocol" className="segmented protocol-switch">
+                    {PROTOCOLS.map(scheme => (
+                        <button key={scheme} type="button" aria-pressed={scheme === current}
+                            onClick={event => switchTo(scheme, event.currentTarget)}>
+                            {scheme}
+                        </button>
+                    ))}
+                </fieldset>
+            )}
+            <label htmlFor={radioId} className="endpoint-port-label">
+                <span className="endpoint-url">{selected ? url.replace(/^https?:\/\//, '') : url}</span>
+                <span id={tagId} className={`endpoint-tag tag-${source}`}>{endpointTag(source)}</span>
+            </label>
+        </div>
+    );
+}
+
 function CustomUrlRow({ url, selected, selectionName, radioRef, onSelect, onEdit }) {
     const urlId = useId();
     return (
@@ -112,13 +150,24 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
     const radioRef = useRef(null);
     const addRef = useRef(null);
     const focusTarget = useRef(null);
+    const fieldsetRef = useRef(null);
+    // The control a save disabled, which gets focus back once that save has settled.
+    const savingControl = useRef(null);
     // The panel's controls unmount, and are disabled during a save, so focus moves
     // once the target control exists and the save has settled.
     useEffect(() => {
+        if (isSaving && savingControl.current) {
+            focusTarget.current = savingControl;
+            return;
+        }
         const target = focusTarget.current?.current;
         if (!target || editing || isSaving) return;
         focusTarget.current = null;
-        target.focus();
+        savingControl.current = null;
+        // Not if the user moved on to another control during the save: that would end what they are typing there.
+        // The page and the dialog, which a click on an empty part focuses, are not controls.
+        const active = document.activeElement;
+        if (!active || active.contains(fieldsetRef.current) || fieldsetRef.current.contains(active)) target.focus();
     });
 
     const endpoints = groupEndpointsBySource(container.endpoints.filter(endpoint => endpoint.source !== 'custom')).flatMap(group => group.endpoints);
@@ -128,13 +177,15 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
         setEditing(false);
         setSubmittedUrl(null);
     };
-    const select = selection => {
+    const select = (selection, target = null) => {
         focusTarget.current = null;
+        savingControl.current = target;
         closePanel();
         onSelectEndpoint(selection);
     };
     const save = url => {
         focusTarget.current = radioRef;
+        savingControl.current = null;
         if (url === serverUrl) {
             closePanel();
             return;
@@ -159,9 +210,12 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
     );
 
     return (
-        <fieldset className="settings-section endpoint-selection" disabled={isSaving} aria-busy={isSaving}>
+        <fieldset ref={fieldsetRef} className="settings-section endpoint-selection" disabled={isSaving} aria-busy={isSaving}>
             <legend className="settings-heading">Tile opens</legend>
-            {endpoints.map(endpoint => (
+            {endpoints.map(endpoint => endpoint.suggestedScheme ? (
+                <PortOption key={endpoint.id} endpoint={endpoint} selectionName={selectionName}
+                    selected={effectiveEndpointId === endpoint.id} onSelectEndpoint={select} />
+            ) : (
                 <EndpointOption key={endpoint.id} id={endpoint.id} label={endpoint.url} source={endpoint.source}
                     tag={endpointTag(endpoint.source)} selectionName={selectionName}
                     selectedEndpointId={effectiveEndpointId} onSelectEndpoint={select} />

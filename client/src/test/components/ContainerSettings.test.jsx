@@ -265,6 +265,66 @@ describe('ContainerSettings', () => {
     expect(screen.getAllByRole('radio').filter(radio => radio.checked)).toHaveLength(0);
   });
 
+  describe('protocol switch', () => {
+    const port = (number, url = `http://localhost:${number}/`) => ({ ...publishedEndpoint(number), url, suggestedScheme: 'http' });
+    const renderPorts = (props = {}, endpoints = [port(8080), port(9443)]) => {
+      const onSelectEndpoint = vi.fn();
+      render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, endpoints }}
+        selectedEndpointId="published-port:9443" onSelectEndpoint={onSelectEndpoint} {...props} />);
+      return onSelectEndpoint;
+    };
+    const protocol = () => screen.getByRole('group', { name: 'Protocol' });
+    const choice = scheme => within(protocol()).getByRole('button', { name: scheme });
+
+    it('shows only on the selected port', () => {
+      renderPorts();
+      expect(choice('http')).toHaveAttribute('aria-pressed', 'true');
+      expect(choice('https')).toHaveAttribute('aria-pressed', 'false');
+      expect(protocol().closest('.endpoint-option')).toHaveTextContent('localhost:9443/');
+      expect(screen.queryByText('http://localhost:9443/')).not.toBeInTheDocument();
+      expect(screen.getByText('http://localhost:8080/')).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'http://localhost:9443/' })).toBeChecked();
+    });
+
+    it.each([
+      ['Traefik', { id: 'traefik:http://a.example.com/', source: 'traefik', url: 'http://a.example.com/', suggestedScheme: null }],
+      ['custom', { id: 'custom', source: 'custom', url: 'http://a.example.com/', suggestedScheme: null }],
+    ])('is absent for a selected %s URL', (_, endpoint) => {
+      renderPorts({ selectedEndpointId: endpoint.id }, [port(8080), endpoint]);
+      expect(screen.queryByRole('group', { name: 'Protocol' })).not.toBeInTheDocument();
+    });
+
+    it('asks for the other protocol', async () => {
+      const onSelectEndpoint = renderPorts();
+      await userEvent.click(choice('https'));
+      expect(onSelectEndpoint.mock.calls).toStrictEqual([[{ id: 'published-port:9443', source: 'published-port', scheme: 'https' }]]);
+    });
+
+    it('leaves the scheme out when switching back to the suggestion', async () => {
+      const onSelectEndpoint = renderPorts({}, [port(9443, 'https://localhost:9443/')]);
+      expect(choice('https')).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(choice('http'));
+      expect(onSelectEndpoint.mock.calls).toStrictEqual([[{ id: 'published-port:9443', source: 'published-port' }]]);
+    });
+
+    it('does nothing when the current protocol is clicked', async () => {
+      const onSelectEndpoint = renderPorts();
+      await userEvent.click(choice('http'));
+      expect(onSelectEndpoint).not.toHaveBeenCalled();
+    });
+
+    it('is disabled while saving', () => {
+      renderPorts({ isSaving: true });
+      expect(choice('https')).toBeDisabled();
+    });
+
+    it('selects another port without a scheme when its address is clicked', async () => {
+      const onSelectEndpoint = renderPorts();
+      await userEvent.click(screen.getByText('http://localhost:8080/'));
+      expect(onSelectEndpoint.mock.calls).toStrictEqual([[{ id: 'published-port:8080', source: 'published-port' }]]);
+    });
+  });
+
   describe('custom URL', () => {
     const SAVED = 'https://saved.example.com/';
     const discovered = defaultProps.container.endpoints;

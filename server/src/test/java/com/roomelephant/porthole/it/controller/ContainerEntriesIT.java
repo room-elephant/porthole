@@ -138,7 +138,8 @@ class ContainerEntriesIT {
         assertThat(inventory(false).containers()).singleElement().satisfies(container -> {
             assertThat(container.sourceId()).isEqualTo("walker");
             assertThat(container.endpoints())
-                    .containsExactly(new EndpointView("custom", "custom", "https://shared.example.com/app", true));
+                    .containsExactly(
+                            new EndpointView("custom", "custom", "https://shared.example.com/app", true, null));
             assertThat(container.hasEndpoints()).isTrue();
             assertThat(container.hasWebUi()).isTrue();
         });
@@ -150,7 +151,8 @@ class ContainerEntriesIT {
         assertThat(inventory(false).containers())
                 .singleElement()
                 .satisfies(c -> assertThat(c.endpoints())
-                        .containsExactly(new EndpointView("custom", "custom", "https://shared.example.com/app", true)));
+                        .containsExactly(
+                                new EndpointView("custom", "custom", "https://shared.example.com/app", true, null)));
     }
 
     @ParameterizedTest
@@ -182,7 +184,8 @@ class ContainerEntriesIT {
         assertThat(porthole.app().getContainerId()).isNotEqualTo(previousContainer);
         assertThat(inventory(false).containers()).singleElement().satisfies(container -> {
             assertThat(container.endpoints())
-                    .containsExactly(new EndpointView("custom", "custom", "https://shared.example.com/app", true));
+                    .containsExactly(
+                            new EndpointView("custom", "custom", "https://shared.example.com/app", true, null));
             assertThat(container.hasEndpoints()).isTrue();
             assertThat(container.sourceId()).isEqualTo("walker");
             assertThat(container.hasWebUi()).isTrue();
@@ -196,8 +199,8 @@ class ContainerEntriesIT {
         porthole.list(containers("original-id", "{}", PUBLISHED_PORT));
         assertThat(inventory(false).containers()).hasSize(2).allSatisfy(container -> {
             assertThat(container.endpoints())
-                    .containsExactly(
-                            new EndpointView("published-port:8080", "published-port", "http://127.0.0.1:8080/", true));
+                    .containsExactly(new EndpointView(
+                            "published-port:8080", "published-port", "http://127.0.0.1:8080/", true, "http"));
             assertThat(container.hasWebUi()).isTrue();
         });
         select("walker", CUSTOM);
@@ -207,8 +210,12 @@ class ContainerEntriesIT {
                 .satisfies(container -> assertThat(container.endpoints())
                         .containsExactly(
                                 new EndpointView(
-                                        "published-port:8080", "published-port", "http://127.0.0.1:8080/", false),
-                                new EndpointView("custom", "custom", "https://shared.example.com/app", true)));
+                                        "published-port:8080",
+                                        "published-port",
+                                        "http://127.0.0.1:8080/",
+                                        false,
+                                        "http"),
+                                new EndpointView("custom", "custom", "https://shared.example.com/app", true, null)));
         select("walker", "\"none\"");
         assertThat(inventory(false).containers())
                 .filteredOn(c -> c.sourceId().equals("walker"))
@@ -216,17 +223,44 @@ class ContainerEntriesIT {
                 .satisfies(container -> {
                     assertThat(container.endpoints())
                             .containsExactly(new EndpointView(
-                                    "published-port:8080", "published-port", "http://127.0.0.1:8080/", false));
+                                    "published-port:8080", "published-port", "http://127.0.0.1:8080/", false, "http"));
                     assertThat(container.hasEndpoints()).isTrue();
                     assertThat(container.hasWebUi()).isFalse();
                 });
         select("walker", "null");
         assertThat(inventory(false).containers()).hasSize(2).allSatisfy(container -> {
             assertThat(container.endpoints())
-                    .containsExactly(
-                            new EndpointView("published-port:8080", "published-port", "http://127.0.0.1:8080/", true));
+                    .containsExactly(new EndpointView(
+                            "published-port:8080", "published-port", "http://127.0.0.1:8080/", true, "http"));
             assertThat(container.hasWebUi()).isTrue();
         });
+    }
+
+    @Test
+    void aSavedSchemeSwitchesThePublishedPortAndIsForgottenWithTheNextChoice() throws Exception {
+        porthole.list(containers("original-id", "{}", PUBLISHED_PORT));
+
+        select("walker", "{\"id\":\"published-port:8080\",\"scheme\":\"https\"}");
+
+        assertThat(walkerEndpoints())
+                .containsExactly(new EndpointView(
+                        "published-port:8080", "published-port", "https://127.0.0.1:8080/", true, "http"));
+        assertThat(stateFile()).contains("\"scheme\":\"https\"");
+
+        select("walker", "{\"id\":\"published-port:8080\"}");
+
+        assertThat(walkerEndpoints())
+                .containsExactly(new EndpointView(
+                        "published-port:8080", "published-port", "http://127.0.0.1:8080/", true, "http"));
+        assertThat(stateFile()).doesNotContain("\"scheme\"");
+    }
+
+    private List<EndpointView> walkerEndpoints() {
+        return inventory(false).containers().stream()
+                .filter(container -> container.sourceId().equals("walker"))
+                .findFirst()
+                .orElseThrow()
+                .endpoints();
     }
 
     @ParameterizedTest
@@ -239,7 +273,7 @@ class ContainerEntriesIT {
                 .singleElement()
                 .satisfies(container -> assertThat(container.endpoints())
                         .containsExactly(new EndpointView(
-                                "published-port:8080", "published-port", "http://127.0.0.1:8080/", true)));
+                                "published-port:8080", "published-port", "http://127.0.0.1:8080/", true, "http")));
         String before = stateFile();
         if (fallback.equals("published")) {
             porthole.list(containers("original-id", "{}", PUBLISHED_PORT.replace("8080", "9090")));
@@ -262,7 +296,11 @@ class ContainerEntriesIT {
                     if (fallback.equals("published")) {
                         assertThat(container.endpoints())
                                 .containsExactly(new EndpointView(
-                                        "published-port:9090", "published-port", "http://127.0.0.1:9090/", true));
+                                        "published-port:9090",
+                                        "published-port",
+                                        "http://127.0.0.1:9090/",
+                                        true,
+                                        "http"));
                     } else {
                         assertThat(container.endpoints()).hasSize(2).allMatch(endpoint -> !endpoint.selected());
                     }

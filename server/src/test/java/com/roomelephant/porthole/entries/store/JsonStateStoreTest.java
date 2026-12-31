@@ -12,6 +12,7 @@ import com.roomelephant.porthole.entries.EntryRef.LinkRef;
 import com.roomelephant.porthole.entries.EntryState;
 import com.roomelephant.porthole.entries.Icon.Library;
 import com.roomelephant.porthole.entries.Icon.Upload;
+import com.roomelephant.porthole.shared.UrlScheme;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -108,6 +109,28 @@ class JsonStateStoreTest {
     }
 
     @Test
+    void keepsTheSchemeOfAPublishedPort() throws IOException {
+        EntryState state = EntryState.EMPTY.with(portainer(new Discovered("published-port:9443", UrlScheme.HTTPS)));
+
+        store().save(state);
+
+        assertThat(Files.readString(file()))
+                .contains("\"endpoint\":{\"id\":\"published-port:9443\",\"scheme\":\"https\"}");
+        assertThat(store().load()).isEqualTo(state);
+    }
+
+    @Test
+    void leavesOutAMissingScheme() throws IOException {
+        store().save(EntryState.EMPTY.with(portainer(new Discovered("published-port:9443"))));
+
+        assertThat(Files.readString(file())).contains("\"endpoint\":{\"id\":\"published-port:9443\"}");
+    }
+
+    private static EntryRecord portainer(EndpointChoice choice) {
+        return new EntryRecord(new ContainerRef("walker", "portainer"), null, null, choice, null, false, true);
+    }
+
+    @Test
     void failsOnSchemaVersionAboveBuild() throws IOException {
         write("{\"schemaVersion\":2,\"entries\":[]}");
 
@@ -124,6 +147,8 @@ class JsonStateStoreTest {
             expected a JSON object      | []
             invalid entry id thing:x    | {"schemaVersion":1,"entries":[{"id":"thing:x","name":"x"}]}
             unknown endpoint kind foo   | {"schemaVersion":1,"entries":[{"id":"container:walker:a","endpoint":{"foo":"x"}}]}
+            scheme must be http or https | {"schemaVersion":1,"entries":[{"id":"container:walker:a","endpoint":{"id":"published-port:1","scheme":"ftp"}}]}
+            only for published ports    | {"schemaVersion":1,"entries":[{"id":"container:walker:a","endpoint":{"id":"traefik:http://a/","scheme":"https"}}]}
             unknown icon kind emoji     | {"schemaVersion":1,"entries":[{"id":"container:walker:a","icon":{"emoji":"x"}}]}
             name must be a string       | {"schemaVersion":1,"entries":[{"id":"container:walker:a","name":3}]}
             """)

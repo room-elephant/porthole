@@ -61,6 +61,12 @@ interface EntryPatchSchema {
     interface DiscoveredEndpoint {
         @Schema(description = "Candidate ID from the entry's endpoints", requiredMode = Schema.RequiredMode.REQUIRED)
         String getId();
+
+        @Schema(
+                description = "Protocol to open a published port with, instead of the suggested one. Published ports"
+                        + " only. Leave it out to use the suggested one: a saved scheme is not kept.",
+                allowableValues = {"http", "https"})
+        String getScheme();
     }
 
     @Schema(name = "CustomEndpoint", description = "An address of your own")

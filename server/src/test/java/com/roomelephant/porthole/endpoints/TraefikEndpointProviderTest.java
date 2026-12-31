@@ -27,7 +27,9 @@ class TraefikEndpointProviderTest {
                         "traefik:https://transmission.example.com/",
                         "traefik",
                         "https://transmission.example.com/",
-                        CandidateKind.ROUTED));
+                        CandidateKind.ROUTED,
+                        null))
+                .allSatisfy(candidate -> assertThat(candidate.suggestedScheme()).isNull());
     }
 
     @Test

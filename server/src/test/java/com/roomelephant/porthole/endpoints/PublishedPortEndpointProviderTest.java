@@ -3,6 +3,7 @@ package com.roomelephant.porthole.endpoints;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roomelephant.porthole.fleet.PublishedPort;
+import com.roomelephant.porthole.shared.UrlScheme;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,11 @@ class PublishedPortEndpointProviderTest {
         assertThat(provider.discover(EndpointFixtures.at(
                         EndpointFixtures.target(Set.of(new PublishedPort(51413, 51413)), Map.of()), "192.168.50.6")))
                 .containsExactly(new Candidate(
-                        "published-port:51413", "published-port", "http://192.168.50.6:51413/", CandidateKind.DIRECT));
+                        "published-port:51413",
+                        "published-port",
+                        "http://192.168.50.6:51413/",
+                        CandidateKind.DIRECT,
+                        new PortAddress("192.168.50.6", 51413, UrlScheme.HTTP)));
     }
 
     @Test
@@ -49,9 +54,29 @@ class PublishedPortEndpointProviderTest {
         EndpointTarget target =
                 EndpointFixtures.at(Set.of(new PublishedPort(hostPort, containerPort)), Map.of(), "docker.example.com");
 
-        assertThat(provider.discover(target))
-                .containsExactly(
-                        new Candidate("published-port:" + hostPort, "published-port", url, CandidateKind.DIRECT));
+        assertThat(provider.discover(target)).singleElement().satisfies(candidate -> {
+            assertThat(candidate.id()).isEqualTo("published-port:" + hostPort);
+            assertThat(candidate.url()).isEqualTo(url);
+            assertThat(candidate.suggestedScheme()).isEqualTo(containerPort == 443 ? UrlScheme.HTTPS : UrlScheme.HTTP);
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "9443, 9443, docker.example.com, HTTPS, https://docker.example.com:9443/",
+        "443, 80, docker.example.com, HTTPS, https://docker.example.com/",
+        "443, 443, docker.example.com, HTTP, http://docker.example.com:443/",
+        "80, 80, docker.example.com, HTTPS, https://docker.example.com:80/",
+        "80, 443, docker.example.com, HTTP, http://docker.example.com/",
+        "9443, 9443, 2001:db8::6, HTTPS, https://[2001:db8::6]:9443/"
+    })
+    void switchesTheScheme(int hostPort, int containerPort, String host, UrlScheme scheme, String url) {
+        EndpointTarget target = EndpointFixtures.at(Set.of(new PublishedPort(hostPort, containerPort)), Map.of(), host);
+
+        Candidate candidate = provider.discover(target).getFirst();
+
+        assertThat(candidate.urlWith(scheme)).isEqualTo(url);
+        assertThat(candidate.urlWith(null)).isEqualTo(candidate.url());
     }
 
     /** Docker can publish one host port to different container ports, on different addresses of the host. */

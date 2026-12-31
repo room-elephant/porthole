@@ -7,6 +7,7 @@ import com.roomelephant.porthole.entries.EntryState;
 import com.roomelephant.porthole.entries.Icon;
 import com.roomelephant.porthole.entries.StateStore;
 import com.roomelephant.porthole.shared.AtomicFiles;
+import com.roomelephant.porthole.shared.UrlScheme;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -31,6 +32,7 @@ public final class JsonStateStore implements StateStore {
     public static final int SCHEMA_VERSION = 1;
 
     private static final String NONE = "none";
+    private static final String SCHEME = "scheme";
 
     private final Path path;
     private final JsonMapper mapper;
@@ -114,6 +116,9 @@ public final class JsonStateStore implements StateStore {
     private static @Nullable EndpointChoice readEndpoint(@Nullable JsonNode endpoint) {
         if (endpoint == null) return null;
         if (endpoint.isString() && NONE.equals(endpoint.stringValue())) return EndpointChoice.NONE;
+        if (endpoint.size() == 2 && endpoint.has("id") && endpoint.has(SCHEME))
+            return new EndpointChoice.Discovered(
+                    requireString(endpoint, "id"), UrlScheme.parse(requireString(endpoint, SCHEME)));
         Map.Entry<String, JsonNode> only = single(endpoint, "endpoint");
         String value = requireString(only.getValue(), "endpoint." + only.getKey());
         return switch (only.getKey()) {
@@ -177,8 +182,10 @@ public final class JsonStateStore implements StateStore {
 
     private static void writeEndpoint(ObjectNode entry, EndpointChoice endpoint) {
         switch (endpoint) {
-            case EndpointChoice.Discovered(String id) ->
-                entry.putObject("endpoint").put("id", id);
+            case EndpointChoice.Discovered(String id, UrlScheme scheme) -> {
+                ObjectNode discovered = entry.putObject("endpoint").put("id", id);
+                if (scheme != null) discovered.put(SCHEME, scheme.value());
+            }
             case EndpointChoice.Custom(String url) ->
                 entry.putObject("endpoint").put("url", url);
             case EndpointChoice.None _ -> entry.put("endpoint", NONE);

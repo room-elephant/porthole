@@ -30,7 +30,7 @@ final class WebFixtures {
                 new IconSource.Library("sonarr"),
                 null,
                 List.of(new ResolvedEndpoint(
-                        "traefik:https://sonarr.example/", "traefik", "https://sonarr.example/", true)),
+                        "traefik:https://sonarr.example/", "traefik", "https://sonarr.example/", true, null)),
                 true,
                 false,
                 new ContainerFacts(
@@ -52,7 +52,7 @@ final class WebFixtures {
                 "base",
                 new IconSource.Upload(UPLOAD),
                 new Icon.Upload(UPLOAD),
-                List.of(new ResolvedEndpoint("custom", "custom", "http://192.168.50.1/", true)),
+                List.of(new ResolvedEndpoint("custom", "custom", "http://192.168.50.1/", true, null)),
                 true,
                 false,
                 null);

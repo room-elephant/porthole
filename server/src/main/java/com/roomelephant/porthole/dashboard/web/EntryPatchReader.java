@@ -4,6 +4,7 @@ import com.roomelephant.porthole.entries.EndpointChoice;
 import com.roomelephant.porthole.entries.EntryPatch;
 import com.roomelephant.porthole.entries.Icon;
 import com.roomelephant.porthole.entries.PatchField;
+import com.roomelephant.porthole.shared.UrlScheme;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -57,10 +58,17 @@ final class EntryPatchReader {
     }
 
     private static EndpointChoice endpoint(JsonNode value) {
-        String message = "endpoint must be {\"id\": candidate}, {\"url\": url} or \"none\"";
+        String message = "endpoint must be {\"id\": candidate}, {\"id\": published port, \"scheme\": \"http\" or"
+                + " \"https\"}, {\"url\": url} or \"none\"";
         if (value.isString()) {
             if (NONE.equals(value.stringValue())) return EndpointChoice.NONE;
             throw new IllegalArgumentException(message);
+        }
+        if (value.size() == 2 && value.has("id") && value.has("scheme")) {
+            JsonNode scheme = value.get("scheme");
+            return new EndpointChoice.Discovered(
+                    text(value.get("id"), "endpoint.id"),
+                    UrlScheme.parse(scheme.isString() ? scheme.stringValue() : ""));
         }
         Map.Entry<String, JsonNode> only = single(value, message);
         String text = text(only.getValue(), "endpoint." + only.getKey());

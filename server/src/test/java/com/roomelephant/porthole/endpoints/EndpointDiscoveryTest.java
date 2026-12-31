@@ -3,6 +3,7 @@ package com.roomelephant.porthole.endpoints;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.roomelephant.porthole.fleet.PublishedPort;
+import com.roomelephant.porthole.shared.UrlScheme;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,12 +32,14 @@ class EndpointDiscoveryTest {
                                     "published-port:51413",
                                     "published-port",
                                     "http://192.168.50.6:51413/",
-                                    CandidateKind.DIRECT),
+                                    CandidateKind.DIRECT,
+                                    new PortAddress("192.168.50.6", 51413, UrlScheme.HTTP)),
                             new Candidate(
                                     "traefik:https://app.example.com/",
                                     "traefik",
                                     "https://app.example.com/",
-                                    CandidateKind.ROUTED));
+                                    CandidateKind.ROUTED,
+                                    null));
         }
     }
 

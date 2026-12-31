@@ -6,6 +6,7 @@ import com.roomelephant.porthole.dashboard.DashboardEntry;
 import com.roomelephant.porthole.dashboard.ResolvedEndpoint;
 import com.roomelephant.porthole.entries.EntryRef;
 import com.roomelephant.porthole.entries.Icon;
+import com.roomelephant.porthole.shared.UrlScheme;
 import com.roomelephant.porthole.versions.VersionInfo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
@@ -93,9 +94,26 @@ public record EntryResponse(
         }
     }
 
-    public record EndpointResponse(String id, String source, String url, boolean selected) {
+    public record EndpointResponse(
+            String id,
+            String source,
+            String url,
+            boolean selected,
+
+            @Schema(
+                    description = "The protocol Porthole guessed for a published port; null for other endpoints",
+                    allowableValues = {"http", "https"},
+                    nullable = true)
+            @Nullable
+            String suggestedScheme) {
         static EndpointResponse from(ResolvedEndpoint endpoint) {
-            return new EndpointResponse(endpoint.id(), endpoint.source(), endpoint.url(), endpoint.selected());
+            @Nullable UrlScheme suggested = endpoint.suggestedScheme();
+            return new EndpointResponse(
+                    endpoint.id(),
+                    endpoint.source(),
+                    endpoint.url(),
+                    endpoint.selected(),
+                    suggested == null ? null : suggested.value());
         }
     }
 
