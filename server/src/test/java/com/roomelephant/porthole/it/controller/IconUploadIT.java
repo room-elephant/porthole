@@ -32,7 +32,7 @@ class IconUploadIT {
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3};
     private static final String ENTRY = "/api/entries/container:walker:shared-app";
     private static final String LIBRARY_URL =
-            "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/coredns.webp";
+            "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/webp/coredns.webp";
     private static final MediaType MERGE_PATCH = MediaType.parseMediaType("application/merge-patch+json");
 
     private static FakeDockerPorthole shared;

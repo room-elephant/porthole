@@ -7,7 +7,10 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-/** Picks a Dashboard Icons library name for an image: a configured mapping, else the image's own name. */
+/**
+ * Picks a Dashboard Icons library name for an image: the mapping for its owner and name, else the mapping for its name,
+ * else the name itself.
+ */
 @NullMarked
 @Component
 public class DefaultIcons {
@@ -20,10 +23,14 @@ public class DefaultIcons {
     }
 
     public String nameFor(@Nullable String image) {
-        String leaf =
-                ImageReference.tryParse(image).map(ImageReference::leafName).orElse("");
-        if (leaf.isBlank()) return DOCKER;
-        String mapped = iconMappings.get(leaf);
-        return mapped != null ? mapped : leaf.toLowerCase(Locale.ROOT).replace('_', '-');
+        return ImageReference.tryParse(image).map(this::nameFor).orElse(DOCKER);
+    }
+
+    private String nameFor(ImageReference image) {
+        String mapped = iconMappings.get(image.ownerAndName());
+        if (mapped == null) mapped = iconMappings.get(image.leafName());
+        return mapped != null
+                ? mapped
+                : image.leafName().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 }

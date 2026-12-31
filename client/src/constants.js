@@ -17,9 +17,12 @@ export const API = {
 
 export const EXTERNAL = { ID: '_external', NAME: 'External' };
 
+// Keep @main: without a version, jsDelivr sometimes answers 403 for icons that exist.
+const DASHBOARD_ICONS = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main';
+
 export const ICON_LIBRARY = {
-  METADATA_URL: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/metadata.json',
-  WEBP_BASE: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp',
+  METADATA_URL: `${DASHBOARD_ICONS}/metadata.json`,
+  WEBP_BASE: `${DASHBOARD_ICONS}/webp`,
 };
 
 export const RELEASES_URL = 'https://github.com/Room-Elephant/porthole/releases';
@@ -27,5 +30,5 @@ export const RELEASES_URL = 'https://github.com/Room-Elephant/porthole/releases'
 export const ASSETS = {
   PORTHOLE_ICON: 'porthole-mark.svg',
   PORTHOLE_FULL: 'porthole-full.webp',
-  FALLBACK_ICON: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/webp/docker.webp',
+  FALLBACK_ICON: `${DASHBOARD_ICONS}/webp/docker.webp`,
 };
