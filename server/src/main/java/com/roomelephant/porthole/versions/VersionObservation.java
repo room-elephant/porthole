@@ -8,7 +8,8 @@ import org.jspecify.annotations.*;
 /**
  * Retained remote facts scoped to one installed image identity. {@code declaredVersion} is what the
  * installed image itself declares, and {@code replacement} describes the image its tag now names, when that was read.
- * {@code releases} is where to read about the update, if there is one.
+ * {@code latest} is what the repository's {@code latest} image states, when only that can tell whether there is a newer
+ * version. {@code releases} is where to read about each update.
  */
 @NullMarked
 public record VersionObservation(
@@ -20,12 +21,14 @@ public record VersionObservation(
         @Nullable ManifestEvidence manifests,
         @Nullable DeclaredVersion declaredVersion,
         @Nullable ImageMetadata replacement,
-        @Nullable ReleaseLink releases) {
+        @Nullable RegistryLookup<ImageMetadata> latest,
+        Map<UpdateKind, ReleaseLink> releases) {
     private static final UpdatePolicy POLICY = new UpdatePolicy();
     private static final InstalledVersionDetector DETECTOR = new InstalledVersionDetector();
 
     public VersionObservation {
         installedDigests = List.copyOf(installedDigests);
+        releases = Map.copyOf(releases);
     }
 
     boolean belongsTo(@Nullable String reference, String id) {
@@ -42,10 +45,11 @@ public record VersionObservation(
                 manifests,
                 declaredVersion,
                 metadata,
+                latest,
                 releases);
     }
 
-    VersionObservation withReleases(@Nullable ReleaseLink link) {
+    VersionObservation withReleases(Map<UpdateKind, ReleaseLink> links) {
         return new VersionObservation(
                 image,
                 imageId,
@@ -55,15 +59,16 @@ public record VersionObservation(
                 manifests,
                 declaredVersion,
                 replacement,
-                link);
+                latest,
+                links);
     }
 
-    /** The digest of the image that replaced the installed one, when no higher release explains the update already. */
+    /** The digest of the image that replaced the installed one, when no tag to change to explains the update already. */
     Optional<String> undescribedReplacement() {
         Optional<ImageReference> reference = checkedReference();
         if (reference.isEmpty()
                 || manifests == null
-                || release(reference.get()) == UpdatePolicy.Evidence.POSITIVE
+                || hasTag(offered(reference.get()).minor())
                 || manifest() != UpdatePolicy.Evidence.POSITIVE
                 || !(manifests.tagged() instanceof RegistryLookup.Available<ManifestMetadata>(ManifestMetadata tagged)))
             return Optional.empty();
@@ -90,47 +95,76 @@ public record VersionObservation(
     }
 
     /** Whether both checks found the same update, as far as they know: a tag may have moved to another image. */
-    boolean isSameUpdateAs(VersionObservation other) {
-        VersionInfo mine = toVersionInfo();
-        VersionInfo theirs = other.toVersionInfo();
+    boolean isSameUpdateAs(VersionObservation other, VersionUpdate update) {
         return Objects.equals(image, other.image)
                 && Objects.equals(imageId, other.imageId)
-                && mine.update() == theirs.update()
-                && Objects.equals(mine.latestVersion(), theirs.latestVersion())
-                && Objects.equals(replacement, other.replacement);
+                && Objects.equals(replacement, other.replacement)
+                && other.toVersionInfo().updates().stream()
+                        .anyMatch(theirs -> theirs.kind() == update.kind()
+                                && Objects.equals(theirs.version(), update.version())
+                                && Objects.equals(theirs.tag(), update.tag()));
     }
 
     public VersionInfo toVersionInfo() {
         Optional<ImageReference> reference = checkedReference();
-        if (reference.isEmpty()) return new VersionInfo(currentVersion, null, null, null);
-        UpdatePolicy.Evidence release = release(reference.get());
+        if (reference.isEmpty()) return new VersionInfo(currentVersion, false, List.of());
+        TagUpdates offered = offered(reference.get());
+        VersionUpdate changed = hasTag(offered.minor()) ? null : changedImage(reference.get(), offered);
+        List<VersionUpdate> updates = new ArrayList<>();
+        if (changed != null) updates.add(changed);
+        else if (offered.minor() != null) updates.add(update(UpdateKind.NEWER_VERSION, offered.minor()));
+        if (offered.major() != null) updates.add(update(UpdateKind.NEW_MAJOR_VERSION, offered.major()));
+        return new VersionInfo(currentVersion, isChecked(reference.get()), updates);
+    }
+
+    /** The update behind the tag itself. A version that has no tag to change to is only named by it. */
+    private @Nullable VersionUpdate changedImage(ImageReference reference, TagUpdates offered) {
         ContainerInspection replaced = replacement == null
                 ? null
                 : new ContainerInspection(image, null, replacement.environment(), replacement.labels());
         DeclaredVersion version = replaced == null
                 ? null
-                : confirmed(reference.get(), DETECTOR.declared(replaced).orElse(null));
-        UpdateKind kind = POLICY.kind(release, manifest(), confirmed(reference.get(), declaredVersion), version);
-        String latest;
-        if (kind == null || release == UpdatePolicy.Evidence.POSITIVE) {
-            latest = catalogue == null ? null : new ReleasePolicy().latest(reference.get(), currentVersion, catalogue);
-        } else if (kind == UpdateKind.NEWER_VERSION && replaced != null && version != null) {
-            latest = displayed(replaced, version);
-        } else {
-            latest = null;
-        }
-        return new VersionInfo(currentVersion, latest, kind, kind == null ? null : releases);
+                : confirmed(reference, DETECTOR.declared(replaced).orElse(null));
+        UpdateKind kind = POLICY.kind(manifest(), confirmed(reference, declaredVersion), version);
+        if (kind == null) return null;
+        // There is room for one new major version, and the tags know the newest.
+        if (kind == UpdateKind.NEW_MAJOR_VERSION && offered.major() != null) kind = UpdateKind.CHANGED;
+        boolean newer = kind == UpdateKind.NEWER_VERSION || kind == UpdateKind.NEW_MAJOR_VERSION;
+        return new VersionUpdate(
+                kind,
+                newer && replaced != null && version != null ? displayed(replaced, version) : null,
+                reference.lookupTag(),
+                false,
+                offered.minor() == null ? null : offered.minor().version(),
+                releases.get(kind));
+    }
+
+    private VersionUpdate update(UpdateKind kind, TagUpdates.Found found) {
+        return new VersionUpdate(
+                kind, found.version(), found.tag(), found.variantChanged(), found.newestVersion(), releases.get(kind));
+    }
+
+    private static boolean hasTag(TagUpdates.@Nullable Found found) {
+        return found != null && found.tag() != null;
+    }
+
+    private TagUpdates offered(ImageReference reference) {
+        Optional<TagShape> pinned = TagShape.tryParse(reference.lookupTag());
+        return pinned.isEmpty() || catalogue == null
+                ? TagUpdates.NONE
+                : TagUpdates.find(pinned.get(), currentVersion, catalogue);
+    }
+
+    /** A tag with a version is compared with the other tags, and any other one with the image it now names. */
+    private boolean isChecked(ImageReference reference) {
+        Optional<TagShape> pinned = TagShape.tryParse(reference.lookupTag());
+        boolean digestsCompared = manifest() != UpdatePolicy.Evidence.INCONCLUSIVE;
+        if (pinned.isEmpty()) return digestsCompared;
+        return catalogue != null && (digestsCompared || !pinned.get().isSingleNumber());
     }
 
     private Optional<ImageReference> checkedReference() {
         return ImageReference.tryParse(image).filter(reference -> reference.isMutable() && !installedDigests.isEmpty());
-    }
-
-    private UpdatePolicy.Evidence release(ImageReference reference) {
-        RegistryLookup<TagCatalogue> releases = catalogue == null
-                ? new RegistryLookup.Unavailable<>("No catalogue evidence")
-                : new RegistryLookup.Available<>(catalogue);
-        return POLICY.release(reference, currentVersion, releases);
     }
 
     private UpdatePolicy.Evidence manifest() {

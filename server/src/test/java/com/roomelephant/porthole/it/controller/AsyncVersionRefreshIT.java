@@ -13,6 +13,7 @@ import com.roomelephant.porthole.it.infra.IntegrationTestBase;
 import com.roomelephant.porthole.it.infra.NoNewHints;
 import com.roomelephant.porthole.it.infra.PortholeClient;
 import com.roomelephant.porthole.versions.UpdateKind;
+import com.roomelephant.porthole.versions.VersionInfos;
 import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -78,7 +79,9 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
     void bootChecksVersionsBeforeAnyContainerRequest() throws Exception {
         startPorthole();
         assertThat(completed.await(20, TimeUnit.SECONDS)).isTrue();
-        assertThat(fetchCachedVersion(fixture.getContainerId()).latestVersion()).isEqualTo("2.0.0");
+        assertThat(VersionInfos.only(fetchCachedVersion(fixture.getContainerId()))
+                        .version())
+                .isEqualTo("2.0.0");
     }
 
     @Test
@@ -96,7 +99,9 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
         } finally {
             release.countDown();
         }
-        assertThat(fetchCachedVersion(fixture.getContainerId()).update()).isEqualTo(UpdateKind.NEWER_VERSION);
+        assertThat(VersionInfos.only(fetchCachedVersion(fixture.getContainerId()))
+                        .kind())
+                .isEqualTo(UpdateKind.NEW_MAJOR_VERSION);
     }
 
     @Test
@@ -104,24 +109,30 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
         porthole.withEnv("PORTHOLE_VERSIONS_REFRESHINTERVAL", "1h")
                 .withEnv("PORTHOLE_REGISTRY_CACHE_TTL", "1h")
                 .withEnv("PORTHOLE_REGISTRY_CACHE_VERSIONMAXSIZE", "1000");
-        assertThat(fetchCachedVersion(fixture.getContainerId()).latestVersion()).isEqualTo("2.0.0");
+        assertThat(VersionInfos.only(fetchCachedVersion(fixture.getContainerId()))
+                        .version())
+                .isEqualTo("2.0.0");
         wireMockClient().stubFor(get(urlEqualTo(TAGS)).atPriority(1).willReturn(okJson("{\"tags\":[\"3.0.0\"]}")));
         var response = postVersionCheck();
         assertThat(response.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.ACCEPTED);
         await().atMost(Duration.ofSeconds(10))
-                .untilAsserted(() ->
-                        assertThat(listedFixture().version().latestVersion()).isEqualTo("3.0.0"));
+                .untilAsserted(() -> assertThat(
+                                VersionInfos.only(listedFixture().version()).version())
+                        .isEqualTo("3.0.0"));
     }
 
     @Test
     void configuredScheduleRefreshesAndKeepsSuccessDuringRegistryOutage() {
         porthole.withEnv("PORTHOLE_VERSIONS_REFRESHINTERVAL", "250ms");
-        assertThat(fetchCachedVersion(fixture.getContainerId()).latestVersion()).isEqualTo("2.0.0");
+        assertThat(VersionInfos.only(fetchCachedVersion(fixture.getContainerId()))
+                        .version())
+                .isEqualTo("2.0.0");
         var newer = wireMockClient()
                 .stubFor(get(urlEqualTo(TAGS)).atPriority(1).willReturn(okJson("{\"tags\":[\"3.0.0\"]}")));
         await().atMost(Duration.ofSeconds(10))
-                .untilAsserted(() ->
-                        assertThat(listedFixture().version().latestVersion()).isEqualTo("3.0.0"));
+                .untilAsserted(() -> assertThat(
+                                VersionInfos.only(listedFixture().version()).version())
+                        .isEqualTo("3.0.0"));
         wireMockClient().removeStub(newer);
         var failed =
                 wireMockClient().stubFor(get(urlEqualTo(TAGS)).atPriority(1).willReturn(serverError()));
@@ -130,8 +141,8 @@ class AsyncVersionRefreshIT extends IntegrationTestBase {
                                 .anyMatch(e -> e.getStubMapping() != null
                                         && e.getStubMapping().getId().equals(failed.getId())))
                         .isTrue());
-        assertThat(listedFixture().version().latestVersion()).isEqualTo("3.0.0");
-        assertThat(listedFixture().version().update()).isEqualTo(UpdateKind.NEWER_VERSION);
+        assertThat(VersionInfos.only(listedFixture().version()).version()).isEqualTo("3.0.0");
+        assertThat(VersionInfos.only(listedFixture().version()).kind()).isEqualTo(UpdateKind.NEW_MAJOR_VERSION);
     }
 
     private ContainerView listedFixture() {

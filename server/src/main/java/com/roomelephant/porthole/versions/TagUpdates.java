@@ -36,8 +36,8 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
                 .filter(tag -> tag.isNumberedLike(pinned) && isHigher(tag.version(), pinned, running))
                 .toList();
         return new TagUpdates(
-                newest(pinned, higher, tag -> !isMajor(tag.version(), pinned)),
-                newest(pinned, higher, tag -> isMajor(tag.version(), pinned)));
+                newest(pinned, higher, tag -> !tag.version().isMajorUpdateOf(pinned.version())),
+                newest(pinned, higher, tag -> tag.version().isMajorUpdateOf(pinned.version())));
     }
 
     private static @Nullable Found newest(TagShape pinned, List<TagShape> higher, Predicate<TagShape> slot) {
@@ -90,7 +90,9 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
                 .map(TagShape::tag)
                 .orElse(null);
         Found found = new Found(latest.get().number(), tag, false, null);
-        return isMajor(latest.get().version(), pinned) ? new TagUpdates(minor, found) : new TagUpdates(found, major);
+        return latest.get().version().isMajorUpdateOf(pinned.version())
+                ? new TagUpdates(minor, found)
+                : new TagUpdates(found, major);
     }
 
     /** The version that a tag names, such as 12.4 in 12.4ubu2604-ls66. A single number may be anything. */
@@ -118,10 +120,5 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
                         .filter(installed -> installed.refines(pinned.version()))
                         .filter(installed -> version.compareTo(installed) <= 0)
                         .isEmpty();
-    }
-
-    private static boolean isMajor(NumericVersion version, TagShape pinned) {
-        return !pinned.version().isDated()
-                && version.major().compareTo(pinned.version().major()) > 0;
     }
 }

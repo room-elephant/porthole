@@ -41,14 +41,17 @@ public record NumericVersion(List<BigInteger> components) implements Comparable<
                 && components.subList(0, other.components.size()).equals(other.components);
     }
 
-    /** The first number, which most projects change for a release that breaks something. */
-    BigInteger major() {
-        return components.getFirst();
+    /**
+     * Whether the first number is higher, which most projects change for a release that breaks something. A year isn't
+     * one.
+     */
+    boolean isMajorUpdateOf(NumericVersion other) {
+        return !other.isDated() && components.getFirst().compareTo(other.components.getFirst()) > 0;
     }
 
     /** Whether the version starts with a year, as in 2021.11.18. */
     boolean isDated() {
-        return major().compareTo(FIRST_YEAR) >= 0;
+        return components.getFirst().compareTo(FIRST_YEAR) >= 0;
     }
 
     @Override

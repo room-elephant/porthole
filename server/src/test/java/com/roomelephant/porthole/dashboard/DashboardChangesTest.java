@@ -18,10 +18,9 @@ import com.roomelephant.porthole.entries.EntryRef.ContainerRef;
 import com.roomelephant.porthole.fleet.ContainerKey;
 import com.roomelephant.porthole.fleet.Source;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
-import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionChange;
 import com.roomelephant.porthole.versions.VersionChecks;
-import com.roomelephant.porthole.versions.VersionInfo;
+import com.roomelephant.porthole.versions.VersionInfos;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -167,8 +166,8 @@ class DashboardChangesTest {
         changes.onSnapshot(snapshot());
         changes.onEntriesChanged(APP, new EntryRecord(APP, "App", null, null, null, false, true));
         changes.onEntriesChanged(APP, null);
-        changes.onVersionsChanged(new VersionChange.Result(
-                new ContainerKey("lab-a", "abc"), null, new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION, null)));
+        changes.onVersionsChanged(
+                new VersionChange.Result(new ContainerKey("lab-a", "abc"), null, VersionInfos.newer("1.0", "1.1")));
         changes.onVersionsChanged(new VersionChange.Run(new VersionChecks(true, null)));
         changes.onVersionsChanged(new VersionChange.Run(new VersionChecks(false, Instant.EPOCH)));
 
@@ -179,7 +178,7 @@ class DashboardChangesTest {
                                 + new EntryRecord(APP, "App", null, null, null, false, true),
                         "Dashboard revision " + (START + 3) + ": entry container:lab-a:app deleted",
                         "Dashboard revision " + (START + 4) + ": version of lab-a/abc: null → "
-                                + new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION, null),
+                                + VersionInfos.newer("1.0", "1.1"),
                         "Dashboard revision " + (START + 5) + ": version check started",
                         "Dashboard revision " + (START + 6) + ": version check finished at 1970-01-01T00:00:00Z");
     }

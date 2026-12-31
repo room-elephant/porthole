@@ -6,11 +6,14 @@ import static com.github.tomakehurst.wiremock.client.WireMock.head;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlMatching;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.github.dockerjava.api.command.InspectImageResponse;
 import com.roomelephant.porthole.it.infra.ContainerAwareIntegrationTestBase;
 import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionInfo;
+import com.roomelephant.porthole.versions.VersionInfos;
+import com.roomelephant.porthole.versions.VersionUpdate;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +47,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
 
     @Test
     void foreignRegistryNeverContactsDockerHub() {
-        assertThat(fetchVersion(testAppContainer.getContainerId()).update()).isNull();
+        assertThat(fetchVersion(testAppContainer.getContainerId()).updates()).isEmpty();
         assertThat(wireMockClient().getAllServeEvents().stream()
                         .filter(event -> event.getRequest().getUrl().contains("/library/pause/")))
                 .isEmpty();
@@ -59,8 +62,24 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
         VersionInfo response = fetchVersion(hubVersion.getContainerId());
 
         assertThat(response.currentVersion()).isEqualTo("1.36.1");
-        assertThat(response.latestVersion()).isEqualTo("1.37.0");
-        assertThat(response.update()).isEqualTo(UpdateKind.NEWER_VERSION);
+        assertThat(VersionInfos.only(response).version()).isEqualTo("1.37.0");
+        assertThat(VersionInfos.only(response).kind()).isEqualTo(UpdateKind.NEWER_VERSION);
+    }
+
+    @Test
+    void offersMinorAndMajorUpdates() {
+        stubAuth();
+        stubRegistryTags("busybox", "1.36.1", "1.37.0", "2.0.0");
+        stubManifestDigest("busybox", "1.36.1", getLocalDigest(HUB_IMAGE));
+
+        VersionInfo response = fetchVersion(hubVersion.getContainerId());
+
+        assertThat(response.checked()).isTrue();
+        assertThat(response.updates())
+                .extracting(VersionUpdate::kind, VersionUpdate::version, VersionUpdate::tag)
+                .containsExactly(
+                        tuple(UpdateKind.NEWER_VERSION, "1.37.0", "1.37.0"),
+                        tuple(UpdateKind.NEW_MAJOR_VERSION, "2.0.0", "2.0.0"));
     }
 
     @Test
@@ -87,8 +106,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
                             .filter(event -> event.getRequest().getUrl().contains("/library/my-local-image/")))
                     .isEmpty();
         assertThat(response.currentVersion()).isEqualTo("1.0");
-        assertThat(response.latestVersion()).isNull();
-        assertThat(response.update()).isNull();
+        assertThat(response.updates()).isEmpty();
     }
 
     @Test
@@ -103,8 +121,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
         VersionInfo response = fetchVersion(containerId);
 
         assertThat(response.currentVersion()).isEqualTo(MUTABLE_TAG);
-        assertThat(response.latestVersion()).isNull();
-        assertThat(response.update()).isNull();
+        assertThat(response.updates()).isEmpty();
     }
 
     @Test
@@ -119,8 +136,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
         VersionInfo response = fetchVersion(containerId);
 
         assertThat(response.currentVersion()).isEqualTo(MUTABLE_TAG);
-        assertThat(response.latestVersion()).isNull();
-        assertThat(response.update()).isEqualTo(UpdateKind.CHANGED);
+        assertThat(VersionInfos.only(response).kind()).isEqualTo(UpdateKind.CHANGED);
     }
 
     @Test
@@ -134,7 +150,7 @@ class VersionEndpointIT extends ContainerAwareIntegrationTestBase {
 
         VersionInfo response = fetchVersion(containerId);
 
-        assertThat(response.update()).isEqualTo(UpdateKind.CHANGED);
+        assertThat(VersionInfos.only(response).kind()).isEqualTo(UpdateKind.CHANGED);
     }
 
     private String getLocalDigest(String imageName) {

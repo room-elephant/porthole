@@ -75,7 +75,7 @@ class RegistryServiceTest {
         TagCatalogue catalogue = (TagCatalogue)
                 assertInstanceOf(RegistryLookup.Available.class, result).value();
         assertEquals(1001, catalogue.tags().size());
-        assertEquals("2.0", new ReleasePolicy().latest(IMAGE, "1.0", catalogue));
+        assertEquals("2.0", catalogue.tags().getLast());
         server.verify();
     }
 

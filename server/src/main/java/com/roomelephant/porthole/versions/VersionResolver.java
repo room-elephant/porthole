@@ -34,11 +34,11 @@ public class VersionResolver {
         String current = detector.detect(inspection);
         Optional<ImageReference> reference = ImageReference.tryParse(image).filter(ImageReference::isMutable);
         if (reference.isEmpty() || imageId == null)
-            return new VersionObservation(image, imageId, current, List.of(), null, null, null, null, null);
+            return new VersionObservation(image, imageId, current, List.of(), null, null, null, null, null, Map.of());
         ImageInspection installed = docker.inspectImage(key.sourceId(), imageId);
         List<String> matching = reference.get().matchingDigests(installed.repoDigests());
         if (matching.isEmpty())
-            return new VersionObservation(image, imageId, current, matching, null, null, null, null, null);
+            return new VersionObservation(image, imageId, current, matching, null, null, null, null, null, Map.of());
         TagCatalogue catalogue = null;
         ManifestEvidence conclusive = null;
         if (previous != null && previous.belongsTo(image, imageId)) {
@@ -65,7 +65,8 @@ public class VersionResolver {
                 detector.declared(new ContainerInspection(image, imageId, installed.environment(), installed.labels()))
                         .orElse(null),
                 null,
-                null);
+                null,
+                Map.of());
         Optional<String> replacement = observation.undescribedReplacement();
         if (replacement.isPresent()
                 && registry.readImage(reference.get(), replacement.get(), installed.os(), installed.architecture())
@@ -73,23 +74,25 @@ public class VersionResolver {
             observation = observation.withReplacement(metadata);
         VersionObservation result = observation;
         VersionInfo info = result.toVersionInfo();
-        if (info.update() == null) return result;
+        if (info.updates().isEmpty()) return result;
+        VersionUpdate update = info.updates().getFirst();
         AtomicBoolean unknownImage = new AtomicBoolean();
         ReleaseLink link = releaseLinks.find(
                 reference.get(),
                 inspection.labels(),
                 installed.labels(),
-                info.latestVersion(),
-                () -> statedByUpdate(reference.get(), installed, matching, result, info.latestVersion(), unknownImage));
+                update.version(),
+                () -> statedByUpdate(reference.get(), installed, matching, result, update.version(), unknownImage));
         // Only when the registry didn't say which image the update is: if it did, the link is already right for it.
+        ReleaseLink before = previous == null ? null : previous.releases().get(update.kind());
         boolean keepPrevious = unknownImage.get()
                 && link != null
                 && !link.exact()
-                && previous != null
-                && previous.releases() != null
-                && previous.releases().exact()
-                && result.isSameUpdateAs(previous);
-        return result.withReleases(keepPrevious ? previous.releases() : link);
+                && before != null
+                && before.exact()
+                && result.isSameUpdateAs(previous, update);
+        ReleaseLink chosen = keepPrevious ? before : link;
+        return chosen == null ? result : result.withReleases(Map.of(update.kind(), chosen));
     }
 
     /** The versions that the image to update to states, without those that can't be the update's. */
