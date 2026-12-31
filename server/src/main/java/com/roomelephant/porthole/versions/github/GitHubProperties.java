@@ -20,5 +20,5 @@ public record GitHubProperties(
         @NotNull(message = "GitHub API URL must be configured")
         @Pattern(regexp = PLAIN_URL, message = "GitHub API URL must start with http:// or https:// and not end with /")
         String apiUrl) {
-    private static final String PLAIN_URL = "https?://[^\\s/]+(?:/[^\\s/]+)*";
+    private static final String PLAIN_URL = "https?://[^\\s/]++(?:/[^\\s/]++)*+";
 }

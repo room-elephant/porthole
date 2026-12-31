@@ -213,4 +213,14 @@ class GitHubReleasePagesTest {
                     .run(context -> assertThat(context).hasFailed());
         }
     }
+
+    @Test
+    void aVeryLongAddressCanBeValidated() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(GitHubConfiguration.class)
+                .withPropertyValues(
+                        "porthole.github.url=https://github.com" + "/a".repeat(20_000),
+                        "porthole.github.api-url=https://api.github.com")
+                .run(context -> assertThat(context).hasNotFailed());
+    }
 }
