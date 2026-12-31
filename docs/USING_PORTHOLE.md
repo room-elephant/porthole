@@ -67,7 +67,7 @@ Links appear in their own **External** section. When you group by stack there is
 
 To open a container's settings, use the **⋮** menu on its tile, or click its chip if it has no web UI. What you save there belongs to the source ID and the container name. It survives updating or recreating the container, but not renaming it in Docker.
 
-<img src="images/container-settings.png" alt="Pi-hole's settings: its status, the URLs its tile can open, an available update, and switches for the update badge and hiding" width="420">
+<img src="images/container-settings.png" alt="Pi-hole's settings: its status, the URLs its tile can open, an available update, the choices for the update badge, and a switch for hiding" width="420">
 
 #### Name and Icon
 
@@ -88,7 +88,13 @@ To go back to automatic selection, use the API: `PATCH /api/entries/{id}` with `
 
 #### Update Badge
 
-Turn off **Show update badge** for containers you don't intend to update. The settings still show the new version, and checks continue.
+**Update badge** says which updates show the badge on the container's tile, in every browser:
+
+- **All**, the default: any update.
+- **Only minor**: every update except a new major version, so rebuilt images and patches count. Choose it for a container that you keep on its major version, such as a database.
+- **None**: no badge.
+
+The settings list every update whatever you choose, and checks continue.
 
 #### Hiding Containers
 
@@ -102,7 +108,7 @@ Press `/` to jump to the search field and `Esc` to clear it. It searches names, 
 
 ### Changing Settings Through the API
 
-`PATCH /api/entries/{id}` changes a container's `name`, `icon`, `endpoint`, `hidden` or `showUpdateBadge`, and `null` restores the default. The ID is `container:<sourceId>:<containerName>`:
+`PATCH /api/entries/{id}` changes a container's `name`, `icon`, `endpoint`, `hidden` or `updateBadge` (`all`, `minor` or `none`), and `null` restores the default. The ID is `container:<sourceId>:<containerName>`:
 
 ```bash
 curl -X PATCH http://docker.example.com:9753/api/entries/container:local:my-app \
