@@ -488,7 +488,7 @@ describe('ContainerSettings', () => {
 
     it('disables the row and panel while saving and exposes pending and error feedback', () => {
       const view = renderSaved({ isSaving: true });
-      expect(screen.getByText('Saving selection…')).toHaveAttribute('role', 'status');
+      expect(screen.getAllByRole('status')).toContain(screen.getByText('Saving selection…'));
       screen.getAllByRole('radio').forEach(radio => expect(radio).toBeDisabled());
       expect(editButton()).toBeDisabled();
       view.rerender(<ContainerSettings {...defaultProps} container={withCustom()} selectedEndpointId="custom" saveError={new Error('Disk is full')} />);

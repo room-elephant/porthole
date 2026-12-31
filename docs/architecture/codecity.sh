@@ -36,7 +36,7 @@ for candidate in python3 python3.14 python3.13 python3.12 python3.11 python3.10;
 		break
 	fi
 done
-[ -n "$python" ] || fail "no Python 3.10 or newer was found as python3 or python3.10 to python3.14; install one (brew install python@3.13)."
+[[ -n "$python" ]] || fail "no Python 3.10 or newer was found as python3 or python3.10 to python3.14; install one (brew install python@3.13)."
 
 # The tool runs a bare python3, so give it a directory in which python3 is the one found above.
 mkdir -p "$work/bin"
@@ -45,17 +45,17 @@ ln -sf "$python" "$work/bin/python3"
 # sips turns Chrome's PNG into the JPEG, and Chrome draws the picture (CHROME overrides where it is looked for).
 command -v sips >/dev/null 2>&1 || fail "sips was not found; this script runs on macOS."
 chrome=${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}
-[ -x "$chrome" ] || fail "Chrome was not found at $chrome; install Google Chrome or set CHROME to its executable."
+[[ -x "$chrome" ]] || fail "Chrome was not found at $chrome; install Google Chrome or set CHROME to its executable."
 
 # The pinned tool: cloned once, reused, and moved back to the pin if it was left elsewhere.
-if [ -e "$tool" ] && [ ! -d "$tool/.git" ]; then
+if [[ -e "$tool" ]] && [[ ! -d "$tool/.git" ]]; then
 	fail "${tool#"$root"/} exists but is not a clone of the tool; remove it (rm -rf .codecity/tool) and run again."
 fi
-if [ ! -d "$tool/.git" ]; then
+if [[ ! -d "$tool/.git" ]]; then
 	echo "codecity: cloning the Code City tool at $pin into .codecity/tool."
 	git clone --quiet "$tool_url" "$tool"
 fi
-if [ "$(git -C "$tool" rev-parse --short=7 HEAD)" != "$pin" ]; then
+if [[ "$(git -C "$tool" rev-parse --short=7 HEAD)" != "$pin" ]]; then
 	git -C "$tool" cat-file -e "$pin^{commit}" 2>/dev/null || git -C "$tool" fetch --quiet origin || true
 	git -C "$tool" checkout --quiet "$pin" 2>/dev/null ||
 		fail "the pinned commit $pin is not in the tool's repository any more; move the pin."
@@ -72,7 +72,8 @@ env -u GITHUB_TOKEN -u GH_TOKEN PATH="$work/bin:$PATH" CODECITY_TITLE="Porthole 
 neutral=$out/neutral.html
 cp "$out/codecity.html" "$neutral"
 swap() { # swap <what it does> <old> <new>
-	"$python" -I - "$neutral" "$1" "$2" "$3" "$pin" <<'PY' || exit 1
+	local what=$1 old=$2 new=$3
+	"$python" -I - "$neutral" "$what" "$old" "$new" "$pin" <<'PY' || exit 1
 import sys
 path, what, old, new, pin = sys.argv[1:]
 text = open(path, encoding="utf-8").read()
@@ -102,7 +103,7 @@ png=$out/codecity.png
 rm -f "$png"
 "$chrome" --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1600,1000 \
 	--virtual-time-budget=8000 --hide-scrollbars --screenshot="$png" "file://$neutral" >/dev/null 2>&1 || true
-[ -s "$png" ] || fail "Chrome at $chrome made no screenshot of $neutral."
+[[ -s "$png" ]] || fail "Chrome at $chrome made no screenshot of $neutral."
 mkdir -p "$(dirname "$picture")"
 sips -s format jpeg -s formatOptions 80 "$png" --out "$picture" >/dev/null
 

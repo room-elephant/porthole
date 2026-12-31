@@ -29,18 +29,18 @@ public record EntryState(List<EntryRecord> entries) {
     }
 
     /** Replaces the record with the same ref in place, or appends it. A container record with no overrides is dropped. */
-    public EntryState with(EntryRecord record) {
+    public EntryState with(EntryRecord saved) {
         List<EntryRecord> updated = new ArrayList<>(entries.size() + 1);
         boolean replaced = false;
         for (EntryRecord entry : entries) {
-            if (entry.ref().equals(record.ref())) {
+            if (entry.ref().equals(saved.ref())) {
                 replaced = true;
-                if (!record.isEmpty()) updated.add(record);
+                if (!saved.isEmpty()) updated.add(saved);
             } else {
                 updated.add(entry);
             }
         }
-        if (!replaced && !record.isEmpty()) updated.add(record);
+        if (!replaced && !saved.isEmpty()) updated.add(saved);
         return new EntryState(updated);
     }
 
@@ -57,7 +57,7 @@ public record EntryState(List<EntryRecord> entries) {
     public Set<String> uploadIds() {
         Set<String> ids = new LinkedHashSet<>();
         for (EntryRecord entry : entries) {
-            if (entry.icon() instanceof Icon.Upload upload) ids.add(upload.id());
+            if (entry.icon() instanceof Icon.Upload(String id)) ids.add(id);
         }
         return Set.copyOf(ids);
     }

@@ -3,9 +3,12 @@ package com.roomelephant.porthole.dashboard;
 import com.roomelephant.porthole.entries.EntryListener;
 import com.roomelephant.porthole.entries.EntryRecord;
 import com.roomelephant.porthole.entries.EntryRef;
+import com.roomelephant.porthole.fleet.ContainerKey;
 import com.roomelephant.porthole.fleet.SnapshotListener;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
 import com.roomelephant.porthole.versions.VersionChange;
+import com.roomelephant.porthole.versions.VersionChecks;
+import com.roomelephant.porthole.versions.VersionInfo;
 import com.roomelephant.porthole.versions.VersionListener;
 import jakarta.annotation.PreDestroy;
 import java.time.Clock;
@@ -38,7 +41,7 @@ import org.springframework.stereotype.Component;
 @Component
 public final class DashboardChanges implements SnapshotListener, EntryListener, VersionListener, AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(DashboardChanges.class);
-    private static final Duration COALESCE = Duration.ofMillis(250);
+    private static final Duration DEFAULT_COALESCE = Duration.ofMillis(250);
 
     private final AtomicLong revision;
     private final ScheduledExecutorService scheduler;
@@ -54,7 +57,7 @@ public final class DashboardChanges implements SnapshotListener, EntryListener, 
                 Clock.systemUTC(),
                 Executors.newSingleThreadScheduledExecutor(
                         Thread.ofPlatform().daemon().name("dashboard-changes").factory()),
-                COALESCE);
+                DEFAULT_COALESCE);
     }
 
     DashboardChanges(Clock clock, ScheduledExecutorService scheduler, Duration coalesce) {
@@ -87,13 +90,10 @@ public final class DashboardChanges implements SnapshotListener, EntryListener, 
     @Override
     public void onVersionsChanged(VersionChange change) {
         changed(() -> switch (change) {
-            case VersionChange.Result result ->
-                "version of " + result.key().sourceId() + "/" + result.key().containerId() + ": " + result.previous()
-                        + " → " + result.current();
-            case VersionChange.Run run ->
-                run.checks().running()
-                        ? "version check started"
-                        : "version check finished at " + run.checks().lastCompletedAt();
+            case VersionChange.Result(ContainerKey key, @Nullable VersionInfo previous, VersionInfo current) ->
+                "version of " + key.sourceId() + "/" + key.containerId() + ": " + previous + " → " + current;
+            case VersionChange.Run(VersionChecks checks) ->
+                checks.running() ? "version check started" : "version check finished at " + checks.lastCompletedAt();
         });
     }
 

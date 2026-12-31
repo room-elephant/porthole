@@ -25,12 +25,20 @@ final class EntryPatchReader {
             if (!FIELDS.contains(field)) throw new IllegalArgumentException("Unknown field: " + field);
         }
         return new EntryPatch(
-                field(body, "name", value -> text(value, "name")),
+                textField(body, "name"),
                 field(body, "icon", EntryPatchReader::icon),
                 field(body, "endpoint", EntryPatchReader::endpoint),
-                field(body, "stack", value -> text(value, "stack")),
-                field(body, "hidden", value -> bool(value, "hidden")),
-                field(body, "showUpdateBadge", value -> bool(value, "showUpdateBadge")));
+                textField(body, "stack"),
+                booleanField(body, "hidden"),
+                booleanField(body, "showUpdateBadge"));
+    }
+
+    private static PatchField<String> textField(JsonNode body, String name) {
+        return field(body, name, value -> text(value, name));
+    }
+
+    private static PatchField<Boolean> booleanField(JsonNode body, String name) {
+        return field(body, name, value -> bool(value, name));
     }
 
     private static Boolean bool(JsonNode value, String field) {

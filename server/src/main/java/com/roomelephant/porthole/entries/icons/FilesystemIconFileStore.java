@@ -93,9 +93,10 @@ public final class FilesystemIconFileStore implements IconFileStore {
         try {
             for (Path path : regularFiles()) {
                 String name = path.getFileName().toString();
-                if (!isOwnFile(name) || keep.contains(name)) continue;
-                if (!Files.getLastModifiedTime(path).toInstant().isBefore(modifiedBefore)) continue;
-                if (Files.deleteIfExists(path)) deleted++;
+                if (isOwnFile(name)
+                        && !keep.contains(name)
+                        && Files.getLastModifiedTime(path).toInstant().isBefore(modifiedBefore)
+                        && Files.deleteIfExists(path)) deleted++;
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to remove unreferenced icons", e);

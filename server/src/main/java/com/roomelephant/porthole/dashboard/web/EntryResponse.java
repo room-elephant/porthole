@@ -51,14 +51,14 @@ public record EntryResponse(
 
         @Schema(description = "Docker facts; null for a link", nullable = true) @Nullable
         ContainerResponse container) {
-    static final String CONTAINER = "container";
-    static final String LINK = "link";
+    static final String KIND_CONTAINER = "container";
+    static final String KIND_LINK = "link";
 
     static EntryResponse from(DashboardEntry entry, IconUrls icons) {
         ContainerFacts facts = entry.container();
         return new EntryResponse(
                 entry.ref().id(),
-                entry.ref() instanceof EntryRef.LinkRef ? LINK : CONTAINER,
+                entry.ref() instanceof EntryRef.LinkRef ? KIND_LINK : KIND_CONTAINER,
                 entry.name(),
                 entry.stack(),
                 new IconResponse(icons.url(entry.icon()), IconChoice.from(entry.iconChoice())),
@@ -87,8 +87,8 @@ public record EntryResponse(
         static @Nullable IconChoice from(@Nullable Icon icon) {
             return switch (icon) {
                 case null -> null;
-                case Icon.Library library -> new IconChoice(library.name(), null);
-                case Icon.Upload upload -> new IconChoice(null, upload.id());
+                case Icon.Library(String name) -> new IconChoice(name, null);
+                case Icon.Upload(String id) -> new IconChoice(null, id);
             };
         }
     }

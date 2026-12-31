@@ -180,7 +180,7 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
                     Add custom URL
                 </button>
             ))}
-            {isSaving && <p className="selection-pending" role="status">Saving selection…</p>}
+            {isSaving && <output className="selection-pending">Saving selection…</output>}
             {refreshError && <p className="selection-error" role="alert">Selection saved, but containers could not be refreshed. Reload to see the change.</p>}
             {saveError && <p className="selection-error" role="alert">Could not save selection: {saveError.message}</p>}
         </fieldset>

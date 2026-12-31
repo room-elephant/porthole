@@ -13,6 +13,7 @@ port_of() {
   case "$1" in
     lab-a) printf '23751' ;;
     lab-b) printf '23752' ;;
+    *) ;;
   esac
 }
 
@@ -77,7 +78,8 @@ resolve_host() {
 }
 
 state_of() {
-  on "$1" inspect --format '{{.State.Status}}' "$2"
+  local host="$1" name="$2"
+  on "$host" inspect --format '{{.State.Status}}' "$name"
 }
 
 play() {

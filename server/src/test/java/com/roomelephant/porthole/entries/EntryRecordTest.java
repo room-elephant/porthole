@@ -45,10 +45,10 @@ class EntryRecordTest {
 
     @Test
     void trimsNameAndStackAndBlankStackIsNull() {
-        EntryRecord record = new EntryRecord(LINK, "  Router ", null, URL, " base ", false, true);
+        EntryRecord link = new EntryRecord(LINK, "  Router ", null, URL, " base ", false, true);
 
-        assertThat(record.name()).isEqualTo("Router");
-        assertThat(record.stack()).isEqualTo("base");
+        assertThat(link.name()).isEqualTo("Router");
+        assertThat(link.stack()).isEqualTo("base");
         assertThat(new EntryRecord(LINK, "Router", null, URL, "   ", false, true).stack())
                 .isNull();
     }

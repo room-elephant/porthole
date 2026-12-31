@@ -27,12 +27,12 @@ public sealed interface EntryRef permits EntryRef.ContainerRef, EntryRef.LinkRef
 
     record ContainerRef(String sourceId, String name) implements EntryRef {
         static final String KIND = "container";
-        private static final Pattern SOURCE_ID = Pattern.compile("[a-z0-9][a-z0-9_-]*");
-        private static final Pattern NAME = Pattern.compile("[a-zA-Z0-9][a-zA-Z0-9_.-]*");
+        private static final Pattern SOURCE_ID_PATTERN = Pattern.compile("[a-z0-9][a-z0-9_-]*");
+        private static final Pattern NAME_PATTERN = Pattern.compile("[a-zA-Z0-9][a-zA-Z0-9_.-]*");
 
         public ContainerRef {
-            require(SOURCE_ID, sourceId, "sourceId");
-            require(NAME, name, "container name");
+            require(SOURCE_ID_PATTERN, sourceId, "sourceId");
+            require(NAME_PATTERN, name, "container name");
         }
 
         @Override
@@ -48,10 +48,10 @@ public sealed interface EntryRef permits EntryRef.ContainerRef, EntryRef.LinkRef
 
     record LinkRef(String hex) implements EntryRef {
         static final String KIND = "link";
-        private static final Pattern HEX = Pattern.compile("[0-9a-f]{32}");
+        private static final Pattern HEX_PATTERN = Pattern.compile("[0-9a-f]{32}");
 
         public LinkRef {
-            if (!HEX.matcher(hex).matches()) throw new IllegalArgumentException("Invalid link id: " + hex);
+            if (!HEX_PATTERN.matcher(hex).matches()) throw new IllegalArgumentException("Invalid link id: " + hex);
         }
 
         public static LinkRef random() {

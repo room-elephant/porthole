@@ -38,7 +38,7 @@ public final class DistributionClient {
                 image,
                 token -> http.get()
                         .uri(page)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .headers(headers -> headers.setBearerAuth(token))
                         .retrieve()
                         .toEntity(String.class));
         JsonNode body = decode(response.getBody());
@@ -59,7 +59,7 @@ public final class DistributionClient {
                     image,
                     token -> http.head()
                             .uri(registryUrl + image.repository() + "/manifests/" + reference)
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                            .headers(headers -> headers.setBearerAuth(token))
                             .header(HttpHeaders.ACCEPT, ACCEPT)
                             .retrieve()
                             .toBodilessEntity());
@@ -104,7 +104,7 @@ public final class DistributionClient {
                 image,
                 token -> http.get()
                         .uri(uri)
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .headers(headers -> headers.setBearerAuth(token))
                         .header(HttpHeaders.ACCEPT, ACCEPT)
                         .retrieve()
                         .body(byte[].class)));
