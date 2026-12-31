@@ -23,6 +23,8 @@ public record VersionObservation(
         @Nullable ImageMetadata replacement,
         @Nullable RegistryLookup<ImageMetadata> latest,
         Map<UpdateKind, ReleaseLink> releases) {
+    static final String LATEST = "latest";
+
     private static final UpdatePolicy POLICY = new UpdatePolicy();
     private static final InstalledVersionDetector DETECTOR = new InstalledVersionDetector();
 
@@ -46,6 +48,20 @@ public record VersionObservation(
                 declaredVersion,
                 metadata,
                 latest,
+                releases);
+    }
+
+    VersionObservation withLatest(RegistryLookup<ImageMetadata> stated) {
+        return new VersionObservation(
+                image,
+                imageId,
+                currentVersion,
+                installedDigests,
+                catalogue,
+                manifests,
+                declaredVersion,
+                replacement,
+                stated,
                 releases);
     }
 
@@ -150,9 +166,28 @@ public record VersionObservation(
 
     private TagUpdates offered(ImageReference reference) {
         Optional<TagShape> pinned = TagShape.tryParse(reference.lookupTag());
-        return pinned.isEmpty() || catalogue == null
-                ? TagUpdates.NONE
-                : TagUpdates.find(pinned.get(), currentVersion, catalogue);
+        if (pinned.isEmpty() || catalogue == null) return TagUpdates.NONE;
+        TagUpdates found = TagUpdates.find(pinned.get(), currentVersion, catalogue);
+        return latest == null ? found : found.withLatest(pinned.get(), currentVersion, statedByLatest(), catalogue);
+    }
+
+    /** Whether only what {@code latest} states can tell if there is a newer version. */
+    boolean asksLatest() {
+        Optional<TagShape> pinned =
+                checkedReference().map(ImageReference::lookupTag).flatMap(TagShape::tryParse);
+        return pinned.isPresent()
+                && catalogue != null
+                && TagUpdates.find(pinned.get(), currentVersion, catalogue)
+                        .asksLatest(pinned.get(), currentVersion, catalogue);
+    }
+
+    /** The versions that {@code latest} states, or none when it wasn't read. */
+    List<String> statedByLatest() {
+        if (image == null || !(latest instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata)))
+            return List.of();
+        String repository = ImageReference.tryParse(image).orElseThrow().canonicalRepository();
+        return DETECTOR.statedVersions(
+                new ContainerInspection(repository + ":" + LATEST, null, metadata.environment(), metadata.labels()));
     }
 
     /** A tag with a version is compared with the other tags, and any other one with the image it now names. */
@@ -160,7 +195,10 @@ public record VersionObservation(
         Optional<TagShape> pinned = TagShape.tryParse(reference.lookupTag());
         boolean digestsCompared = manifest() != UpdatePolicy.Evidence.INCONCLUSIVE;
         if (pinned.isEmpty()) return digestsCompared;
-        return catalogue != null && (digestsCompared || !pinned.get().isSingleNumber());
+        return catalogue != null
+                && (digestsCompared || !pinned.get().isSingleNumber())
+                // One that doesn't exist, or states no version, is an answer too.
+                && !(latest instanceof RegistryLookup.Unavailable<ImageMetadata>);
     }
 
     private Optional<ImageReference> checkedReference() {

@@ -616,4 +616,172 @@ class VersionObservationTest {
         assertEquals("1.0.2", VersionInfos.only(info).version());
         assertFalse(VersionInfos.only(info).releases().exact());
     }
+
+    private static final String TEN = "10.11.11";
+
+    /** A container pinned to 10.11.11 in a repository whose newer releases have two numbers. */
+    private ImageReference renumbered(String repository, String tags) {
+        ImageReference image = ImageReference.tryParse(repository + ":" + TEN).orElseThrow();
+        when(docker.inspectContainer(KEY))
+                .thenReturn(new ContainerInspection(repository + ":" + TEN, A, List.of(), SOURCE));
+        when(docker.inspectImage("local", A))
+                .thenReturn(new ImageInspection(List.of(repository + "@" + A), "linux", "arm64", List.of(), Map.of()));
+        when(registry.listTags(image))
+                .thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of(tags.split(" ")))));
+        when(registry.readManifests(any(), any())).thenReturn(unavailable());
+        when(registry.readManifests(image, List.of(A))).thenReturn(manifest(false));
+        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.MISSING);
+        return ImageReference.tryParse(repository + ":latest").orElseThrow();
+    }
+
+    private void latestStates(ImageReference latest, String version) {
+        when(registry.readManifests(latest, List.of(A))).thenReturn(manifest(true));
+        when(registry.readImage(latest, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), stated(version))));
+    }
+
+    @Test
+    void latestLeadsToTheTagOfARenumberedRelease() {
+        latestStates(renumbered("jellyfin/jellyfin", "10.11.11 12 12.4 latest"), "12.4");
+        when(registry.readManifests(
+                        ImageReference.tryParse("jellyfin/jellyfin:12.4").orElseThrow(), List.of(A)))
+                .thenReturn(unavailable());
+
+        VersionInfo info = service.resolve(KEY, null).toVersionInfo();
+
+        assertEquals("NEW_MAJOR_VERSION 12.4 12.4", VersionInfos.summary(info));
+        assertTrue(info.checked());
+    }
+
+    @Test
+    void aRenumberedReleaseWithoutAPlainTagLinksToWhatLatestStates() {
+        latestStates(
+                renumbered("lscr.io/linuxserver/jellyfin", "10.11.11 version-12.4ubu2604 12.4ubu2604-ls66 latest"),
+                "12.4ubu2604-ls66");
+        when(pages.find(new GitHubRepository("acme", "app"), "12.4ubu2604-ls66"))
+                .thenReturn(ReleasePages.Answer.FOUND);
+
+        VersionInfo info = service.resolve(KEY, null).toVersionInfo();
+
+        assertEquals("NEW_MAJOR_VERSION 12.4 null", VersionInfos.summary(info));
+        assertEquals(
+                new ReleaseLink("https://github.com/acme/app/releases/tag/12.4ubu2604-ls66", true),
+                VersionInfos.only(info).releases());
+    }
+
+    @Test
+    void latestIsNotReadWithoutAReason() {
+        ImageReference latest = renumbered("acme/app", "10.11.11 10.11.12 10.11 latest");
+        service.resolve(KEY, null);
+        verify(registry, never()).readManifests(eq(latest), any());
+    }
+
+    @Test
+    void aLatestThatSaysNothingIsAnAnswer() {
+        ImageReference latest = renumbered("acme/app", "10.11.11 12.4 latest");
+        latestStates(latest, "nightly");
+        assertEquals(VersionInfos.upToDate(TEN), service.resolve(KEY, null).toVersionInfo());
+
+        when(registry.readManifests(latest, List.of(A)))
+                .thenReturn(new ManifestEvidence(new RegistryLookup.Missing<>(), Map.of()));
+        assertEquals(VersionInfos.upToDate(TEN), service.resolve(KEY, null).toVersionInfo());
+    }
+
+    @Test
+    void aFailedReadOfLatestKeepsWhatItSaidBefore() {
+        ImageReference latest = renumbered("acme/app", "10.11.11 12.4 latest");
+        when(registry.readManifests(latest, List.of(A))).thenReturn(unavailable());
+        assertEquals(VersionInfos.unknown(TEN), service.resolve(KEY, null).toVersionInfo());
+
+        latestStates(latest, "12.4");
+        when(registry.readManifests(ImageReference.tryParse("acme/app:12.4").orElseThrow(), List.of(A)))
+                .thenReturn(unavailable());
+        VersionObservation known = service.resolve(KEY, null);
+        when(registry.readManifests(latest, List.of(A))).thenReturn(unavailable());
+
+        assertEquals(known.toVersionInfo(), service.resolve(KEY, known).toVersionInfo());
+        assertEquals(1, known.toVersionInfo().updates().size());
+    }
+
+    /** A container of acme/app:17.2-alpine with a newer minor and a newer major version. */
+    private ImageReference twoUpdates() {
+        String name = "acme/app:17.2-alpine";
+        ImageReference image = ImageReference.tryParse(name).orElseThrow();
+        when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection(name, A, List.of(), SOURCE));
+        when(docker.inspectImage("local", A))
+                .thenReturn(new ImageInspection(List.of("acme/app@" + A), "linux", "arm64", List.of(), Map.of()));
+        when(registry.listTags(image))
+                .thenReturn(new RegistryLookup.Available<>(
+                        new TagCatalogue(List.of("17.2-alpine", "17.12-alpine", "19.0-alpine"))));
+        when(registry.readManifests(any(), any())).thenReturn(unavailable());
+        when(registry.readManifests(image, List.of(A))).thenReturn(manifest(false));
+        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.MISSING);
+        return image;
+    }
+
+    private static List<String> links(VersionInfo info) {
+        return info.updates().stream()
+                .map(update -> update.releases().url().replace("https://github.com/acme/app/releases", ""))
+                .toList();
+    }
+
+    @Test
+    void eachUpdateLinksToItsOwnRelease() {
+        twoUpdates();
+        when(pages.find(new GitHubRepository("acme", "app"), "v17.12")).thenReturn(ReleasePages.Answer.FOUND);
+        when(pages.find(new GitHubRepository("acme", "app"), "v19.0")).thenReturn(ReleasePages.Answer.FOUND);
+
+        assertEquals(
+                List.of("/tag/v17.12", "/tag/v19.0"),
+                links(service.resolve(KEY, null).toVersionInfo()));
+    }
+
+    @Test
+    void aVariantsReleaseIsReadFromItsOwnImage() {
+        twoUpdates();
+        ImageReference variant =
+                ImageReference.tryParse("acme/app:17.12-alpine").orElseThrow();
+        when(registry.readManifests(variant, List.of(A))).thenReturn(manifest(true));
+        when(registry.readImage(variant, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), stated("17.12.3-ls4"))));
+        when(pages.find(new GitHubRepository("acme", "app"), "17.12.3-ls4")).thenReturn(ReleasePages.Answer.FOUND);
+
+        assertEquals(
+                List.of("/tag/17.12.3-ls4", ""),
+                links(service.resolve(KEY, null).toVersionInfo()));
+    }
+
+    @Test
+    void aFailedTagListKeepsBothUpdatesAndTheirLinks() {
+        ImageReference image = twoUpdates();
+        when(pages.find(new GitHubRepository("acme", "app"), "v17.12")).thenReturn(ReleasePages.Answer.FOUND);
+        when(pages.find(new GitHubRepository("acme", "app"), "v19.0")).thenReturn(ReleasePages.Answer.FOUND);
+        VersionObservation first = service.resolve(KEY, null);
+        when(registry.listTags(image)).thenReturn(new RegistryLookup.Unavailable<>("offline"));
+
+        VersionInfo second = service.resolve(KEY, first).toVersionInfo();
+
+        assertEquals(first.toVersionInfo(), second);
+        assertEquals(2, second.updates().size());
+    }
+
+    // Debian's, which says nothing about the app.
+    @Test
+    void aSingleNumbersReleaseIsNotTheBaseImages() {
+        when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection("nginx:17", A, List.of(), SOURCE));
+        ImageReference pinned = ImageReference.tryParse("nginx:17").orElseThrow();
+        ImageReference newer = ImageReference.tryParse("nginx:19").orElseThrow();
+        when(registry.listTags(pinned))
+                .thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("17", "19"))));
+        when(registry.readManifests(pinned, List.of(A))).thenReturn(manifest(false));
+        when(registry.readManifests(newer, List.of(A))).thenReturn(manifest(true));
+        when(registry.readImage(newer, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), stated("13.2"))));
+        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.MISSING);
+        when(pages.find(new GitHubRepository("acme", "app"), "13.2")).thenReturn(ReleasePages.Answer.FOUND);
+
+        assertFalse(VersionInfos.only(service.resolve(KEY, null).toVersionInfo())
+                .releases()
+                .exact());
+    }
 }

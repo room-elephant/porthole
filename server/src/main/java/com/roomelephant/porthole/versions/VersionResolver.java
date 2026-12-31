@@ -72,27 +72,71 @@ public class VersionResolver {
                 && registry.readImage(reference.get(), replacement.get(), installed.os(), installed.architecture())
                         instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata))
             observation = observation.withReplacement(metadata);
-        VersionObservation result = observation;
-        VersionInfo info = result.toVersionInfo();
-        if (info.updates().isEmpty()) return result;
-        VersionUpdate update = info.updates().getFirst();
+        if (observation.asksLatest()) {
+            RegistryLookup<ImageMetadata> latest = readLatest(reference.get(), matching, installed);
+            // A failed read doesn't take back what an earlier one said.
+            RegistryLookup<ImageMetadata> before =
+                    previous != null && previous.belongsTo(image, imageId) ? previous.latest() : null;
+            observation = observation.withLatest(
+                    before != null && latest instanceof RegistryLookup.Unavailable<ImageMetadata> ? before : latest);
+        }
+        Map<UpdateKind, ReleaseLink> links = new EnumMap<>(UpdateKind.class);
+        for (VersionUpdate update : observation.toVersionInfo().updates()) {
+            ReleaseLink link = findRelease(
+                    reference.get(), inspection.labels(), installed, matching, observation, update, previous);
+            if (link != null) links.put(update.kind(), link);
+        }
+        return observation.withReleases(links);
+    }
+
+    private RegistryLookup<ImageMetadata> readLatest(
+            ImageReference reference, List<String> installedDigests, ImageInspection installed) {
+        ImageReference latest =
+                new ImageReference(reference.registry(), reference.repository(), VersionObservation.LATEST, null);
+        return switch (registry.readManifests(latest, installedDigests).tagged()) {
+            case RegistryLookup.Available<ManifestMetadata>(ManifestMetadata manifest) ->
+                registry.readImage(latest, manifest.digest(), installed.os(), installed.architecture());
+            case RegistryLookup.Missing<ManifestMetadata> _ -> new RegistryLookup.Missing<>();
+            case RegistryLookup.Unsupported<ManifestMetadata> _ -> new RegistryLookup.Unsupported<>();
+            case RegistryLookup.Unavailable<ManifestMetadata>(String reason) ->
+                new RegistryLookup.Unavailable<>(reason);
+        };
+    }
+
+    private @Nullable ReleaseLink findRelease(
+            ImageReference reference,
+            Map<String, String> containerLabels,
+            ImageInspection installed,
+            List<String> installedDigests,
+            VersionObservation observation,
+            VersionUpdate update,
+            @Nullable VersionObservation previous) {
         AtomicBoolean unknownImage = new AtomicBoolean();
         ReleaseLink link = releaseLinks.find(
-                reference.get(),
-                inspection.labels(),
+                reference,
+                containerLabels,
                 installed.labels(),
-                update.version(),
-                () -> statedByUpdate(reference.get(), installed, matching, result, update.version(), unknownImage));
+                releaseName(reference, update),
+                () -> statedByUpdate(reference, installed, installedDigests, observation, update, unknownImage));
+        if (previous == null || link == null || link.exact() || !unknownImage.get()) return link;
         // Only when the registry didn't say which image the update is: if it did, the link is already right for it.
-        ReleaseLink before = previous == null ? null : previous.releases().get(update.kind());
-        boolean keepPrevious = unknownImage.get()
-                && link != null
-                && !link.exact()
-                && before != null
-                && before.exact()
-                && result.isSameUpdateAs(previous, update);
-        ReleaseLink chosen = keepPrevious ? before : link;
-        return chosen == null ? result : result.withReleases(Map.of(update.kind(), chosen));
+        ReleaseLink before = previous.releases().get(update.kind());
+        return before != null && before.exact() && observation.isSameUpdateAs(previous, update) ? before : link;
+    }
+
+    /** The version as its release is most likely tagged: as the image's tag, when that is only a version. */
+    private static @Nullable String releaseName(ImageReference reference, VersionUpdate update) {
+        return !changesTheTagsImage(reference, update)
+                        && TagShape.tryParse(update.tag())
+                                .filter(TagShape::isPlain)
+                                .isPresent()
+                ? update.tag()
+                : update.version();
+    }
+
+    /** Whether the update is what the container's own tag now names. */
+    private static boolean changesTheTagsImage(ImageReference reference, VersionUpdate update) {
+        return Objects.equals(update.tag(), reference.lookupTag());
     }
 
     /** The versions that the image to update to states, without those that can't be the update's. */
@@ -101,20 +145,22 @@ public class VersionResolver {
             ImageInspection installed,
             List<String> installedDigests,
             VersionObservation observation,
-            @Nullable String latest,
+            VersionUpdate update,
             AtomicBoolean unknownImage) {
         List<String> stated;
-        if (observation.replacement() == null) {
-            stated = statedByRelease(reference, installed, installedDigests, latest, unknownImage);
-        } else {
+        if (changesTheTagsImage(reference, update)) {
             // The same version as before names the release that is already running.
             List<String> running = detector.statedVersions(new ContainerInspection(
                     observation.image(), observation.imageId(), installed.environment(), installed.labels()));
             stated = observation.statedByReplacement().stream()
                     .filter(version -> !running.contains(version))
                     .toList();
+        } else if (update.tag() == null) {
+            stated = observation.statedByLatest();
+        } else {
+            stated = statedByRelease(reference, installed, installedDigests, update.tag(), unknownImage);
         }
-        Optional<NumericVersion> release = NumericVersion.leading(latest);
+        Optional<NumericVersion> release = TagShape.tryParse(update.version()).map(TagShape::version);
         // Images inherit labels, so another version may be the base image's.
         return stated.stream()
                 .filter(version -> release.isEmpty()
@@ -124,15 +170,14 @@ public class VersionResolver {
                 .toList();
     }
 
-    /** What the image tagged with the version to update to states. */
+    /** What the image to change to states. */
     private List<String> statedByRelease(
             ImageReference reference,
             ImageInspection installed,
             List<String> installedDigests,
-            @Nullable String latest,
+            String tag,
             AtomicBoolean unknownImage) {
-        if (latest == null) return List.of();
-        ImageReference updated = new ImageReference(reference.registry(), reference.repository(), latest, null);
+        ImageReference updated = new ImageReference(reference.registry(), reference.repository(), tag, null);
         RegistryLookup<ManifestMetadata> tagged =
                 registry.readManifests(updated, installedDigests).tagged();
         if (!(tagged instanceof RegistryLookup.Available<ManifestMetadata>(ManifestMetadata manifest))) {
@@ -142,7 +187,7 @@ public class VersionResolver {
         if (registry.readImage(updated, manifest.digest(), installed.os(), installed.architecture())
                 instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata))
             return detector.statedVersions(new ContainerInspection(
-                    updated.canonicalRepository() + ":" + latest, null, metadata.environment(), metadata.labels()));
+                    updated.canonicalRepository() + ":" + tag, null, metadata.environment(), metadata.labels()));
         return List.of();
     }
 }

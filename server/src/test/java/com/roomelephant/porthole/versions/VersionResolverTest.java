@@ -560,6 +560,8 @@ class VersionResolverTest {
             when(registryService.listTags(ref("nginx:1.25"))).thenReturn(catalogue("1.26.0"));
             when(registryService.readManifests(eq(ref("nginx:1.25")), anyList()))
                     .thenReturn(evidence(false));
+            when(registryService.readManifests(eq(ref("nginx:latest")), anyList()))
+                    .thenReturn(new ManifestEvidence(new RegistryLookup.Missing<>(), Map.of()));
 
             VersionInfo result = versionResolver
                     .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
