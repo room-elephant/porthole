@@ -212,11 +212,60 @@ describe('ContainerSettings', () => {
     expect(screen.queryByText('Latest')).not.toBeInTheDocument();
   });
 
-  it('shows no note for a newer version', () => {
+  it('does not explain a newer version as a changed image', () => {
     const version = { currentVersion: '4.0.5', latestVersion: '4.0.6', update: 'NEWER_VERSION' };
-    const { container: root } = render(<ContainerSettings {...defaultProps} showUpdate container={{ ...defaultProps.container, version }} />);
+    render(<ContainerSettings {...defaultProps} showUpdate container={{ ...defaultProps.container, version }} />);
 
-    expect(root.ownerDocument.querySelector('.version-note')).toBeNull();
+    expect(screen.queryByText(/rebuilt image|image behind this tag/)).not.toBeInTheDocument();
+  });
+
+  const renderReleases = version => render(<ContainerSettings {...defaultProps} showUpdate container={{ ...defaultProps.container, version }} />);
+
+  it('links to the release notes of the new version by name', () => {
+    const url = 'https://github.com/acme/app/releases/tag/v4.0.6';
+    renderReleases({ currentVersion: '4.0.5', latestVersion: '4.0.6', update: 'NEWER_VERSION', releases: { url, exact: true } });
+
+    const link = screen.getByRole('link', { name: 'Release notes for 4.0.6' });
+    expect(link).toHaveAttribute('href', url);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener');
+    expect(screen.queryByText(/top release/)).not.toBeInTheDocument();
+  });
+
+  it('links to the release notes of a rebuilt image without naming a version', () => {
+    const url = 'https://github.com/acme/app/releases/tag/4.0.5-ls2';
+    renderReleases({ currentVersion: '4.0.5', latestVersion: null, update: 'REBUILT', releases: { url, exact: true } });
+
+    expect(screen.getByRole('link', { name: 'Release notes for this update' })).toHaveAttribute('href', url);
+  });
+
+  it.each([
+    ['NEWER_VERSION', '4.0.6', 'No release notes found for 4.0.6. The top release may be a different version.'],
+    ['REBUILT', null, 'No release notes found for this update. The top release may be a different version.'],
+  ])('warns that the list of releases may not start with a %s update', (update, latestVersion, hint) => {
+    const url = 'https://github.com/acme/app/releases';
+    renderReleases({ currentVersion: '4.0.5', latestVersion, update, releases: { url, exact: false } });
+
+    const link = screen.getByRole('link', { name: 'Browse all releases' });
+    expect(link).toHaveAttribute('href', url);
+    expect(link).toHaveAccessibleDescription(hint);
+    expect(screen.queryByRole('link', { name: /release notes/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['NEWER_VERSION', '4.0.6', 'No release notes found for 4.0.6.'],
+    ['CHANGED', null, 'No release notes found for this update.'],
+  ])('says that a %s update has no release notes when the image names no repository', (update, latestVersion, text) => {
+    renderReleases({ currentVersion: '4.0.5', latestVersion, update, releases: null });
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /release/i })).not.toBeInTheDocument();
+  });
+
+  it('says nothing about release notes without an update', () => {
+    renderReleases({ currentVersion: '4.0.5', latestVersion: '4.0.5', update: null, releases: null });
+
+    expect(screen.queryByText(/release notes/i)).not.toBeInTheDocument();
   });
 
   it('says Version unknown without version info', () => {

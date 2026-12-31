@@ -168,7 +168,7 @@ class DashboardChangesTest {
         changes.onEntriesChanged(APP, new EntryRecord(APP, "App", null, null, null, false, true));
         changes.onEntriesChanged(APP, null);
         changes.onVersionsChanged(new VersionChange.Result(
-                new ContainerKey("lab-a", "abc"), null, new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION)));
+                new ContainerKey("lab-a", "abc"), null, new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION, null)));
         changes.onVersionsChanged(new VersionChange.Run(new VersionChecks(true, null)));
         changes.onVersionsChanged(new VersionChange.Run(new VersionChecks(false, Instant.EPOCH)));
 
@@ -179,7 +179,7 @@ class DashboardChangesTest {
                                 + new EntryRecord(APP, "App", null, null, null, false, true),
                         "Dashboard revision " + (START + 3) + ": entry container:lab-a:app deleted",
                         "Dashboard revision " + (START + 4) + ": version of lab-a/abc: null → "
-                                + new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION),
+                                + new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION, null),
                         "Dashboard revision " + (START + 5) + ": version check started",
                         "Dashboard revision " + (START + 6) + ": version check finished at 1970-01-01T00:00:00Z");
     }

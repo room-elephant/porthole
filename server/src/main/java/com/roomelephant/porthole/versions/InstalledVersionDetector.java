@@ -90,7 +90,24 @@ public final class InstalledVersionDetector {
         return generic;
     }
 
-    private @Nullable String nonBlank(@Nullable String value) {
+    /**
+     * The versions an image states, most exact first: its standard label as written, then the declared one. Either may
+     * be the base image's.
+     */
+    List<String> statedVersions(ContainerInspection inspection) {
+        return Stream.concat(
+                        stated(inspection.labels()).stream(),
+                        declared(inspection).map(DeclaredVersion::display).stream())
+                .distinct()
+                .toList();
+    }
+
+    /** The version an image states in the standard label, exactly as it is. */
+    private static Optional<String> stated(Map<String, String> labels) {
+        return Optional.ofNullable(nonBlank(labels.get(LABEL_OCI_IMAGE_VERSION)));
+    }
+
+    private static @Nullable String nonBlank(@Nullable String value) {
         return value == null || value.isBlank() ? null : value.strip();
     }
 
@@ -98,7 +115,7 @@ public final class InstalledVersionDetector {
         if (labels == null) {
             return null;
         }
-        String ociVersion = nonBlank(labels.get(LABEL_OCI_IMAGE_VERSION));
+        String ociVersion = stated(labels).orElse(null);
         return ociVersion != null ? ociVersion : nonBlank(labels.get(LABEL_IMAGE_VERSION));
     }
 }

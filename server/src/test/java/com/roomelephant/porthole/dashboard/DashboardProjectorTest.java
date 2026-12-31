@@ -384,7 +384,7 @@ class DashboardProjectorTest {
 
     @Test
     void versionLookedUpBySourceAndContainerId() {
-        VersionInfo version = new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION);
+        VersionInfo version = new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION, null);
 
         Dashboard dashboard = projector.project(
                 7,
@@ -517,7 +517,7 @@ class DashboardProjectorTest {
 
     @Test
     void badgeOffKeepsTheUpdate() {
-        VersionInfo update = new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION);
+        VersionInfo update = new VersionInfo("1.0", "1.1", UpdateKind.NEWER_VERSION, null);
         EntryState entries = EntryState.EMPTY.with(
                 new EntryRecord(new ContainerRef("walker", "db"), null, null, null, null, false, false));
 

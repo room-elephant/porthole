@@ -21,4 +21,11 @@ public record VersionInfo(
                 description = "What the available update is: a newer version, the same version rebuilt, or a changed"
                         + " image whose version is unknown, lower or not comparable; null when there is none")
         @Nullable
-        UpdateKind update) {}
+        UpdateKind update,
+
+        @Schema(
+                description =
+                        "Where the image's GitHub repository describes the update; null when there is no update or"
+                                + " its repository isn't known")
+        @Nullable
+        ReleaseLink releases) {}

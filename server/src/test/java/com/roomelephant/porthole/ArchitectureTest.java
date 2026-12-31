@@ -28,7 +28,7 @@ class ArchitectureTest {
     private static final String BASE = "com.roomelephant.porthole";
     private static final String ROOT = BASE + ".";
     private static final List<String> SLICES = List.of("fleet", "endpoints", "versions", "entries", "dashboard");
-    private static final List<String> ADAPTERS = List.of("docker", "registry", "store", "icons", "web");
+    private static final List<String> ADAPTERS = List.of("docker", "github", "registry", "store", "icons", "web");
 
     @ArchTest
     static final ArchRule slicesAreFreeOfCycles =

@@ -72,7 +72,9 @@ class VersionResolverTest {
     @BeforeEach
     void setUp() {
         versionResolver = new VersionResolver(
-                com.roomelephant.porthole.DockerTestSources.operationsOf(dockerClient), registryService);
+                com.roomelephant.porthole.DockerTestSources.operationsOf(dockerClient),
+                registryService,
+                new ReleaseLinks(mock(ReleasePages.class), new SourceRepositories(Map.of())));
     }
 
     @Nested
@@ -471,7 +473,7 @@ class VersionResolverTest {
                     .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
                     .toVersionInfo();
 
-            assertEquals(new VersionInfo("1.25", null, null), result);
+            assertEquals(new VersionInfo("1.25", null, null, null), result);
         }
 
         @Test

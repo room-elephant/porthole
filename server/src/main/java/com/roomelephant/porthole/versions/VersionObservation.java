@@ -8,6 +8,7 @@ import org.jspecify.annotations.*;
 /**
  * Retained remote facts scoped to one installed image identity. {@code declaredVersion} is what the
  * installed image itself declares, and {@code replacement} describes the image its tag now names, when that was read.
+ * {@code releases} is where to read about the update, if there is one.
  */
 @NullMarked
 public record VersionObservation(
@@ -18,7 +19,8 @@ public record VersionObservation(
         @Nullable TagCatalogue catalogue,
         @Nullable ManifestEvidence manifests,
         @Nullable DeclaredVersion declaredVersion,
-        @Nullable ImageMetadata replacement) {
+        @Nullable ImageMetadata replacement,
+        @Nullable ReleaseLink releases) {
     private static final UpdatePolicy POLICY = new UpdatePolicy();
     private static final InstalledVersionDetector DETECTOR = new InstalledVersionDetector();
 
@@ -32,7 +34,28 @@ public record VersionObservation(
 
     VersionObservation withReplacement(ImageMetadata metadata) {
         return new VersionObservation(
-                image, imageId, currentVersion, installedDigests, catalogue, manifests, declaredVersion, metadata);
+                image,
+                imageId,
+                currentVersion,
+                installedDigests,
+                catalogue,
+                manifests,
+                declaredVersion,
+                metadata,
+                releases);
+    }
+
+    VersionObservation withReleases(@Nullable ReleaseLink link) {
+        return new VersionObservation(
+                image,
+                imageId,
+                currentVersion,
+                installedDigests,
+                catalogue,
+                manifests,
+                declaredVersion,
+                replacement,
+                link);
     }
 
     /** The digest of the image that replaced the installed one, when no higher release explains the update already. */
@@ -47,9 +70,39 @@ public record VersionObservation(
         return Optional.of(tagged.digest());
     }
 
+    /**
+     * The versions that the image behind the tag states, without those that may be the base image's: they must agree
+     * with a numeric tag, and behind any other tag the repository must have a tag for them.
+     */
+    List<String> statedByReplacement() {
+        Optional<ImageReference> reference = checkedReference();
+        if (reference.isEmpty() || replacement == null) return List.of();
+        Optional<NumericVersion> tagged =
+                NumericVersion.tryParse(reference.get().lookupTag());
+        return DETECTOR
+                .statedVersions(new ContainerInspection(image, null, replacement.environment(), replacement.labels()))
+                .stream()
+                .filter(version -> NumericVersion.leading(version)
+                        .filter(number -> tagged.map(number::refines)
+                                .orElseGet(() -> catalogue != null && catalogue.mentions(number)))
+                        .isPresent())
+                .toList();
+    }
+
+    /** Whether both checks found the same update, as far as they know: a tag may have moved to another image. */
+    boolean isSameUpdateAs(VersionObservation other) {
+        VersionInfo mine = toVersionInfo();
+        VersionInfo theirs = other.toVersionInfo();
+        return Objects.equals(image, other.image)
+                && Objects.equals(imageId, other.imageId)
+                && mine.update() == theirs.update()
+                && Objects.equals(mine.latestVersion(), theirs.latestVersion())
+                && Objects.equals(replacement, other.replacement);
+    }
+
     public VersionInfo toVersionInfo() {
         Optional<ImageReference> reference = checkedReference();
-        if (reference.isEmpty()) return new VersionInfo(currentVersion, null, null);
+        if (reference.isEmpty()) return new VersionInfo(currentVersion, null, null, null);
         UpdatePolicy.Evidence release = release(reference.get());
         ContainerInspection replaced = replacement == null
                 ? null
@@ -66,7 +119,7 @@ public record VersionObservation(
         } else {
             latest = null;
         }
-        return new VersionInfo(currentVersion, latest, kind);
+        return new VersionInfo(currentVersion, latest, kind, kind == null ? null : releases);
     }
 
     private Optional<ImageReference> checkedReference() {

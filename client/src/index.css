@@ -1157,6 +1157,18 @@ input:checked + .toggle-slider::before {
   color: var(--text-muted);
 }
 
+.release-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.release-link {
+  align-self: flex-start;
+  font-size: 13px;
+  color: var(--accent-3);
+}
+
 .update-toggle {
   position: relative;
   display: flex;

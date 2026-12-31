@@ -30,7 +30,7 @@ The views follow the [C4 model](https://c4model.com/diagrams) and are generated 
 
 ![C4 system context diagram for Porthole](architecture/generated/c4views/C1-Context.svg)
 
-The owner opens Porthole to find their containers and opens each container's page directly, on a published port or through a reverse proxy; Porthole never proxies that traffic. Porthole reads every configured Docker host, asks Docker Hub and GHCR for newer tags, and points the browser at icons on jsDelivr.
+The owner opens Porthole to find their containers and opens each container's page directly, on a published port or through a reverse proxy; Porthole never proxies that traffic. Porthole reads every configured Docker host, asks Docker Hub and GHCR for newer tags, looks for their release notes on GitHub, and points the browser at icons on jsDelivr.
 
 ### Containers
 
@@ -88,7 +88,7 @@ The picture is a snapshot, refreshed by [`codecity.sh`](architecture/codecity.sh
 |---|---|---|
 | `fleet/` | The Docker sources and their containers | `docker/`: Docker calls and events. `web/`: `/api/sources`. |
 | `endpoints/` | Finding URLs and choosing the automatic one | |
-| `versions/` | Version checks and what counts as an update | `registry/`: Docker Hub and GHCR clients. `web/`: `/api/version-checks`. |
+| `versions/` | Version checks and what counts as an update | `registry/`: Docker Hub and GHCR clients. `github/`: release page lookups. `web/`: `/api/version-checks`. |
 | `entries/` | What users save: container settings, links and icons | `store/`: `state.json`. `icons/`: uploaded files. `web/`: `/api/icons`. |
 | `dashboard/` | The dashboard built from the other slices, default names and icons, and its revision | `web/`: `/api/dashboard`, `/api/events` and `/api/entries`. |
 | `shared/` | Small rules several slices use, such as URL and image name parsing | `web/`: the global exception handler. |
@@ -109,7 +109,7 @@ These are the dependencies allowed. The [server components view](#server-compone
 
 - Slices have no cycles, and nothing depends on `dashboard`.
 - `dashboard` reaches other slices only through their root packages.
-- A slice's root package never imports its own adapter subpackages (`docker`, `registry`, `store`, `icons`, `web`), nor Docker SDK, servlet, `java.net.http` or Spring web and HTTP types. Ports keep SDK objects and client handles out of slice roots.
+- A slice's root package never imports its own adapter subpackages (`docker`, `github`, `registry`, `store`, `icons`, `web`), nor Docker SDK, servlet, `java.net.http` or Spring web and HTTP types. Ports keep SDK objects and client handles out of slice roots.
 - A `web` package never imports another slice's adapters.
 
 ### Fleet
@@ -165,9 +165,25 @@ What counts as an update, as users see it, is in [Version Checks](USING_PORTHOLE
 - **Eligibility:** an image needs a repo digest from the same repository on its own Docker source. Digest pins, local images and other registries supply no evidence. URL overrides change where requests go, never the image's identity.
 - **Tokens:** `BearerTokenClient` keeps anonymous pull tokens per repository until they expire, and refreshes once after a 401.
 - **Tag lists:** read from `/v2/<repository>/tags/list`, 1000 tags a page on Docker Hub and 100 on GHCR. `TagPagination` follows `Link` headers on the same URL, for at most 100 pages and one read timeout in total. An incomplete list counts as a failure, never as a partial answer. The hub.docker.com API isn't used because it refuses anonymous clients after 1000 tags.
-- **Replacement images:** read only when the digest changed and no higher release exists. `DistributionClient` GETs the manifest, the index entry for the installed image's OS and architecture (not the ARM variant), and the config blob. It follows one redirect, without the token when the host differs.
-- **Caching:** complete tag lists are cached for `porthole.registry.cache.ttl` (default `5m`), by registry and repository. That is much shorter than the refresh interval, so that a round doesn't reuse a list from the round before and miss a new release. Failed lookups and manifest reads are shared for one minute, so replicas checked together cost one request. Replacement images are kept until evicted, because a digest's content never changes and manifest GETs count towards Docker Hub's anonymous pull limit.
+- **New images:** read when the digest changed and no higher release exists, or to find an update's [release](#release-links). `DistributionClient` GETs the manifest, the index entry for the installed image's OS and architecture (not the ARM variant), and the config blob. It follows one redirect, without the token when the host differs.
+- **Caching:** complete tag lists are cached for `porthole.registry.cache.ttl` (default `5m`), by registry and repository. That is much shorter than the refresh interval, so that a round doesn't reuse a list from the round before and miss a new release. Failed lookups and manifest reads are shared for one minute, so replicas checked together cost one request. New images are kept until evicted, because a digest's content never changes and manifest GETs count towards Docker Hub's anonymous pull limit.
 - **Failures:** `RegistryRequests` logs each one at WARN with the image and the reason, except a 404, which counts as a missing tag or repository.
+
+### Release Links
+
+When a check finds an update, `ReleaseLinks` makes the link that the dashboard returns with the version. `SourceRepositories` gives it the GitHub repository, from the first of these that has one:
+
+1. **An `org.opencontainers.image.source` label set on the container,** which is one that differs from the image's.
+2. **[`releases.yml`](../server/src/main/resources/releases.yml),** the built-in list for popular images without a usable label. It matches the registry and the whole repository name, because someone else's `nginx` may be another project. An entry can give the prefix of the project's release tags, such as `release-`.
+3. **The image's own label.** It comes after the list because an image can inherit it from its base image, which can't be told apart.
+
+A label is free text, so only a plain `https://github.com/<owner>/<repo>` counts, and the link is built from its owner and repository. Then it looks for the page:
+
+- **Which page:** `versions/github` asks whether each likely tag has a release, through the `ReleasePages` port. The first one found is linked; otherwise the list of releases is.
+- **Full versions:** some projects tag releases more exactly than the version found, such as LinuxServer.io's `4.1.5-r0-ls378` or `v22.2.0` for `22.2`. When the version alone leads to no release, `VersionResolver` reads the new image from the registry and tries its `org.opencontainers.image.version` label as written, then the version it declares, which may come from a variable such as `NODE_VERSION`. It ignores one that disagrees with the version or the tag, or that no tag in the repository confirms, since it may be the base image's, and one that didn't change in a rebuild. The highest `-ls` number in the tag list isn't used, because it isn't always the current build.
+- **How it asks:** first a `HEAD` request to GitHub's website, because its API allows anonymous clients only 60 requests an hour. The website has a page for every tag, so the API then confirms that the tag has a release. Both follow redirects, since GitHub redirects every page of a renamed repository, even those that don't exist.
+- **Caching:** a release that was found is kept until evicted. A tag without a release is kept for 50 minutes, even when versions are checked by hand, because learning it costs an API request. Any other answer is shared for one minute. All but the first are asked for again at the next hourly check, because a release is often published after its image.
+- **Failures:** logged at WARN. When GitHub can't be reached, or says that its limit is reached (403 or 429), no lookup asks again for a minute, but releases found before are still linked. When the registry doesn't say which image the update is, the link that an earlier check found for the same version is kept.
 
 ### Entries
 

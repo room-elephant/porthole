@@ -46,6 +46,7 @@ package "endpoints" as endpoints_slice {
 package "versions" as versions_slice {
   [versions] <<..porthole.versions>>
   [versions.web] <<..porthole.versions.web>>
+  [versions.github] <<..porthole.versions.github>>
   [versions.registry] <<..porthole.versions.registry>>
   [versions.registry.distribution] <<..porthole.versions.registry.distribution>>
   [versions.registry.dockerhub] <<..porthole.versions.registry.dockerhub>>
@@ -90,6 +91,7 @@ package "nativehints" as nativehints_slice {
 [fleet.docker] --> [fleet]
 [fleet.web] --> [fleet]
 [versions] --> [fleet]
+[versions.github] --> [versions]
 [versions.registry] --> [versions]
 [versions.registry.distribution] --> [versions]
 [versions.registry.dockerhub] --> [versions]

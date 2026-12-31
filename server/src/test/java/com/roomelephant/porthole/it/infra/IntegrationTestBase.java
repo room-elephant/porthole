@@ -62,6 +62,10 @@ public abstract class IntegrationTestBase {
                                 .atPriority(100)
                                 .willReturn(aResponse().withStatus(404)))
                         .getId(),
+                registry.stubFor(head(urlPathMatching("/github/.+/releases/tag/.+"))
+                                .atPriority(100)
+                                .willReturn(aResponse().withStatus(404)))
+                        .getId(),
                 registry.stubFor(head(urlPathMatching("/(v2|ghcr/v2)/.+/manifests/.+"))
                                 .atPriority(100)
                                 .willReturn(aResponse().withStatus(404)))

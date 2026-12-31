@@ -236,6 +236,30 @@ const UPDATE_NOTES = {
     CHANGED: 'The image behind this tag was updated',
 };
 
+/** The list of releases gets a warning, because its top entry is easily taken for the update. */
+function ReleaseNotes({ releases, latestVersion }) {
+    const noteId = useId();
+    const update = latestVersion ?? 'this update';
+    if (!releases) return <p className="version-note">No release notes found for {update}.</p>;
+    if (releases.exact) {
+        return (
+            <a className="release-link" href={releases.url} target="_blank" rel="noopener">
+                Release notes for {update} <span aria-hidden="true">↗</span>
+            </a>
+        );
+    }
+    return (
+        <div className="release-list">
+            <p id={noteId} className="version-note">
+                No release notes found for {update}. The top release may be a different version.
+            </p>
+            <a className="release-link" href={releases.url} target="_blank" rel="noopener" aria-describedby={noteId}>
+                Browse all releases <span aria-hidden="true">↗</span>
+            </a>
+        </div>
+    );
+}
+
 function ImageCard({ container }) {
     const { version } = container;
     const updateAvailable = Boolean(version?.update);
@@ -273,6 +297,7 @@ function ImageCard({ container }) {
                     )}
                 </div>
                 {note && <p className="version-note">{note}</p>}
+                {updateAvailable && <ReleaseNotes releases={version.releases} latestVersion={version.latestVersion} />}
             </div>
         </div>
     );
