@@ -285,23 +285,42 @@ Not checked: private images, other registries, images pinned by digest, and imag
 
 ### What Counts as an Update
 
+A container can have two updates: one that keeps your major version, the first number, and one to a higher major version, which may break something or need a migration. The settings show both.
+
 | Update | Badge appears when | In the API |
 | --- | --- | --- |
-| Newer version | The registry has a higher version than the one running | `NEWER_VERSION` |
+| Newer version | The registry has a higher version with the same first number as yours | `NEWER_VERSION` |
+| New major version | The registry has a version with a higher first number | `NEW_MAJOR_VERSION` |
 | Same version, rebuilt image | The tag points to a new image that states the same version | `REBUILT` |
 | The image behind the tag was updated | The tag points to a new image whose version is unknown, lower or not comparable | `CHANGED` |
 
+A version that starts with a year, such as `2026.12.3`, has no major version, so `2027.1.0` is a newer version of it.
+
 **Installed version.** Taken from the first of these that has one: the `<IMAGE>_VERSION` variable (such as `MONGO_VERSION`), the `VERSION` variable, the `org.opencontainers.image.version` or `version` label, the image tag. Images inherit variables and labels from their base image, so when the tag is made of two or more numbers, a variable or label only counts if it agrees with it: `1.25.3` for `nginx:1.25`. With any other tag, such as `7` or `latest`, the first one found is used.
 
-**Higher release tags.** For an image with a numeric tag, such as `4.0.5` or `v1.25`, Porthole looks for the highest tag numbered the same way:
+**Higher versions.** Porthole looks for a version in your tag, and for the highest one among the repository's tags like it:
 
-- Only tags made of two or more numbers count, optionally after a `v`. Tags such as `1.25-alpine`, `2.0.0-beta.1` or `7` are ignored.
-- Only tags with as many numbers as yours count: `4.0.5` is compared with `4.1.5` but not with `5.14`. Tags that start with a year, such as `2021.11.18`, count only if yours does too. If a project changes how it numbers releases, change the tag by hand once.
-- The highest one wins across major versions. There is no setting to stay on one major version.
+| Your tag | Newer version | New major version |
+| --- | --- | --- |
+| `17.2-alpine` | `17.12-alpine` | `19.0-alpine` |
+| `17-alpine` | (the image behind the tag changes) | `19-alpine` |
+| `version-12.3ubu2604` | `version-12.4ubu2604` | |
+| `latest`, `stable-alpine3.20` | (no version, so only the image behind the tag is checked) | |
 
-**Changed images.** For any tag, `latest` included, Porthole also compares the digest behind the tag with the image you run. If it changed and there is no higher release tag, Porthole reads the version that the new image states, in its variables or labels, to tell the kinds of update apart:
+- **Same variant:** the words around the version must be the same, so `-alpine` stays `-alpine`, and the text before the version must be identical. Numbers after it may differ, as in `pg17` and `pg18`. Of several such tags for one version Porthole picks the one that changes least, so `17-alpine3.20` gets `19-alpine3.23` even if `19-alpine3.25` exists, and the settings say that the tag changes more than the version. Build numbers, such as `-ls377`, and commit hashes don't count as a change.
+- **Not in your variant:** when a higher version exists only without your variant's text, as `9.0.9` does for `7.0.50-jammy`, the settings name it and say that it isn't available for your variant.
+- **Same numbering:** only versions with as many numbers as yours count: `4.0.5` is compared with `4.1.5` but not with `5.14`. Versions that start with a year count only if yours does too.
+- **New numbering:** when your tag is only a version and another tag names a higher one that is numbered differently, Porthole reads the version that the image behind `latest` states. That is how `jellyfin/jellyfin:10.11.11` gets `12.4`. It can't help without a `latest` tag.
 
-- A higher number is a newer version. The same number is a rebuild if the suffixes match too, ignoring build numbers (`-r1`, `-ls377`), the architecture and `+` metadata.
+Known limits:
+
+- Porthole doesn't stay on a minor version: `3.13.17-alpine` gets `3.15.3-alpine` and nothing about `3.13.18-alpine`. In `0.x` versions, `0.9` counts as a newer version of `0.8`, although it may break things.
+- A pre-release such as `2.0.0-rc1` doesn't lead to `2.0.0`, because the numbers are the same.
+- Another build of the same version under its own tag, such as `-ls378` after `-ls377`, isn't reported.
+
+**Changed images.** For any tag, `latest` included, Porthole also compares the digest behind the tag with the image you run. If it changed and there is no newer version to change to within your major version, Porthole reads the version that the new image states, in its variables or labels, to tell the kinds of update apart:
+
+- A higher number is a newer version, or a new major version if the first number is higher. The same number is a rebuild if the suffixes match too, ignoring build numbers (`-r1`, `-ls377`), the architecture and `+` metadata.
 - With a tag that isn't numeric, the repository must also have a tag that starts with each version, or with a shorter or more precise form of it: `1.25-alpine` confirms `1.25.3`. Otherwise the number may be the base image's, such as Ubuntu's `24.04`.
 - A version that only repeats a two-number tag, such as `1.25`, doesn't say which patch is behind it, so it doesn't count.
 
@@ -309,7 +328,7 @@ For multi-platform images the digest covers every platform, so a change to anoth
 
 ### Release Notes
 
-When there is an update, the container's settings show where to read what changed:
+When there is an update, the container's settings show where to read what changed, for each version:
 
 - **Release notes for 1.2.0** opens the new version's release on GitHub, if Porthole finds one tagged with that version, such as `1.2.0`, `v1.2.0` or `version/1.2.0`, or with the full version that the new image states in its `org.opencontainers.image.version` label or a variable, such as LinuxServer.io's `4.1.5-r0-ls378`. When the version isn't known, as for some rebuilt images, the link says **Release notes for this update**.
 - **Browse all releases** opens the project's list of releases, whose top entry may not be your update. You get it when none of those tags has a release, or when Porthole can't reach GitHub.

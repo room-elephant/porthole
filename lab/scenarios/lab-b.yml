@@ -58,3 +58,21 @@ services:
     image: ghcr.io/nginxinc/nginx-unprivileged:1.25.0
     container_name: outdated
     ports: ["18116:8080"]
+
+  # Version checks: a newer version and a new major one, only a new major one, one without a tag for the
+  # variant, and none when this was written.
+  two-updates:
+    image: redis:7.4.1-alpine
+    container_name: two-updates
+
+  major-update:
+    image: redis:7.4.12-alpine
+    container_name: major-update
+
+  no-such-variant:
+    image: redis:8.4.0-bookworm
+    container_name: no-such-variant
+
+  up-to-date:
+    image: caddy:2.11.9-alpine
+    container_name: up-to-date

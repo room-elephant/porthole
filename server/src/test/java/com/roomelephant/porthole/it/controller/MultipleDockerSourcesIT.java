@@ -174,7 +174,7 @@ class MultipleDockerSourcesIT {
                             List.of(new VersionUpdate(
                                     expected,
                                     latest,
-                                    "1.0",
+                                    "latest",
                                     false,
                                     null,
                                     new ReleaseLink("https://github.com/nginx/nginx/releases", false)))));
