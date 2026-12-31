@@ -16,6 +16,7 @@ import com.roomelephant.porthole.fleet.ContainerSnapshot;
 import com.roomelephant.porthole.fleet.SelfContainer;
 import com.roomelephant.porthole.fleet.Source;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
+import com.roomelephant.porthole.shared.UrlScheme;
 import com.roomelephant.porthole.versions.VersionChecks;
 import java.util.ArrayList;
 import java.util.List;
@@ -131,7 +132,7 @@ public class DashboardProjector {
 
     private DashboardEntry link(EntryRecord record) {
         EndpointChoice.Custom url = (EndpointChoice.Custom) Objects.requireNonNull(record.endpoint());
-        List<ResolvedEndpoint> endpoints = List.of(new ResolvedEndpoint(CUSTOM, CUSTOM, url.url(), true));
+        List<ResolvedEndpoint> endpoints = List.of(new ResolvedEndpoint(CUSTOM, CUSTOM, url.url(), true, null));
         @Nullable Icon icon = record.icon();
         return new DashboardEntry(
                 record.ref(),
@@ -158,10 +159,20 @@ public class DashboardProjector {
         List<ResolvedEndpoint> resolved = new ArrayList<>(candidates.size() + 1);
         for (int index = 0; index < candidates.size(); index++) {
             Candidate candidate = candidates.get(index);
-            resolved.add(new ResolvedEndpoint(candidate.id(), candidate.source(), candidate.url(), index == selected));
+            @Nullable
+            UrlScheme scheme = choice instanceof EndpointChoice.Discovered saved
+                            && saved.id().equals(candidate.id())
+                    ? saved.scheme()
+                    : null;
+            resolved.add(new ResolvedEndpoint(
+                    candidate.id(),
+                    candidate.source(),
+                    candidate.urlWith(scheme),
+                    index == selected,
+                    candidate.suggestedScheme()));
         }
         if (choice instanceof EndpointChoice.Custom custom)
-            resolved.add(new ResolvedEndpoint(CUSTOM, CUSTOM, custom.url(), true));
+            resolved.add(new ResolvedEndpoint(CUSTOM, CUSTOM, custom.url(), true, null));
         return resolved;
     }
 

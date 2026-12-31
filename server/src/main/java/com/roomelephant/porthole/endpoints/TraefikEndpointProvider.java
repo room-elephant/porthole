@@ -1,6 +1,7 @@
 package com.roomelephant.porthole.endpoints;
 
 import com.roomelephant.porthole.endpoints.TraefikRuleParser.Route;
+import com.roomelephant.porthole.shared.UrlScheme;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -47,7 +48,7 @@ public final class TraefikEndpointProvider implements EndpointProvider {
             }
             String url = EndpointUrls.routeUrl(
                     scheme(labels, router), route.get().host(), route.get().path());
-            endpoints.add(new Candidate("traefik:" + url, "traefik", url, CandidateKind.ROUTED));
+            endpoints.add(Candidate.routed("traefik:" + url, "traefik", url));
         });
         Set<String> urls = endpoints.stream().map(Candidate::url).collect(Collectors.toSet());
         return endpoints.stream()
@@ -62,12 +63,12 @@ public final class TraefikEndpointProvider implements EndpointProvider {
         return url.startsWith(HTTP) && urls.contains("https://" + url.substring(HTTP.length()));
     }
 
-    private String scheme(Map<String, String> labels, String router) {
+    private UrlScheme scheme(Map<String, String> labels, String router) {
         String tls = labels.getOrDefault(router + ".tls", "").strip();
-        if (tls.equalsIgnoreCase("false")) return "http";
+        if (tls.equalsIgnoreCase("false")) return UrlScheme.HTTP;
         return tls.equalsIgnoreCase("true")
                         || labels.keySet().stream().anyMatch(key -> key.startsWith(router + ".tls."))
-                ? "https"
-                : "http";
+                ? UrlScheme.HTTPS
+                : UrlScheme.HTTP;
     }
 }

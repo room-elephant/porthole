@@ -177,7 +177,7 @@ public final class JsonStateStore implements StateStore {
 
     private static void writeEndpoint(ObjectNode entry, EndpointChoice endpoint) {
         switch (endpoint) {
-            case EndpointChoice.Discovered(String id) ->
+            case EndpointChoice.Discovered(String id, _) ->
                 entry.putObject("endpoint").put("id", id);
             case EndpointChoice.Custom(String url) ->
                 entry.putObject("endpoint").put("url", url);

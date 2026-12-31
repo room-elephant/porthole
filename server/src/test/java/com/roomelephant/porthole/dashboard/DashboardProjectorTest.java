@@ -19,6 +19,7 @@ import com.roomelephant.porthole.fleet.PublishedPort;
 import com.roomelephant.porthole.fleet.SelfContainer;
 import com.roomelephant.porthole.fleet.Source;
 import com.roomelephant.porthole.fleet.SourceSnapshot;
+import com.roomelephant.porthole.shared.UrlScheme;
 import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionChecks;
 import com.roomelephant.porthole.versions.VersionInfo;
@@ -41,6 +42,9 @@ class DashboardProjectorTest {
     private static final LinkRef NAS = new LinkRef("0".repeat(32));
     private static final String UPLOAD = "a".repeat(64) + ".png";
     private static final VersionLookup NO_VERSIONS = key -> null;
+
+    private static final EntryState SAVED_HTTPS_PORT = EntryState.EMPTY.with(
+            saved("walker", "app", new EndpointChoice.Discovered("published-port:9443", UrlScheme.HTTPS)));
 
     private final EndpointDiscovery discovery = new EndpointDiscovery(List.of(
             new PublishedPortEndpointProvider(new PublishedHostResolver()),
@@ -177,12 +181,18 @@ class DashboardProjectorTest {
 
         assertThat(entry.endpoints())
                 .containsExactly(
-                        new ResolvedEndpoint("published-port:8080", "published-port", "http://walker.lan:8080/", false),
+                        new ResolvedEndpoint(
+                                "published-port:8080",
+                                "published-port",
+                                "http://walker.lan:8080/",
+                                false,
+                                UrlScheme.HTTP),
                         new ResolvedEndpoint(
                                 "traefik:http://app.example.com/admin",
                                 "traefik",
                                 "http://app.example.com/admin",
-                                true));
+                                true,
+                                null));
         assertThat(entry.hasWebUi()).isTrue();
     }
 
@@ -195,10 +205,14 @@ class DashboardProjectorTest {
                 saved("walker", "app", new EndpointChoice.Discovered("traefik:http://app.example.com/")));
 
         assertThat(List.of(EntryState.EMPTY, savedHttp))
-                .allSatisfy(entries -> assertThat(
-                                only(project(sources, entries)).endpoints())
-                        .containsExactly(new ResolvedEndpoint(
-                                "traefik:https://app.example.com/", "traefik", "https://app.example.com/", true)));
+                .allSatisfy(
+                        entries -> assertThat(only(project(sources, entries)).endpoints())
+                                .containsExactly(new ResolvedEndpoint(
+                                        "traefik:https://app.example.com/",
+                                        "traefik",
+                                        "https://app.example.com/",
+                                        true,
+                                        null)));
     }
 
     @Test
@@ -210,6 +224,45 @@ class DashboardProjectorTest {
                 List.of(up(WALKER, container("app", null, Set.of(8080), traefik("app.example.com")))), entries));
 
         assertThat(entry.endpoints()).extracting(ResolvedEndpoint::selected).containsExactly(true, false);
+    }
+
+    @Test
+    void savedSchemeChangesOnlyTheSavedPort() {
+        DashboardEntry entry =
+                only(project(List.of(up(WALKER, container("app", Set.of(8080, 9443)))), SAVED_HTTPS_PORT));
+
+        assertThat(entry.endpoints())
+                .containsExactly(
+                        new ResolvedEndpoint(
+                                "published-port:8080",
+                                "published-port",
+                                "http://walker.lan:8080/",
+                                false,
+                                UrlScheme.HTTP),
+                        new ResolvedEndpoint(
+                                "published-port:9443",
+                                "published-port",
+                                "https://walker.lan:9443/",
+                                true,
+                                UrlScheme.HTTP));
+    }
+
+    @Test
+    void savedSchemeIsIgnoredWhileItsPortIsGone() {
+        DashboardEntry entry = only(project(List.of(up(WALKER, container("app", Set.of(8080)))), SAVED_HTTPS_PORT));
+
+        assertThat(entry.endpoints())
+                .containsExactly(new ResolvedEndpoint(
+                        "published-port:8080", "published-port", "http://walker.lan:8080/", true, UrlScheme.HTTP));
+    }
+
+    @Test
+    void savedSchemeFollowsThePublishedHost() {
+        Source moved = new Source("walker", "Walker", "new.lan", true, Duration.ofSeconds(1));
+
+        DashboardEntry entry = only(project(List.of(up(moved, container("app", Set.of(9443)))), SAVED_HTTPS_PORT));
+
+        assertThat(entry.endpoints()).extracting(ResolvedEndpoint::url).containsExactly("https://new.lan:9443/");
     }
 
     @Test
@@ -231,8 +284,13 @@ class DashboardProjectorTest {
 
         assertThat(entry.endpoints())
                 .containsExactly(
-                        new ResolvedEndpoint("published-port:8080", "published-port", "http://walker.lan:8080/", false),
-                        new ResolvedEndpoint("custom", "custom", "https://app.example/", true));
+                        new ResolvedEndpoint(
+                                "published-port:8080",
+                                "published-port",
+                                "http://walker.lan:8080/",
+                                false,
+                                UrlScheme.HTTP),
+                        new ResolvedEndpoint("custom", "custom", "https://app.example/", true, null));
         assertThat(entry.hasWebUi()).isTrue();
     }
 
@@ -244,7 +302,7 @@ class DashboardProjectorTest {
         DashboardEntry entry = only(project(List.of(up(WALKER, container("app", Set.of()))), entries));
 
         assertThat(entry.endpoints())
-                .containsExactly(new ResolvedEndpoint("custom", "custom", "https://app.example/", true));
+                .containsExactly(new ResolvedEndpoint("custom", "custom", "https://app.example/", true, null));
     }
 
     @Test
@@ -397,7 +455,8 @@ class DashboardProjectorTest {
         assertThat(entry.ref()).isEqualTo(ROUTER);
         assertThat(entry.name()).isEqualTo("Router");
         assertThat(entry.stack()).isEqualTo("base");
-        assertThat(entry.endpoints()).containsExactly(new ResolvedEndpoint("custom", "custom", "http://r/", true));
+        assertThat(entry.endpoints())
+                .containsExactly(new ResolvedEndpoint("custom", "custom", "http://r/", true, null));
         assertThat(entry.hasWebUi()).isTrue();
         assertThat(entry.container()).isNull();
         assertThat(entry.icon()).isEqualTo(new IconSource.Library("router"));

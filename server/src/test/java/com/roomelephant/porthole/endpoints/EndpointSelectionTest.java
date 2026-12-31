@@ -2,6 +2,7 @@ package com.roomelephant.porthole.endpoints;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.roomelephant.porthole.shared.UrlScheme;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -9,12 +10,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class EndpointSelectionTest {
     private static Candidate routed(String url) {
-        return new Candidate("traefik:" + url, "traefik", url, CandidateKind.ROUTED);
+        return Candidate.routed("traefik:" + url, "traefik", url);
     }
 
     private static Candidate direct(int port) {
-        return new Candidate(
-                "published-port:" + port, "published-port", "http://docker:" + port + "/", CandidateKind.DIRECT);
+        return Candidate.published(
+                "published-port:" + port, "published-port", new PortAddress("docker", port, UrlScheme.HTTP));
     }
 
     @Test
