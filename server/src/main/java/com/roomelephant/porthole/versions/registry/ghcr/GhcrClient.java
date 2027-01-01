@@ -12,6 +12,9 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 public final class GhcrClient extends DistributionRegistryClient {
+    /** Large, because one time budget covers all the pages and some repositories have thousands of tags. */
+    static final int PAGE_SIZE = 1000;
+
     private final RegistryProperties.Ghcr properties;
     private final Duration readTimeout;
 
@@ -30,7 +33,7 @@ public final class GhcrClient extends DistributionRegistryClient {
 
     @Override
     public RegistryLookup<TagCatalogue> listTags(ImageReference image) {
-        URI first = URI.create(properties.registryUrl() + image.repository() + "/tags/list?n=100");
+        URI first = URI.create(properties.registryUrl() + image.repository() + "/tags/list?n=" + PAGE_SIZE);
         return RegistryRequests.read(
                 "tags of ghcr.io/" + image.repository(),
                 () -> TagPagination.read(first, readTimeout, page -> distribution.readTagPage(image, page)));

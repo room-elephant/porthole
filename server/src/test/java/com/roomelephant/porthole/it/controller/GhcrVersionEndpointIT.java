@@ -70,14 +70,14 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
     void numericGhcrUpdateUsesEveryTagPageDespiteMissingManifest() {
         auth();
         wireMockClient()
-                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100"))
+                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=1000"))
                         .withHeader("Authorization", equalTo("Bearer ghcr-token"))
                         .willReturn(okJson("{\"tags\":[\"1.0.0\"]}")
                                 .withHeader(
                                         "Link",
-                                        "</ghcr/v2/" + REPOSITORY + "/tags/list?n=100&last=1.0.0>; rel=\"next\"")));
+                                        "</ghcr/v2/" + REPOSITORY + "/tags/list?n=1000&last=1.0.0>; rel=\"next\"")));
         wireMockClient()
-                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100&last=1.0.0"))
+                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=1000&last=1.0.0"))
                         .withHeader("Authorization", equalTo("Bearer ghcr-token"))
                         .willReturn(okJson("{\"tags\":[\"2.0.0\"]}")));
         wireMockClient()
@@ -102,7 +102,7 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
     void ghcrWarningsRequireComparableManifestEvidence(String remote, boolean compatible, UpdateKind expected) {
         auth();
         wireMockClient()
-                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100"))
+                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=1000"))
                         .willReturn(okJson("{\"tags\":[\"" + TAG + "\"]}")));
         manifest(TAG, remote.equals("same") ? digest : DIFFERENT, INDEX);
         if (!remote.equals("same")) {
@@ -118,7 +118,7 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         fixture.start();
         auth();
         wireMockClient()
-                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100"))
+                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=1000"))
                         .willReturn(okJson("{\"tags\":[\"" + TAG + "\"]}")));
         manifest(TAG, DIFFERENT, INDEX);
         manifest(digest, digest, INDEX);
