@@ -23,7 +23,7 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
     /**
      * @param tag the tag to change to, or null when no tag like the pinned one has this version
      * @param variantChanged whether the tag changes more than the version, as from pg17 to pg18
-     * @param newestVersion a higher version that has no tag like the pinned one
+     * @param newestVersion a higher version, or the release of this one, that has no tag like the pinned one
      */
     public record Found(
             String version,
@@ -70,7 +70,8 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
         if (best.isEmpty())
             return plain.map(tag -> new Found(tag.number(), null, false, null)).orElse(null);
         TagShape tag = best.get();
-        String newest = plain.filter(other -> other.version().compareTo(tag.version()) > 0)
+        int lowest = tag.precedesRelease() ? 0 : 1;
+        String newest = plain.filter(other -> other.version().compareTo(tag.version()) >= lowest)
                 .map(TagShape::number)
                 .orElse(null);
         return new Found(tag.number(), tag.tag(), tag.changesVariantOf(pinned), newest);
@@ -141,8 +142,12 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
 
     /** A release is newer than a pre-release with the same numbers. */
     private static boolean isNewer(TagShape tag, TagShape pinned, @Nullable String running) {
-        int comparison = tag.version().compareTo(installed(pinned, running));
-        return comparison > 0 || comparison == 0 && tag.isReleaseOf(pinned);
+        NumericVersion installed = installed(pinned, running);
+        int comparison = tag.version().compareTo(installed);
+        if (comparison != 0) return comparison > 0;
+        // Only an image that says more than its moving tag shows that the release isn't an older one.
+        boolean known = !pinned.isMovingPreRelease() || !installed.equals(pinned.version());
+        return known && tag.isReleaseOf(pinned);
     }
 
     private static boolean isHigher(NumericVersion version, TagShape pinned, @Nullable String running) {

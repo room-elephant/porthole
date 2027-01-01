@@ -119,6 +119,11 @@ class TagShapeTest {
         "21.0.5_11-jre-alpine, 21.0.6_7-jre-alpine, false",
         "2.0.0-rc1, 2.1.0-rc3, false",
         "2.0.0-beta.1, 2.1.0-beta.4, false",
+        "2.0.0-RC1, 2.0.0, false",
+        "2.0.0.rc1, 2.0.0, false",
+        "2.0.0_beta2, 2.0.0, false",
+        "2.0.0-rc.1.2, 2.0.0, false",
+        "3.16.0rc1, 3.16.0, false",
         "2.4.0-1, 2.5.0-3, false",
         "9.0.1-17-slim, 9.0.2-21-slim, true",
         "version-1.41.2.9200-c6bbc1b53, version-1.43.6.11212-fa660d0cd, false"

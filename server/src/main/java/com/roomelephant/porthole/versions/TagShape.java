@@ -34,7 +34,7 @@ public record TagShape(String tag, String before, String number, NumericVersion 
     private static final Pattern REVISION = Pattern.compile("(?:_|-(?=\\d++$))\\d++");
     /** LinuxServer.io's and Alpine's build numbers, a pre-release's, and hashes. */
     private static final Pattern BUILD =
-            Pattern.compile("(?:-(?:ls|r)|(?:^|-)" + PRE_RELEASE + "[.-]?)(\\d++)|" + HASH);
+            Pattern.compile("(?:-(?:ls|r)|(?:^|[-_.])(?i:" + PRE_RELEASE + ")[.-]?)(\\d++(?:\\.\\d++)*+)|" + HASH);
 
     private static final Pattern UNRELEASED =
             Pattern.compile("(?<![a-z])" + PRE_RELEASE + "(?![a-z])", Pattern.CASE_INSENSITIVE);
@@ -92,6 +92,19 @@ public record TagShape(String tag, String before, String number, NumericVersion 
         return marker.find() && before.equals(pinned.before) && words(after).equals(words(marker.replaceFirst("")));
     }
 
+    /** Whether a release follows that has the same numbers, unlike for a word that may also name a variant. */
+    boolean precedesRelease() {
+        return RELEASE_MARKER.matcher(after).find();
+    }
+
+    /** Whether the tag moves from one pre-release to the next, as 8.4-rc does, also after 8.4 is out. */
+    boolean isMovingPreRelease() {
+        Matcher marker = RELEASE_MARKER.matcher(after);
+        return version.components().size() < 3
+                && marker.find()
+                && numbers(marker.group()).isEmpty();
+    }
+
     /** Whether numbers in the variant differ, other than those that only name a build. */
     boolean changesVariantOf(TagShape pinned) {
         return !variantNumbers().equals(pinned.variantNumbers());
@@ -104,7 +117,7 @@ public record TagShape(String tag, String before, String number, NumericVersion 
     static Comparator<TagShape> closestTo(TagShape pinned) {
         List<BigInteger> wanted = pinned.variantNumbers();
         return Comparator.comparing(TagShape::version)
-                .thenComparing(shape -> !shape.isPreRelease())
+                .thenComparing(shape -> shape.isReleaseOf(pinned))
                 .thenComparing(TagShape::variantNumbers, (left, right) -> compareCloseness(left, right, wanted))
                 .thenComparing(TagShape::builds, TagShape::compareNumbers)
                 .thenComparing(shape -> shape.hasPrefix() == pinned.hasPrefix())
@@ -146,7 +159,7 @@ public record TagShape(String tag, String before, String number, NumericVersion 
                         BUILD.matcher(after.substring(end))
                                 .results()
                                 .filter(build -> build.group(1) != null)
-                                .map(build -> new BigInteger(build.group(1))))
+                                .flatMap(build -> numbers(build.group(1)).stream()))
                 .toList();
     }
 
