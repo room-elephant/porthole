@@ -98,7 +98,8 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
             ImageReference image, String digest, @Nullable String os, @Nullable String architecture) {
         return switch (readContents(image, digest)) {
             case RegistryLookup.Available<ManifestContents>(ManifestContents found) -> {
-                if (found.config() != null) yield readConfig(image, found.config());
+                String config = found.config();
+                if (config != null) yield readConfig(image, config);
                 List<ManifestContents.PlatformImage> images = found.imagesFor(os, architecture, null);
                 yield images.isEmpty()
                         ? new RegistryLookup.Available<>(new ImageMetadata(List.of(), Map.of()))
@@ -113,10 +114,12 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
 
     private RegistryLookup<ImageMetadata> readSingleImage(ImageReference image, String digest) {
         return switch (readContents(image, digest)) {
-            case RegistryLookup.Available<ManifestContents>(ManifestContents found) ->
-                found.config() == null
+            case RegistryLookup.Available<ManifestContents>(ManifestContents found) -> {
+                String config = found.config();
+                yield config == null
                         ? new RegistryLookup.Unavailable<>("An index inside an index")
-                        : readConfig(image, found.config());
+                        : readConfig(image, config);
+            }
             case RegistryLookup.Missing<ManifestContents> _ -> new RegistryLookup.Missing<>();
             case RegistryLookup.Unsupported<ManifestContents> _ -> new RegistryLookup.Unsupported<>();
             case RegistryLookup.Unavailable<ManifestContents>(String reason) ->
