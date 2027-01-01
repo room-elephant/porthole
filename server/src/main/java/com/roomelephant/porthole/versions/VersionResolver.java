@@ -4,6 +4,7 @@ import com.roomelephant.porthole.fleet.*;
 import com.roomelephant.porthole.shared.ImageReference;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.*;
 import org.springframework.stereotype.Service;
 
@@ -101,7 +102,7 @@ public class VersionResolver {
         if (running != null) return current.holds(running);
         // The image is then the whole index, which may have been pulled for several platforms.
         if (installedDigests.contains(container.imageId())) return false;
-        Set<ManifestContents.PlatformImage> images = imagesForHost(current, installed);
+        Set<String> images = imagesForHost(current, installed);
         return !images.isEmpty()
                 && installedDigests.stream()
                         .anyMatch(digest -> registry.readContents(reference, digest)
@@ -109,8 +110,10 @@ public class VersionResolver {
                                 && images.equals(imagesForHost(before, installed)));
     }
 
-    private static Set<ManifestContents.PlatformImage> imagesForHost(ManifestContents index, ImageInspection host) {
-        return Set.copyOf(index.imagesFor(host.os(), host.architecture(), host.variant()));
+    private static Set<String> imagesForHost(ManifestContents index, ImageInspection host) {
+        return index.imagesFor(host.os(), host.architecture(), host.variant()).stream()
+                .map(ManifestContents.PlatformImage::digest)
+                .collect(Collectors.toSet());
     }
 
     /** Adds what {@code latest} states, when only that can tell whether there is a newer version. */

@@ -705,6 +705,12 @@ class VersionObservationTest {
         assertEquals(update ? List.of(UpdateKind.CHANGED) : List.of(), kinds());
     }
 
+    @Test
+    void anImageThatIsOnlyLabelledDifferentlyIsTheSame() {
+        movedIndex(null, CONFIG, images("one:arm64"), images("one:arm64/v8"));
+        assertEquals(List.of(), kinds());
+    }
+
     static List<List<ManifestContents>> contentsThatMayHaveChanged() {
         return List.of(
                 List.of(images("one:arm64"), images("two:arm64")),
