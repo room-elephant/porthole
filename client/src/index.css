@@ -1327,55 +1327,6 @@ input:checked + .toggle-slider::before {
   text-align: left;
 }
 
-/* Offers to undo hiding a container */
-.hidden-notice {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: calc(100vw - 32px);
-  padding: 8px 8px 8px 16px;
-  transform: translateX(-50%);
-  border: 1px solid var(--border);
-  border-radius: var(--r-control);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 14px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-}
-
-.hidden-notice-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hidden-notice-undo {
-  flex: none;
-  min-height: 36px;
-  padding: 0 12px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--accent-2);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.hidden-notice-undo:hover {
-  background: var(--hover);
-}
-
-.hidden-notice-undo:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
 /* Shared settings sections (app settings) */
 .settings-section {
   margin-bottom: 1.5rem;
@@ -1414,7 +1365,7 @@ input:checked + .toggle-slider::before {
   color: var(--accent-3);
 }
 
-.app-settings-modal .settings-btn-primary {
+.app-settings-modal .btn-secondary {
   align-self: flex-start;
 }
 
@@ -1719,9 +1670,18 @@ input:checked + .toggle-slider::before {
 }
 
 .btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   border: 1px solid var(--border-dashed);
   background: var(--surface);
   color: var(--text);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .btn-ghost {
@@ -1797,25 +1757,6 @@ input:checked + .toggle-slider::before {
 }
 
 .retry-btn:hover {
-  background: var(--primary-hover);
-}
-
-.settings-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--primary);
-  color: white;
-  border: none;
-  padding: 0.75rem 1.25rem;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-
-.settings-btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
 }
 
@@ -2036,11 +1977,6 @@ input:checked + .toggle-slider::before {
   outline: none;
   box-shadow: var(--focus-ring);
   border-radius: 4px;
-}
-
-.settings-btn-primary:disabled {
-  opacity: 0.6;
-  cursor: wait;
 }
 
 .version-refresh-error {

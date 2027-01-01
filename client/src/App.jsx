@@ -1,5 +1,4 @@
 import { useState, useMemo, useCallback } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import Header from './components/Header';
 import NoResults from './components/NoResults';
 import SkeletonTile from './components/SkeletonTile';
@@ -7,8 +6,6 @@ import SourceSection, { EmptyState, OfflineBanner } from './components/SourceSec
 import AppSettings from './components/AppSettings';
 import LinkSettings from './components/LinkSettings';
 import ContainerSettingsHost from './components/ContainerSettingsHost';
-import HiddenNotice from './components/HiddenNotice';
-import { hiddenMutationKey } from './hooks/useContainerHidden';
 import { useDashboard } from './hooks/useDashboard';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useSettingsFocus } from './hooks/useSettingsFocus';
@@ -69,7 +66,6 @@ function Inventory({ isLoading, failed, query, sections, sectionList, sources, h
 }
 
 function App() {
-  const queryClient = useQueryClient();
   const [showSettings, setShowSettings] = useState(false);
   const [hiddenOpen, setHiddenOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -79,9 +75,6 @@ function App() {
   const [settings, setSettings] = useState(null);
   // Every container whose settings were opened: its dialog stays mounted, so a save and its error outlive closing it.
   const [visited, setVisited] = useState([]);
-  // The container last hidden from its tile's settings, or being hidden, once those closed.
-  const [undoEntryId, setUndoEntryId] = useState(null);
-  const forgetUndo = useCallback(() => setUndoEntryId(null), []);
   const followContainer = useSettingsFocus(settings?.entryId ?? null);
   const [showAll, setShowAll] = useLocalStorage(STORAGE_KEYS.SHOW_ALL, false);
   const [showStopped, setShowStopped] = useLocalStorage(STORAGE_KEYS.SHOW_STOPPED, false);
@@ -117,29 +110,15 @@ function App() {
 
   const linkBeingEdited = links.find(link => link.id === editingLink?.id);
   const openLinkSettings = useCallback(id => setEditingLink({ id, alert: null }), []);
-  const openContainerSettings = useCallback((entryId, offerUndo) => {
-    setSettings({ entryId, offerUndo });
+  const openContainerSettings = useCallback((entryId) => {
+    setSettings({ entryId });
     setVisited(current => (current.includes(entryId) ? current : [...current, entryId]));
   }, []);
-  const openFromTile = useCallback(entryId => openContainerSettings(entryId, true), [openContainerSettings]);
-  const openFromList = entryId => openContainerSettings(entryId, false);
   const closeAppSettings = () => {
     setShowSettings(false);
     setHiddenOpen(false);
   };
-  const closeContainerSettings = () => {
-    const container = data.containers.find(candidate => candidate.entryId === settings.entryId);
-    // A save still running decides, whichever way it goes.
-    const saving = queryClient.getMutationCache()
-      .find({ mutationKey: hiddenMutationKey(container), exact: true, status: 'pending' });
-    const hidden = saving ? saving.state.variables.hidden : container.hidden;
-    if (hidden && settings.offerUndo) setUndoEntryId(settings.entryId);
-    if (!hidden && undoEntryId === settings.entryId) setUndoEntryId(null);
-    setSettings(null);
-  };
-  const undoable = data.containers.find(container => container.entryId === undoEntryId);
   // Removed from Docker.
-  if (undoEntryId && !undoable) setUndoEntryId(null);
   if (settings && !data.containers.some(container => container.entryId === settings.entryId)) setSettings(null);
   // Deleted elsewhere. Links aren't known yet while the first request is running.
   if (editingLink && fetched && !linkBeingEdited) setEditingLink(null);
@@ -153,7 +132,7 @@ function App() {
       showStopped={showStopped}
       hiddenCount={hiddenCounts[section.id]}
       onOpenLinkSettings={openLinkSettings}
-      onOpenContainerSettings={openFromTile}
+      onOpenContainerSettings={openContainerSettings}
     />
   ));
 
@@ -185,7 +164,7 @@ function App() {
           hiddenCounts={hiddenCounts}
           onClearQuery={() => setQuery('')}
           onIncludeStopped={() => setShowStopped(true)}
-          onOpenContainerSettings={openFromList}
+          onOpenContainerSettings={openContainerSettings}
           onUnhide={followContainer}
         />
       </main>
@@ -209,7 +188,7 @@ function App() {
           hiddenContainers={hiddenContainers}
           hiddenOpen={hiddenOpen}
           onHiddenOpenChange={setHiddenOpen}
-          onOpenContainerSettings={openFromList}
+          onOpenContainerSettings={openContainerSettings}
           stacks={stacks}
           onLinkIconFailed={(id) => { closeAppSettings(); setEditingLink({ id, alert: LINK_ICON_FAILED }); }}
         />
@@ -220,10 +199,9 @@ function App() {
           container={container}
           source={sourcesById[container.sourceId]}
           open={settings?.entryId === container.entryId}
-          onClose={closeContainerSettings}
+          onClose={() => setSettings(null)}
         />
       ))}
-      {undoable && <HiddenNotice key={undoable.entryId} container={undoable} onUndo={followContainer} onDone={forgetUndo} />}
       {linkBeingEdited && (
         <LinkSettings
           key={linkBeingEdited.id}

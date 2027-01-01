@@ -1,14 +1,11 @@
 import { setEntryHidden } from '../api';
 import { useInventorySave } from './useInventorySave';
 
-/** Identifies saves of whether this container is hidden. */
-export const hiddenMutationKey = container => ['container-hidden', container.sourceId, container.name];
-
 /** Hides a container from the dashboard for everyone, or brings it back. */
 export const useContainerHidden = (container) => {
   const { save, isSaving, saveError, refreshError } = useInventorySave({
     container,
-    mutationKey: hiddenMutationKey(container),
+    mutationKey: ['container-hidden', container.sourceId, container.name],
     mutationFn: request => setEntryHidden(request),
   });
   return {
