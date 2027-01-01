@@ -159,8 +159,10 @@ describe('App', () => {
   it('shows all unavailable hosts without inventing an empty success', () => {
     query({ sources: [{ ...walker, status: 'DOWN' }, { ...mike, status: 'DOWN' }], containers: [] });
     renderWithQuery(<App />);
-    expect(screen.getAllByRole('alert')).toHaveLength(2);
-    expect(screen.queryByText('No containers found')).not.toBeInTheDocument();
+    for (const name of ['Walker', 'Mike']) {
+      expect(screen.getByRole('region', { name })).toHaveTextContent('Unreachable · Retrying automatically');
+    }
+    expect(document.querySelector('.empty-state')).toBeNull();
   });
 
   it('filters by host pill', () => {

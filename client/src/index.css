@@ -2097,7 +2097,6 @@ input:checked + .toggle-slider::before {
     order: 4;
     box-sizing: border-box;
     flex: 0 0 calc(100% + 32px);
-    max-width: none;
     margin: 0 -16px;
     padding: 0 16px;
     scrollbar-width: none;
