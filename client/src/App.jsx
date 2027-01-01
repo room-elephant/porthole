@@ -67,7 +67,6 @@ function Inventory({ isLoading, failed, query, sections, sectionList, sources, h
 
 function App() {
   const [showSettings, setShowSettings] = useState(false);
-  const [hiddenOpen, setHiddenOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedHost, setSelectedHost] = useState('all');
   // The dialogs live here, not in the tiles, because saving can move or remove the tile.
@@ -78,14 +77,13 @@ function App() {
   const followContainer = useSettingsFocus(settings?.entryId ?? null);
   const [showAll, setShowAll] = useLocalStorage(STORAGE_KEYS.SHOW_ALL, false);
   const [showStopped, setShowStopped] = useLocalStorage(STORAGE_KEYS.SHOW_STOPPED, false);
-  const [showSelf, setShowSelf] = useLocalStorage(STORAGE_KEYS.SHOW_SELF, true);
   const [storedGroupBy, setGroupBy] = useLocalStorage(STORAGE_KEYS.GROUP_BY, GROUP_BY.HOST_STACK);
   const groupBy = Object.values(GROUP_BY).includes(storedGroupBy) ? storedGroupBy : GROUP_BY.HOST_STACK;
   const { data: fetched, isLoading, error } = useDashboard();
   const data = fetched ?? EMPTY;
   const { links } = data;
   const initialError = error && !fetched;
-  const show = useMemo(() => ({ showAll, showStopped, showSelf }), [showAll, showStopped, showSelf]);
+  const show = useMemo(() => ({ showAll, showStopped }), [showAll, showStopped]);
   const containers = useMemo(() => data.containers.filter(container => isShown(container, show)), [data.containers, show]);
   const hiddenContainers = useMemo(() => data.containers.filter(container => container.hidden), [data.containers]);
   // Hidden containers that would show otherwise, by source.
@@ -114,10 +112,6 @@ function App() {
     setSettings({ entryId });
     setVisited(current => (current.includes(entryId) ? current : [...current, entryId]));
   }, []);
-  const closeAppSettings = () => {
-    setShowSettings(false);
-    setHiddenOpen(false);
-  };
   // Removed from Docker.
   if (settings && !data.containers.some(container => container.entryId === settings.entryId)) setSettings(null);
   // Deleted elsewhere. Links aren't known yet while the first request is running.
@@ -175,22 +169,18 @@ function App() {
           showAll={showAll}
           onToggleShowStopped={setShowStopped}
           onToggleShowAll={setShowAll}
-          showSelf={showSelf}
-          onToggleShowSelf={setShowSelf}
           groupBy={groupBy}
           onGroupByChange={setGroupBy}
           counts={counts}
-          onClose={closeAppSettings}
+          onClose={() => setShowSettings(false)}
           sources={initialError ? [] : data.sources}
           linkCount={links.length}
           versionChecks={data.versionChecks}
           linksUnavailable={Boolean(initialError)}
           hiddenContainers={hiddenContainers}
-          hiddenOpen={hiddenOpen}
-          onHiddenOpenChange={setHiddenOpen}
           onOpenContainerSettings={openContainerSettings}
           stacks={stacks}
-          onLinkIconFailed={(id) => { closeAppSettings(); setEditingLink({ id, alert: LINK_ICON_FAILED }); }}
+          onLinkIconFailed={(id) => { setShowSettings(false); setEditingLink({ id, alert: LINK_ICON_FAILED }); }}
         />
       )}
       {data.containers.filter(container => visited.includes(container.entryId)).map(container => (

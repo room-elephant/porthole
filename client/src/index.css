@@ -1127,35 +1127,31 @@ input:checked + .toggle-slider::before {
   outline: none;
 }
 
-.hidden-containers-toggle {
+.hidden-containers-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 44px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
+  gap: 8px;
+  margin-bottom: 8px;
   font-size: 14px;
-  text-align: left;
-  cursor: pointer;
 }
 
-.hidden-containers-toggle svg {
-  color: var(--text-muted);
-  transition: transform 0.15s;
-}
-
-.hidden-containers-toggle[aria-expanded="true"] svg {
-  transform: rotate(180deg);
+.hidden-count {
+  min-width: 20px;
+  box-sizing: border-box;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--handle);
+  color: var(--text);
+  font-size: 12px;
+  text-align: center;
 }
 
 .hidden-list {
   margin: 0;
   padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  background: var(--inset);
   list-style: none;
   text-align: left;
 }
@@ -1166,6 +1162,10 @@ input:checked + .toggle-slider::before {
   align-items: center;
   gap: 0 12px;
   min-height: 44px;
+  padding: 0 6px 0 14px;
+}
+
+.hidden-row + .hidden-row {
   border-top: 1px solid var(--divider-dialog);
 }
 
@@ -1220,7 +1220,6 @@ input:checked + .toggle-slider::before {
   margin: 0 0 10px;
 }
 
-.hidden-containers-toggle:focus-visible,
 .hidden-row-name:focus-visible,
 .hidden-row-unhide:focus-visible {
   outline: none;

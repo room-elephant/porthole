@@ -46,6 +46,19 @@ describe('AppSettings', () => {
       expect(checkNow()).toBeDisabled();
       expect(startVersionCheck).toHaveBeenCalledTimes(1);
       await act(async () => resolve());
+    });
+
+    it('stays busy from the click until the check it started has finished', async () => {
+      startVersionCheck.mockResolvedValue(undefined);
+      const before = { running: false, lastCompletedAt: todayAt(9, 0) };
+      const { rerender } = render(<AppSettings {...defaultProps} versionChecks={before} />);
+      await act(async () => { fireEvent.click(checkNow()); });
+      expect(text()).toHaveTextContent(/^Checking…$/);
+      expect(checkNow()).toBeDisabled();
+      rerender(<AppSettings {...defaultProps} versionChecks={{ ...before, running: true }} />);
+      expect(text()).toHaveTextContent(/^Checking…$/);
+      rerender(<AppSettings {...defaultProps} versionChecks={{ running: false, lastCompletedAt: todayAt(14, 2) }} />);
+      expect(text()).toHaveTextContent(/^Last checked today at 14:02$/);
       expect(checkNow()).toBeEnabled();
     });
 
@@ -66,14 +79,15 @@ describe('AppSettings', () => {
     });
   });
 
-  it('renders Show Porthole itself checked and calls its handler', () => {
-    const onToggleShowSelf = vi.fn();
-    render(<AppSettings {...defaultProps} showSelf onToggleShowSelf={onToggleShowSelf} />);
-    const box = screen.getByRole('checkbox', { name: 'Show Porthole itself' });
-    expect(box).toBeChecked();
-    expect(screen.getByText('Turn off to hide this Porthole instance from the dashboard.')).toBeInTheDocument();
-    fireEvent.click(box);
-    expect(onToggleShowSelf).toHaveBeenCalledWith(false);
+  it('has one Dashboard section for the layout and what it shows', () => {
+    renderWithQuery(<AppSettings {...defaultProps} hiddenContainers={[createMockContainer({ name: 'db', hidden: true })]} />);
+    const section = screen.getByRole('heading', { name: 'Dashboard' }).closest('section');
+    const order = ['Group by', 'Show stopped containers', 'Dashed, after running ones.', 'Show containers without a web UI', 'As chips under their group.', 'Hidden containers'];
+    const places = order.map(text => section.textContent.indexOf(text));
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+    expect(screen.queryByRole('heading', { name: /^(Layout|Containers)$/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Porthole itself/)).not.toBeInTheDocument();
   });
 
   describe('Porthole version', () => {
@@ -132,11 +146,11 @@ describe('AppSettings', () => {
     });
   });
 
-  describe('Group containers by', () => {
+  describe('Group by', () => {
     it('switches grouping with a pressed segmented control', () => {
       const onGroupByChange = vi.fn();
       render(<AppSettings {...defaultProps} groupBy="host-stack" onGroupByChange={onGroupByChange} />);
-      const group = screen.getByRole('group', { name: 'Group containers by' });
+      const group = screen.getByRole('group', { name: 'Group by' });
       expect(group.tagName).toBe('FIELDSET');
       expect(within(group).getByRole('button', { name: 'Host › Stack' })).toHaveAttribute('aria-pressed', 'true');
       expect(within(group).getByRole('button', { name: 'Host' })).toHaveAttribute('aria-pressed', 'false');
@@ -151,7 +165,7 @@ describe('AppSettings', () => {
     it('should render toggle', () => {
       render(<AppSettings {...defaultProps} />);
       expect(screen.getByLabelText('Show stopped containers')).toBeInTheDocument();
-      expect(screen.getByText('Shown with a dashed outline below running ones.')).toBeInTheDocument();
+      expect(screen.getByText('Dashed, after running ones.')).toBeInTheDocument();
     });
 
     it('should be unchecked when showStopped is false', () => {
@@ -260,26 +274,16 @@ describe('AppSettings External row', () => {
       createMockContainer({ name: 'w', displayName: 'watchtower', hidden: true }),
       createMockContainer({ name: 'a', displayName: 'Adminer', state: 'exited', hidden: true }),
     ];
-    const props = { sources: [{ id: 'local', name: 'Local', status: 'UP' }], showStopped: false, showAll: false, showSelf: true, onClose: vi.fn(), hiddenContainers: hidden, onHiddenOpenChange: vi.fn(), onOpenContainerSettings: vi.fn() };
-    const button = () => screen.queryByRole('button', { name: /^Hidden containers/ });
+    const props = { sources: [{ id: 'local', name: 'Local', status: 'UP' }], showStopped: false, showAll: false, onClose: vi.fn(), hiddenContainers: hidden, onOpenContainerSettings: vi.fn() };
 
     it('has no list when nothing is hidden', () => {
       renderWithQuery(<AppSettings {...props} hiddenContainers={[]} />);
-      expect(button()).not.toBeInTheDocument();
+      expect(screen.queryByText('Hidden containers')).not.toBeInTheDocument();
     });
 
-    it('is collapsed until opened', () => {
-      renderWithQuery(<AppSettings {...props} hiddenOpen={false} />);
-      expect(button()).toHaveTextContent('Hidden containers (2)');
-      expect(button()).toHaveAttribute('aria-expanded', 'false');
-      expect(screen.queryByText('Adminer')).not.toBeInTheDocument();
-      fireEvent.click(button());
-      expect(props.onHiddenOpenChange).toHaveBeenCalledExactlyOnceWith(true);
-    });
-
-    it('lists them by name with their host and why they would stay off the dashboard', () => {
-      renderWithQuery(<AppSettings {...props} hiddenOpen />);
-      expect(button()).toHaveAttribute('aria-expanded', 'true');
+    it('lists them, with how many there are, by name with their host and why they would stay off the dashboard', () => {
+      renderWithQuery(<AppSettings {...props} />);
+      expect(document.querySelector('.hidden-count')).toHaveTextContent(/^2$/);
       expect(screen.getAllByRole('listitem').map(row => row.textContent)).toEqual([
         'AdminerLocal · stopped, not shownUnhide', 'watchtowerLocalUnhide',
       ]);
@@ -292,7 +296,7 @@ describe('AppSettings External row', () => {
         createMockContainer({ name: 'b-db-1', displayName: 'db', hidden: true }),
         createMockContainer({ name: 'a-db-1', displayName: 'db', hidden: true }),
       ];
-      renderWithQuery(<AppSettings {...props} hiddenContainers={same} hiddenOpen />);
+      renderWithQuery(<AppSettings {...props} hiddenContainers={same} />);
       expect(screen.getAllByRole('button', { name: 'db settings' }).map(button => button.title)).toEqual(['a-db-1', 'b-db-1']);
     });
   });

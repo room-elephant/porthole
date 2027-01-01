@@ -43,7 +43,7 @@ Open them with the gear at the top. The layout and the **Show…** switches belo
 
 <img src="images/settings.png" alt="The dashboard's settings: hosts, grouping, which containers to show, hidden containers, and version checks" width="420">
 
-**Group containers by** sets the layout:
+**Group by** sets the layout:
 
 - **Host › Stack** (the default): one section per Docker host, divided into its Compose stacks.
 - **Host**: one section per Docker host, without dividing it.
@@ -51,11 +51,10 @@ Open them with the gear at the top. The layout and the **Show…** switches belo
 
 Inside each group, running containers come first, then stopped ones, each from A to Z. Links follow the containers that have a web page, and chips have their own row. Stacks are also from A to Z, after the items without one. Names ignore case, and `worker-2` comes before `worker-10`.
 
-Three switches choose which containers appear:
+Two switches choose which containers appear:
 
 - **Show stopped containers** (off by default): stopped ones appear below running ones, with a dashed outline.
 - **Show containers without a web UI** (off by default): these appear as small chips.
-- **Show Porthole itself** (on by default).
 
 **Hidden containers** lists the ones you [hid](#hiding-containers), on every host; **Unhide** puts one back. It appears only when something is hidden.
 
@@ -184,7 +183,9 @@ To watch your Docker hosts from an uptime tool, use `GET /api/sources`. It alway
 
 ### Porthole's Own Container
 
-Porthole recognizes the container it runs in, gives it Porthole's logo, and lets you hide it with **Show Porthole itself**. It finds its container ID at startup, and logs it, from the first of these that has one: `PORTHOLE_SELFCONTAINERID`, `/proc/self/mountinfo`, `/proc/self/cgroup`, or a `HOSTNAME` of 12 to 64 lowercase hex characters.
+Porthole recognizes the container it runs in and gives it Porthole's logo. To take it off the dashboard, [hide it](#hiding-containers) like any other container.
+
+Porthole finds its container ID at startup, and logs it, from the first of these that has one: `PORTHOLE_SELFCONTAINERID`, `/proc/self/mountinfo`, `/proc/self/cgroup`, or a `HOSTNAME` of 12 to 64 lowercase hex characters.
 
 Set `PORTHOLE_SELFCONTAINERID` only if that fails, typically because Compose sets `hostname:` and `/proc` doesn't show the ID. Use the full 64-character ID if Porthole reaches its own Docker host over `tcp://`: a shorter one matches only on `unix://` connections.
 

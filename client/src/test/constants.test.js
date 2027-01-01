@@ -1,10 +1,5 @@
 import {describe,it,expect} from 'vitest';
 import {STORAGE_KEYS,ASSETS} from '../constants';
-describe('showSelf key', () => {
- it('uses the porthole_showSelf storage key', () => {
-  expect(STORAGE_KEYS.SHOW_SELF).toBe('porthole_showSelf');
- });
-});
 
 describe('groupBy key', () => {
  it('uses the porthole_groupBy storage key', () => {

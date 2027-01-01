@@ -56,39 +56,12 @@ describe('App', () => {
     expect(document.querySelectorAll('.stack-label')).toHaveLength(2);
   });
 
-  it('hides the self container and its host count when Show Porthole itself is off', () => {
+  it("shows Porthole's own container, even where the old switch was off", () => {
     localStorage.setItem('porthole_showSelf', 'false');
-    query({ sources: [walker], containers: [
-      createMockContainer({ id: 'a', sourceId: 'walker', displayName: 'Sonarr' }),
-      createMockContainer({ id: 'b', sourceId: 'walker', displayName: 'Porthole', self: true }),
-    ] });
+    query({ sources: [walker], containers: [createMockContainer({ id: 'b', sourceId: 'walker', displayName: 'Porthole', self: true })] });
     renderWithQuery(<App />);
-    expect(screen.getByText('Sonarr')).toBeInTheDocument();
-    const section = screen.getByRole('region', { name: 'Walker' });
-    const names = [...section.querySelectorAll('.tile-name')].map(el => el.textContent);
-    expect(names).toEqual(['Sonarr']);
+    expect(within(screen.getByRole('region', { name: 'Walker' })).getByText('Porthole')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Walker/ }).querySelector('.pill-count')).toHaveTextContent(/^1$/);
-  });
-
-  it('shows the empty state and a zero count when Porthole is the only container and is hidden', () => {
-    localStorage.setItem('porthole_showSelf', 'false');
-    query({ sources: [walker], containers: [
-      createMockContainer({ id: 'b', sourceId: 'walker', displayName: 'Porthole', self: true }),
-    ] });
-    renderWithQuery(<App />);
-    const section = screen.getByRole('region', { name: 'Walker' });
-    expect(within(section).getByRole('heading', { name: 'Nothing running on Walker yet' })).toBeInTheDocument();
-    expect(section.querySelectorAll('.tile-name')).toHaveLength(0);
-    expect(screen.getByRole('button', { name: /Walker/ }).querySelector('.pill-count')).toHaveTextContent(/^0$/);
-  });
-
-  it('shows the self container by default', () => {
-    query({ sources: [walker], containers: [
-      createMockContainer({ id: 'b', sourceId: 'walker', displayName: 'Porthole', self: true }),
-    ] });
-    renderWithQuery(<App />);
-    const section = screen.getByRole('region', { name: 'Walker' });
-    expect([...section.querySelectorAll('.tile-name')].map(el => el.textContent)).toEqual(['Porthole']);
   });
 
   it('shows the empty state when stack grouping has no containers', () => {
@@ -211,13 +184,13 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     const rows = document.querySelectorAll('.host-row:not(.host-row--external)');
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent('Connected');
+    expect(rows[0]).toHaveTextContent('0 containers');
     expect(rows[1]).toHaveTextContent('Unreachable');
     fireEvent.click(screen.getByLabelText('Show stopped containers'));
     expect(localStorage.getItem('porthole_showStopped')).toBe('true');
   });
 
-  it('filters stopped, endpoint-less and self containers locally', () => {
+  it('filters stopped and endpoint-less containers locally', () => {
     query({ sources: [walker], containers: [
       createMockContainer({ sourceId: 'walker', name: 'web', displayName: 'Web' }),
       createMockContainer({ sourceId: 'walker', name: 'old', displayName: 'Old', state: 'exited' }),

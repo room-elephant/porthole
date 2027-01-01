@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { startVersionCheck } from '../api';
-import { ChevronDown, Link, Loader2, Plus } from 'lucide-react';
+import { Link, Loader2, Plus } from 'lucide-react';
 import AddLink from './AddLink';
 import HiddenContainerRow from './HiddenContainerRow';
 import Modal from './Modal';
@@ -76,23 +76,21 @@ function ExternalRow({ linkCount, unavailable, addRef, onAdd }) {
     );
 }
 
-function HiddenContainers({ containers, sources, show, open, onOpenChange, onOpenSettings, buttonRef }) {
-    const listId = useId();
+function HiddenContainers({ containers, sources, show, onOpenSettings }) {
+    const headingId = useId();
     const sourceNames = Object.fromEntries(sources.map(source => [source.id, source.name]));
     return (
         <div className="hidden-containers">
-            <button ref={buttonRef} type="button" className="hidden-containers-toggle" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => onOpenChange(!open)}>
-                {`Hidden containers (${containers.length})`}
-                <ChevronDown size={18} aria-hidden="true" />
-            </button>
-            {open && (
-                <ul id={listId} className="hidden-list">
-                    {[...containers].sort(byDisplayName(sources)).map(container => (
-                        <HiddenContainerRow key={container.entryId} container={container} sourceName={sourceNames[container.sourceId]}
-                            reason={notShownReason(container, show)} onOpenSettings={onOpenSettings} />
-                    ))}
-                </ul>
-            )}
+            <div className="hidden-containers-heading">
+                <span id={headingId}>Hidden containers</span>
+                <span className="hidden-count">{containers.length}</span>
+            </div>
+            <ul className="hidden-list" aria-labelledby={headingId}>
+                {[...containers].sort(byDisplayName(sources)).map(container => (
+                    <HiddenContainerRow key={container.entryId} container={container} sourceName={sourceNames[container.sourceId]}
+                        reason={notShownReason(container, show)} onOpenSettings={onOpenSettings} />
+                ))}
+            </ul>
         </div>
     );
 }
@@ -114,8 +112,6 @@ function AppSettings({
     showAll,
     onToggleShowStopped,
     onToggleShowAll,
-    showSelf = true,
-    onToggleShowSelf,
     groupBy,
     onGroupByChange,
     counts = {},
@@ -127,15 +123,12 @@ function AppSettings({
     onLinkIconFailed,
     versionChecks = NO_CHECKS,
     hiddenContainers = NONE,
-    hiddenOpen = false,
-    onHiddenOpenChange,
     onOpenContainerSettings,
 }) {
-    const containersRef = useRef(null);
-    const hiddenRef = useRef(null);
+    const dashboardRef = useRef(null);
     // Unhiding removes the row whose button had focus.
     useEffect(() => {
-        if (document.activeElement === document.body) (hiddenRef.current ?? containersRef.current)?.focus();
+        if (document.activeElement === document.body) dashboardRef.current?.focus();
     }, [hiddenContainers.length]);
     const [adding, setAdding] = useState(false);
     const addRef = useRef(null);
@@ -151,12 +144,16 @@ function AppSettings({
         setAdding(false);
     };
     const [startState, setStartState] = useState('idle');
-    const checking = versionChecks.running || startState === 'pending';
+    // The completion time seen when this dialog started a check; a newer one means that the check finished.
+    const [startedAfter, setStartedAfter] = useState(null);
+    const waiting = startState === 'started' && versionChecks.lastCompletedAt === startedAfter;
+    const checking = versionChecks.running || startState === 'pending' || waiting;
     const checkVersions = async () => {
         setStartState('pending');
+        setStartedAfter(versionChecks.lastCompletedAt);
         try {
             await startVersionCheck();
-            setStartState('idle');
+            setStartState('started');
         } catch {
             setStartState('error');
         }
@@ -177,11 +174,11 @@ function AppSettings({
 
             <div className="settings-divider" />
 
-            <section className="settings-block">
-                <h3 className="settings-heading-sm">Layout</h3>
+            <section ref={dashboardRef} className="settings-block" tabIndex={-1}>
+                <h3 className="settings-heading-sm">Dashboard</h3>
                 <div className="segmented-field">
-                    <span>Group containers by</span>
-                    <fieldset aria-label="Group containers by" className="segmented">
+                    <span>Group by</span>
+                    <fieldset aria-label="Group by" className="segmented">
                         {GROUP_OPTIONS.map(option => (
                             <button key={option.value} type="button" aria-pressed={groupBy === option.value} onClick={() => onGroupByChange(option.value)}>
                                 {option.label}
@@ -189,18 +186,10 @@ function AppSettings({
                         ))}
                     </fieldset>
                 </div>
-            </section>
-
-            <div className="settings-divider" />
-
-            <section ref={containersRef} className="settings-block" tabIndex={-1}>
-                <h3 className="settings-heading-sm">Containers</h3>
-                <ToggleSetting label="Show stopped containers" help="Shown with a dashed outline below running ones." checked={showStopped} onChange={onToggleShowStopped} />
-                <ToggleSetting label="Show containers without a web UI" help="Shown as small chips under their group." checked={showAll} onChange={onToggleShowAll} />
-                <ToggleSetting label="Show Porthole itself" help="Turn off to hide this Porthole instance from the dashboard." checked={showSelf} onChange={onToggleShowSelf} />
+                <ToggleSetting label="Show stopped containers" help="Dashed, after running ones." checked={showStopped} onChange={onToggleShowStopped} />
+                <ToggleSetting label="Show containers without a web UI" help="As chips under their group." checked={showAll} onChange={onToggleShowAll} />
                 {hiddenContainers.length > 0 && (
-                    <HiddenContainers containers={hiddenContainers} sources={sources} show={{ showAll, showStopped, showSelf }}
-                        open={hiddenOpen} onOpenChange={onHiddenOpenChange} onOpenSettings={onOpenContainerSettings} buttonRef={hiddenRef} />
+                    <HiddenContainers containers={hiddenContainers} sources={sources} show={{ showAll, showStopped }} onOpenSettings={onOpenContainerSettings} />
                 )}
             </section>
 

@@ -54,7 +54,6 @@ describe('dashboard', () => {
       state: 'running',
       status: 'Up 2 hours',
       version: { currentVersion: '4.0.1', checked: true, updates: [{ kind: 'NEWER_VERSION', version: '4.0.2' }] },
-      self: false,
       hidden: false,
       updateBadge: 'minor',
     });
@@ -101,7 +100,7 @@ describe('dashboard', () => {
     const quiet = { ...running, endpoints: [], hasEndpoints: false, hasWebUi: false };
     const customOnly = { ...quiet, endpoints: [{ id: 'custom', source: 'custom', url: 'https://x/', selected: true }], hasEndpoints: true, hasWebUi: true };
     const chosenNone = { ...running, hasWebUi: false };
-    const settings = { showAll: false, showStopped: false, showSelf: true };
+    const settings = { showAll: false, showStopped: false };
 
     expect(isShown(running, settings)).toBe(true);
     expect(isShown(stopped, settings)).toBe(false);
@@ -119,27 +118,18 @@ describe('dashboard', () => {
     const hidden = toContainerView(containerEntry({ hidden: true }));
 
     expect(hidden.hidden).toBe(true);
-    expect(isShown(hidden, { showAll: true, showStopped: true, showSelf: true })).toBe(false);
+    expect(isShown(hidden, { showAll: true, showStopped: true })).toBe(false);
   });
 
   it.each([
     [{}, null],
     [{ state: 'exited' }, 'stopped, not shown'],
     [{ hasWebUi: false }, 'no web UI, not shown'],
-    [{ self: true }, 'Porthole itself, not shown'],
-    [{ state: 'exited', hasWebUi: false, self: true }, 'stopped, not shown'],
-    [{ hasWebUi: false, self: true }, 'no web UI, not shown'],
+    [{ state: 'exited', hasWebUi: false }, 'stopped, not shown'],
   ])('says why %o would stay off the dashboard once unhidden', (overrides, reason) => {
     const container = { ...toContainerView(containerEntry({ hidden: true })), ...overrides };
 
-    expect(notShownReason(container, { showAll: false, showStopped: false, showSelf: false })).toBe(reason);
-    expect(notShownReason(container, { showAll: true, showStopped: true, showSelf: true })).toBeNull();
-  });
-
-  it('hides self unless asked', () => {
-    const self = { ...toContainerView(containerEntry()), self: true };
-
-    expect(isShown(self, { showAll: true, showStopped: true, showSelf: false })).toBe(false);
-    expect(isShown(self, { showAll: true, showStopped: true, showSelf: true })).toBe(true);
+    expect(notShownReason(container, { showAll: false, showStopped: false })).toBe(reason);
+    expect(notShownReason(container, { showAll: true, showStopped: true })).toBeNull();
   });
 });

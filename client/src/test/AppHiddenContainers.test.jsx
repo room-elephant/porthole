@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import App from '../App';
 import { fetchDashboard, setEntryHidden } from '../api';
 import { createMockContainer, renderWithQuery, toDashboard } from './testUtils';
@@ -95,16 +95,16 @@ describe('Hiding a container', () => {
 });
 
 describe('The hidden list in the app settings', () => {
-  const list = () => screen.queryByRole('button', { name: /^Hidden containers/ });
+  const list = () => screen.queryByRole('list', { name: 'Hidden containers' });
   const openList = async () => {
     await screen.findByText('Web');
     settingsButton().focus();
     fireEvent.click(settingsButton());
-    fireEvent.click(list());
   };
+  const dashboardSection = () => screen.getByRole('heading', { name: 'Dashboard' }).closest('section');
   const appSettings = () => screen.queryByRole('dialog', { name: 'Settings' });
 
-  it("opens a hidden container's settings and returns to the open list", async () => {
+  it("opens a hidden container's settings and returns to the list", async () => {
     serve(web, hide(db));
     renderWithQuery(<App />);
     await openList();
@@ -113,8 +113,7 @@ describe('The hidden list in the app settings', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(appSettings()).toBeInTheDocument();
-    expect(list()).toHaveAttribute('aria-expanded', 'true');
-    expect(card('Postgres')).toBeInTheDocument();
+    expect(within(list()).getByRole('button', { name: 'Postgres settings' })).toBeInTheDocument();
   });
 
   it('Escape in those settings closes only them, and then the app settings', async () => {
@@ -129,13 +128,14 @@ describe('The hidden list in the app settings', () => {
     expect(settingsButton()).toHaveFocus();
   });
 
-  it('starts collapsed again the next time', async () => {
-    serve(web, hide(db));
+  it("has Porthole's own container like any other", async () => {
+    serve(web, hide(createMockContainer({ name: 'porthole', displayName: 'Porthole', self: true })));
     renderWithQuery(<App />);
     await openList();
+    fireEvent.click(within(list()).getByRole('button', { name: 'Unhide Porthole' }));
+    await waitFor(() => expect(list()).not.toBeInTheDocument());
     close();
-    fireEvent.click(settingsButton());
-    expect(list()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('link', { name: /Porthole/ })).toBeInTheDocument();
   });
 
   it('returns to the app settings when the container disappears', async () => {
@@ -160,12 +160,11 @@ describe('The hidden list in the app settings', () => {
       fireEvent.click(button);
     };
     unhide('Postgres');
-    await waitFor(() => expect(list()).toHaveTextContent('Hidden containers (1)'));
-    expect(screen.getAllByRole('listitem')).toHaveLength(1);
-    expect(list()).toHaveFocus();
+    await waitFor(() => expect(within(list()).getAllByRole('listitem')).toHaveLength(1));
+    expect(dashboardSection()).toHaveFocus();
     unhide('Redis');
     await waitFor(() => expect(list()).not.toBeInTheDocument());
-    expect(appSettings()).toContainElement(document.activeElement);
+    expect(dashboardSection()).toHaveFocus();
     close();
     expect(screen.getByRole('link', { name: /Postgres/ })).toBeInTheDocument();
   });
