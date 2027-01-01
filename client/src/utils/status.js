@@ -54,3 +54,12 @@ const BADGE_SHOWS = {
 
 /** Whether the update badge shows: there is an update of the kinds that the user wants it for. */
 export const updateShown = container => (container.version?.updates ?? []).some(BADGE_SHOWS[container.updateBadge]);
+
+/**
+ * The updates that settings highlight. Only minor means staying on the major version, so a new one is listed but not
+ * highlighted. None only turns the badge off, so settings still highlight everything.
+ */
+export const highlightedUpdates = ({ version, updateBadge }) => {
+  const updates = version?.updates ?? [];
+  return updateBadge === 'minor' ? updates.filter(BADGE_SHOWS.minor) : updates;
+};

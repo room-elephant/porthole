@@ -147,13 +147,6 @@ describe('ContainerSettings', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(message);
   });
 
-  it('lists a new major version whatever the badge shows', () => {
-    const version = createVersion('17.2', { kind: 'NEW_MAJOR_VERSION', version: '19.0' });
-    render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, version, updateBadge: 'minor' }} />);
-    expect(screen.getByText('New major version')).toBeInTheDocument();
-    expect(screen.getByText('19.0')).toBeInTheDocument();
-  });
-
   it('should call onClose when modal is closed', () => {
     const onClose = vi.fn();
     render(<ContainerSettings {...defaultProps} onClose={onClose} />);
@@ -271,6 +264,44 @@ describe('ContainerSettings', () => {
     expect(screen.getByText('Update available')).toBeInTheDocument();
     expect(screen.getByText('Same version, rebuilt image')).toBeInTheDocument();
     expect(box('New major')).toHaveTextContent('19.0-alpine');
+  });
+
+  describe('with a choice of update badge', () => {
+    const renderChoice = (updateBadge, ...updates) => render(<ContainerSettings {...defaultProps}
+      container={{ ...defaultProps.container, version: createVersion('17.2', ...updates), updateBadge }} />);
+    const card = () => screen.getByText('Running', { selector: '.version-label' }).closest('.image-card');
+
+    it('is up to date with only minor when the only update is a new major version, which it still lists', () => {
+      renderChoice('minor', MAJOR);
+      expect(screen.getByText('Up to date')).toBeInTheDocument();
+      expect(screen.queryByText('New major version')).not.toBeInTheDocument();
+      expect(card()).not.toHaveClass('image-card--update');
+      expect(box('New major')).toHaveTextContent('19.0');
+      expect(box('New major')).not.toHaveClass('version-box--latest');
+    });
+
+    it('highlights only the newer version with only minor', () => {
+      renderChoice('minor', MINOR, MAJOR);
+      expect(screen.getByText('Update available')).toBeInTheDocument();
+      expect(card()).toHaveClass('image-card--update');
+      expect(box('Latest')).toHaveClass('version-box--latest');
+      expect(box('New major')).not.toHaveClass('version-box--latest');
+    });
+
+    it('highlights a new major version with all', () => {
+      renderChoice('all', MAJOR);
+      expect(screen.getByText('New major version')).toBeInTheDocument();
+      expect(card()).toHaveClass('image-card--update');
+      expect(box('New major')).toHaveClass('version-box--latest');
+    });
+
+    it('still highlights every update with none, which only turns the badge off', () => {
+      renderChoice('none', MINOR, MAJOR);
+      expect(screen.getByText('Update available')).toBeInTheDocument();
+      expect(card()).toHaveClass('image-card--update');
+      expect(box('Latest')).toHaveClass('version-box--latest');
+      expect(box('New major')).toHaveClass('version-box--latest');
+    });
   });
 
   it('does not explain a newer version as a changed image', () => {

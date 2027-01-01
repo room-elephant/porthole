@@ -11,7 +11,7 @@ import UrlField from './UrlField';
 import UpdatedNotice from './UpdatedNotice';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { imageSearchTerm } from '../utils/icons';
-import { statusDetail } from '../utils/status';
+import { highlightedUpdates, statusDetail } from '../utils/status';
 import { EMPTY_URL, splitUrl } from '../utils/urls';
 import { NO_ENDPOINT_ID, endpointTag, groupEndpointsBySource, isValidCustomUrl } from '../utils/endpoints';
 
@@ -244,9 +244,9 @@ const unavailable = version => `${version} is available, but no tag like yours h
 /** The tag to change to. One that doesn't name the version, such as latest, says less than the version does. */
 const versionText = ({ tag, version }) => tag?.includes(version) ? tag : version;
 
-function NewVersion({ update }) {
+function NewVersion({ update, highlighted }) {
     return (
-        <div className="version-box version-box--latest">
+        <div className={`version-box ${highlighted ? 'version-box--latest' : ''}`}>
             <span className="version-label">{VERSION_LABELS[update.kind]}</span>
             <span className="version-value">{versionText(update)}</span>
             {update.tag === null && <span className="version-note">No tag like yours has this version</span>}
@@ -315,13 +315,14 @@ function ImageStatus({ version, updates }) {
 function ImageCard({ container }) {
     const { version } = container;
     const updates = version?.updates ?? [];
+    const highlighted = highlightedUpdates(container);
     const newVersions = updates.filter(update => update.kind in VERSION_LABELS);
     const changedImage = updates.find(update => update.kind in CHANGED_IMAGE_NOTES);
 
     return (
-        <div className={`image-card ${updates.length > 0 ? 'image-card--update' : ''}`}>
+        <div className={`image-card ${highlighted.length > 0 ? 'image-card--update' : ''}`}>
             <div className="image-card-header">
-                <ImageStatus version={version} updates={updates} />
+                <ImageStatus version={version} updates={highlighted} />
             </div>
             <div className="image-card-body">
                 <span className="image-name">{container.image}</span>
@@ -334,7 +335,7 @@ function ImageCard({ container }) {
                         <>
                             <ArrowRight size={18} className="version-arrow" aria-hidden="true" />
                             <div className="version-list">
-                                {newVersions.map(update => <NewVersion key={update.kind} update={update} />)}
+                                {newVersions.map(update => <NewVersion key={update.kind} update={update} highlighted={highlighted.includes(update)} />)}
                             </div>
                         </>
                     )}
