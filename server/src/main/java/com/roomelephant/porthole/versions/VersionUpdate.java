@@ -28,8 +28,9 @@ public record VersionUpdate(
         boolean variantChanged,
 
         @Schema(
-                description = "A higher version, within the major version or above it like this update, that has no tag"
-                        + " like the container's; null when there is none")
+                description =
+                        "A higher version, or the release of this pre-release, within the major version or above it"
+                                + " like this update, that has no tag like the container's; null when there is none")
         @Nullable
         String newestVersion,
 
