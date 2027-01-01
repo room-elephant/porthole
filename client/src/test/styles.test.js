@@ -111,6 +111,12 @@ describe('themes', () => {
     expect(lightColor('border-hover')).not.toEqual(lightColor('border-dashed'));
   });
 
+  // Many controls show nothing else when focused.
+  it.each(['bg', 'surface', 'inset', 'hover', 'bad-bg'])('keeps the focus ring visible on %s in light', (background) => {
+    const below = lightColor(background);
+    expect(contrast(over(lightColor('focus-ring'), below), below)).toBeGreaterThanOrEqual(3);
+  });
+
   // Too pale for text in light: text uses accent-3 and bad-text.
   it('keeps text off the two colors meant for borders and dots', () => {
     expect(css.match(/(?<![\w-])color: var\(--(?:accent-2|bad)\)/g) ?? []).toEqual([]);
