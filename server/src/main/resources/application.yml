@@ -22,6 +22,8 @@ springdoc:
     enabled: false
 
 logging:
+  # A level set here beats one set on a parent package or group, so LOGGING_LEVEL_WEB=DEBUG leaves these as they are.
+  # Raise one by its full name, such as LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB_SERVLET_DISPATCHERSERVLET=DEBUG.
   level:
     # Warns on every native start that the GC sends no notifications. Only metrics that Porthole doesn't expose need them.
     io.micrometer.core.instrument.binder.jvm.JvmGcMetrics: ERROR

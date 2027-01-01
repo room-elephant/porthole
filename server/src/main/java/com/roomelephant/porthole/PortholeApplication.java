@@ -33,7 +33,7 @@ public class PortholeApplication {
             addListeners(new PortLogger());
         }
 
-        /** Porthole has no profiles of its own, so only an active one is worth a line. */
+        /** A normal start has no active profile, so only an active one is worth a line. */
         @Override
         protected void logStartupProfileInfo(ConfigurableApplicationContext context) {
             if (context.getEnvironment().getActiveProfiles().length > 0) super.logStartupProfileInfo(context);
