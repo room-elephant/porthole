@@ -33,7 +33,7 @@ class RegistryConfigurationTest {
         } else {
             server.expect(requestTo("https://auth/acme/app:pull"))
                     .andRespond(withSuccess("{'token':'anonymous'}", MediaType.APPLICATION_JSON));
-            server.expect(requestTo("https://registry/acme/app/tags/list?n=100"))
+            server.expect(requestTo("https://registry/acme/app/tags/list?n=1000"))
                     .andRespond(withSuccess("{'tags':['1.0']}", MediaType.APPLICATION_JSON));
         }
 

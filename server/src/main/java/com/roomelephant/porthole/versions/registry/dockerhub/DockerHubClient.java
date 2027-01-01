@@ -15,7 +15,7 @@ import org.jspecify.annotations.NullMarked;
  * repositories like nginx would never get a catalogue there.
  *
  * <p>Also answers for LinuxServer.io's lscr.io, which only redirects to other registries. LinuxServer.io publishes the
- * same images here, and Docker Hub lists their many thousands of tags in far fewer pages than GHCR.
+ * same images here.
  */
 @NullMarked
 public final class DockerHubClient extends DistributionRegistryClient {

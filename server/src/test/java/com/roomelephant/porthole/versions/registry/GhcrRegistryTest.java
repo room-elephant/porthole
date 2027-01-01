@@ -21,7 +21,7 @@ import org.springframework.web.client.RestClient;
 class GhcrRegistryTest {
     private static final String IMAGE = "ghcr.io/acme/app:1.0";
     private static final String TOKEN = "https://ghcr.io/token?service=ghcr.io&scope=repository:acme/app:pull";
-    private static final String TAGS = "https://ghcr.io/v2/acme/app/tags/list?n=100";
+    private static final String TAGS = "https://ghcr.io/v2/acme/app/tags/list?n=1000";
     private static final String A = "sha256:" + "a".repeat(64);
     private static final String B = "sha256:" + "b".repeat(64);
     private MockRestServiceServer server;
@@ -42,9 +42,9 @@ class GhcrRegistryTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "?n=100&last=1.0",
-                "/v2/acme/app/tags/list?n=100&last=1.0",
-                "https://ghcr.io/v2/acme/app/tags/list?n=100&last=1.0"
+                "?n=1000&last=1.0",
+                "/v2/acme/app/tags/list?n=1000&last=1.0",
+                "https://ghcr.io/v2/acme/app/tags/list?n=1000&last=1.0"
             })
     void readsEveryGhcrPageAndKeepsHubCatalogueSeparate(String next) {
         auth("token", "ghcr-token");
@@ -53,7 +53,7 @@ class GhcrRegistryTest {
                 .andRespond(
                         withSuccess("{\"name\":\"acme/app\",\"tags\":[\"1.0\",\"latest\"]}", MediaType.APPLICATION_JSON)
                                 .header(HttpHeaders.LINK, "<" + next + ">; rel=\"next\""));
-        server.expect(requestTo("https://ghcr.io/v2/acme/app/tags/list?n=100&last=1.0"))
+        server.expect(requestTo("https://ghcr.io/v2/acme/app/tags/list?n=1000&last=1.0"))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer ghcr-token"))
                 .andRespond(withSuccess(
                         "{\"name\":\"acme/app\",\"tags\":[\"2.0\",\"1.0-alpine\"]}", MediaType.APPLICATION_JSON));
@@ -101,8 +101,8 @@ class GhcrRegistryTest {
         auth("token", "ghcr-token");
         server.expect(requestTo(TAGS))
                 .andRespond(withSuccess("{\"tags\":[\"1.0\"]}", MediaType.APPLICATION_JSON)
-                        .header(HttpHeaders.LINK, "<?n=100&last=1.0>; " + parameters));
-        server.expect(requestTo("https://ghcr.io/v2/acme/app/tags/list?n=100&last=1.0"))
+                        .header(HttpHeaders.LINK, "<?n=1000&last=1.0>; " + parameters));
+        server.expect(requestTo("https://ghcr.io/v2/acme/app/tags/list?n=1000&last=1.0"))
                 .andRespond(withSuccess("{\"tags\":[\"2.0\"]}", MediaType.APPLICATION_JSON));
         assertEquals("2.0", latest(IMAGE));
         assertEquals("2.0", latest(IMAGE));
@@ -113,11 +113,11 @@ class GhcrRegistryTest {
     @ValueSource(
             strings = {
                 "<https://evil.example/tags>; rel=\"next\"",
-                "</v2/other/app/tags/list?n=100>; rel=next",
-                "<?n=100>; rel=\"next\"",
-                "<?n=100&last=a>; rel=next, <?n=100&last=b>; rel=next",
-                "<?n=100&last=1.0>; rel=prev; rel=next",
-                "<?n=100&last=1.0>; rel=\"next\" garbage",
+                "</v2/other/app/tags/list?n=1000>; rel=next",
+                "<?n=1000>; rel=\"next\"",
+                "<?n=1000&last=a>; rel=next, <?n=1000&last=b>; rel=next",
+                "<?n=1000&last=1.0>; rel=prev; rel=next",
+                "<?n=1000&last=1.0>; rel=\"next\" garbage",
                 "not-a-link"
             })
     void incompleteOrUnsafeGhcrCatalogueHasNoMaximum(String link) {
@@ -136,12 +136,12 @@ class GhcrRegistryTest {
         auth("token", "ghcr-token");
         server.expect(requestTo(TAGS))
                 .andRespond(withSuccess("{\"tags\":[\"9.0\"]}", MediaType.APPLICATION_JSON)
-                        .header(HttpHeaders.LINK, "<?n=100&last=9.0>; rel=next"));
-        server.expect(requestTo("https://ghcr.io/v2/acme/app/tags/list?n=100&last=9.0"))
+                        .header(HttpHeaders.LINK, "<?n=1000&last=9.0>; rel=next"));
+        server.expect(requestTo("https://ghcr.io/v2/acme/app/tags/list?n=1000&last=9.0"))
                 .andRespond(withStatus(HttpStatus.valueOf(status)));
         if (status == 401) {
             auth("token", "refreshed");
-            server.expect(requestTo("https://ghcr.io/v2/acme/app/tags/list?n=100&last=9.0"))
+            server.expect(requestTo("https://ghcr.io/v2/acme/app/tags/list?n=1000&last=9.0"))
                     .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
         }
         assertInstanceOf(
@@ -184,8 +184,8 @@ class GhcrRegistryTest {
         auth("token", "ghcr-token");
         server.expect(requestTo(TAGS))
                 .andRespond(withSuccess("{\"tags\":[\"1.0\"]}", MediaType.APPLICATION_JSON)
-                        .header(HttpHeaders.LINK, "<?n=100&last=1.0>; rel=next"));
-        server.expect(requestTo("https://ghcr.io/v2/acme/app/tags/list?n=100&last=1.0"))
+                        .header(HttpHeaders.LINK, "<?n=1000&last=1.0>; rel=next"));
+        server.expect(requestTo("https://ghcr.io/v2/acme/app/tags/list?n=1000&last=1.0"))
                 .andRespond(withSuccess("{\"tags\":" + tags + "}", MediaType.APPLICATION_JSON));
         assertEquals(expected, latest(IMAGE));
         server.verify();
