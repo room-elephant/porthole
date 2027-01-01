@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act, within } from '@testing-library/react';
+import { screen, fireEvent, act, waitFor, within } from '@testing-library/react';
+import { useQuery } from '@tanstack/react-query';
 import AppSettings from '../../components/AppSettings';
 import { startVersionCheck } from '../../api';
 import { createMockContainer, renderWithQuery } from '../testUtils';
+import { DASHBOARD_KEY } from '../../utils/dashboard';
 
 vi.mock('../../api', () => ({ startVersionCheck: vi.fn(), createLink: vi.fn() }));
 
@@ -26,21 +28,21 @@ describe('AppSettings', () => {
     const todayAt = (hours, minutes) => { const date = new Date(); date.setHours(hours, minutes, 0, 0); return date.toISOString(); };
 
     it('says when the last check finished', () => {
-      render(<AppSettings {...defaultProps} versionChecks={{ running: false, lastCompletedAt: todayAt(14, 2) }} />);
+      renderWithQuery(<AppSettings {...defaultProps} versionChecks={{ running: false, lastCompletedAt: todayAt(14, 2) }} />);
       expect(text()).toHaveTextContent(/^Last checked today at 14:02$/);
       expect(checkNow()).toBeEnabled();
     });
 
-    it('says when nothing was checked yet', () => {
-      render(<AppSettings {...defaultProps} versionChecks={{ running: false, lastCompletedAt: null }} />);
-      expect(text()).toHaveTextContent(/^Not checked yet$/);
+    it('says nothing without a manual check, because containers may have been checked automatically', () => {
+      renderWithQuery(<AppSettings {...defaultProps} versionChecks={{ running: false, lastCompletedAt: null }} />);
+      expect(text()).toBeEmptyDOMElement();
       expect(checkNow()).toBeEnabled();
     });
 
     it('starts a check and prevents duplicate clicks while sending', async () => {
       let resolve;
       startVersionCheck.mockReturnValue(new Promise(done => { resolve = done; }));
-      render(<AppSettings {...defaultProps} />);
+      renderWithQuery(<AppSettings {...defaultProps} />);
       fireEvent.click(checkNow());
       expect(text()).toHaveTextContent(/^Checking…$/);
       expect(checkNow()).toBeDisabled();
@@ -48,30 +50,33 @@ describe('AppSettings', () => {
       await act(async () => resolve());
     });
 
-    it('stays busy from the click until the check it started has finished', async () => {
+    it('stays busy until the dashboard was read again, then shows what it says', async () => {
       startVersionCheck.mockResolvedValue(undefined);
-      const before = { running: false, lastCompletedAt: todayAt(9, 0) };
-      const { rerender } = render(<AppSettings {...defaultProps} versionChecks={before} />);
+      let answer;
+      const Settings = () => {
+        const { data } = useQuery({ queryKey: DASHBOARD_KEY, queryFn: () => new Promise(done => { answer = done; }), initialData: { running: false, lastCompletedAt: null }, staleTime: Infinity });
+        return <AppSettings {...defaultProps} versionChecks={data} />;
+      };
+      renderWithQuery(<Settings />);
       fireEvent.click(checkNow());
-      await act(() => Promise.resolve()); // Lets the request finish.
+      await waitFor(() => expect(answer).toBeDefined());
       expect(text()).toHaveTextContent(/^Checking…$/);
       expect(checkNow()).toBeDisabled();
-      rerender(<AppSettings {...defaultProps} versionChecks={{ ...before, running: true }} />);
-      expect(text()).toHaveTextContent(/^Checking…$/);
-      rerender(<AppSettings {...defaultProps} versionChecks={{ running: false, lastCompletedAt: todayAt(14, 2) }} />);
-      expect(text()).toHaveTextContent(/^Last checked today at 14:02$/);
-      expect(checkNow()).toBeEnabled();
+      // Also when the check was over before that read, or the server never recorded its end.
+      await act(async () => answer({ running: false, lastCompletedAt: null }));
+      await waitFor(() => expect(checkNow()).toBeEnabled());
+      expect(text()).toBeEmptyDOMElement();
     });
 
     it('shows a running check and blocks starting another', () => {
-      render(<AppSettings {...defaultProps} versionChecks={{ running: true, lastCompletedAt: todayAt(9, 0) }} />);
+      renderWithQuery(<AppSettings {...defaultProps} versionChecks={{ running: true, lastCompletedAt: todayAt(9, 0) }} />);
       expect(text()).toHaveTextContent(/^Checking…$/);
       expect(checkNow()).toBeDisabled();
     });
 
     it('shows a retryable error when starting the check fails', async () => {
       startVersionCheck.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
-      render(<AppSettings {...defaultProps} />);
+      renderWithQuery(<AppSettings {...defaultProps} />);
       fireEvent.click(checkNow());
       expect(await screen.findByRole('alert')).toHaveTextContent('Could not start version check. Please try again.');
       expect(checkNow()).toBeEnabled();
@@ -97,7 +102,7 @@ describe('AppSettings', () => {
 
     it('links the released version to its release notes', () => {
       vi.stubEnv('VITE_PORTHOLE_VERSION', 'v0.12.0');
-      render(<AppSettings {...defaultProps} />);
+      renderWithQuery(<AppSettings {...defaultProps} />);
       expect(screen.getByText('Porthole v0.12.0')).toBeInTheDocument();
       const link = screen.getByRole('link', { name: 'Release notes' });
       expect(link).toHaveAttribute('href', 'https://github.com/Room-Elephant/porthole/releases/tag/v0.12.0');
@@ -106,20 +111,20 @@ describe('AppSettings', () => {
 
     it('shows a development build without a link when no version was set', () => {
       vi.stubEnv('VITE_PORTHOLE_VERSION', '');
-      render(<AppSettings {...defaultProps} />);
+      renderWithQuery(<AppSettings {...defaultProps} />);
       expect(screen.getByText('Porthole development build')).toBeInTheDocument();
       expect(screen.queryByRole('link', { name: 'Release notes' })).not.toBeInTheDocument();
     });
   });
 
   it('should render Settings title', () => {
-    render(<AppSettings {...defaultProps} />);
+    renderWithQuery(<AppSettings {...defaultProps} />);
     expect(screen.getByText('Settings')).toBeInTheDocument();
   });
 
   describe('Hosts', () => {
     const row = source => {
-      render(<AppSettings {...defaultProps} sources={[{ id: 'lab', name: 'Lab', lastSuccessAt: null, ...source }]} counts={{ lab: 5 }} />);
+      renderWithQuery(<AppSettings {...defaultProps} sources={[{ id: 'lab', name: 'Lab', lastSuccessAt: null, ...source }]} counts={{ lab: 5 }} />);
       return document.querySelector('.host-row').textContent;
     };
     const todayAt = (hours, minutes) => { const date = new Date(); date.setHours(hours, minutes, 0, 0); return date.toISOString(); };
@@ -133,17 +138,17 @@ describe('AppSettings', () => {
     ])('shows %s', (_, source, text) => expect(row(source)).toBe(text));
 
     it('lists the hosts and the links together', () => {
-      render(<AppSettings {...defaultProps} sources={[{ id: 'a', name: 'A', status: 'UP' }, { id: 'b', name: 'B', status: 'UP' }]} linkCount={2} />);
+      renderWithQuery(<AppSettings {...defaultProps} sources={[{ id: 'a', name: 'A', status: 'UP' }, { id: 'b', name: 'B', status: 'UP' }]} linkCount={2} />);
       expect([...document.querySelector('.host-list').children].map(item => item.textContent)).toEqual(['A0 containers', 'B0 containers', 'External2 links']);
     });
 
     it('singularises a host with one container', () => {
-      render(<AppSettings {...defaultProps} counts={{ local: 1 }} />);
+      renderWithQuery(<AppSettings {...defaultProps} counts={{ local: 1 }} />);
       expect(document.querySelector('.host-count')).toHaveTextContent(/^1 container$/);
     });
 
     it('keeps the unknown connection row when there are no sources', () => {
-      render(<AppSettings {...defaultProps} sources={[]} />);
+      renderWithQuery(<AppSettings {...defaultProps} sources={[]} />);
       expect(screen.getByText('Connections: Unknown')).toBeInTheDocument();
     });
   });
@@ -151,7 +156,7 @@ describe('AppSettings', () => {
   describe('Group by', () => {
     it('switches grouping with a pressed segmented control', () => {
       const onGroupByChange = vi.fn();
-      render(<AppSettings {...defaultProps} groupBy="host-stack" onGroupByChange={onGroupByChange} />);
+      renderWithQuery(<AppSettings {...defaultProps} groupBy="host-stack" onGroupByChange={onGroupByChange} />);
       const group = screen.getByRole('group', { name: 'Group by' });
       expect(group.tagName).toBe('FIELDSET');
       expect(within(group).getByRole('button', { name: 'Host › Stack' })).toHaveAttribute('aria-pressed', 'true');
@@ -165,20 +170,20 @@ describe('AppSettings', () => {
 
   describe('Show Stopped Containers Toggle', () => {
     it('should render toggle', () => {
-      render(<AppSettings {...defaultProps} />);
+      renderWithQuery(<AppSettings {...defaultProps} />);
       expect(screen.getByLabelText('Show stopped containers')).toBeInTheDocument();
       expect(screen.getByText('Dashed, after running ones.')).toBeInTheDocument();
     });
 
     it('should be unchecked when showStopped is false', () => {
-      render(<AppSettings {...defaultProps} showStopped={false} />);
+      renderWithQuery(<AppSettings {...defaultProps} showStopped={false} />);
       const checkboxes = screen.getAllByRole('checkbox');
       const stoppedCheckbox = checkboxes[0];
       expect(stoppedCheckbox).not.toBeChecked();
     });
 
     it('should be checked when showStopped is true', () => {
-      render(<AppSettings {...defaultProps} showStopped={true} />);
+      renderWithQuery(<AppSettings {...defaultProps} showStopped={true} />);
       const checkboxes = screen.getAllByRole('checkbox');
       const stoppedCheckbox = checkboxes[0];
       expect(stoppedCheckbox).toBeChecked();
@@ -186,7 +191,7 @@ describe('AppSettings', () => {
 
     it('should call onToggleShowStopped when clicked', () => {
       const onToggleShowStopped = vi.fn();
-      render(
+      renderWithQuery(
         <AppSettings {...defaultProps} onToggleShowStopped={onToggleShowStopped} />
       );
 
@@ -199,20 +204,20 @@ describe('AppSettings', () => {
 
   describe('Show Containers Without Ports Toggle', () => {
     it('renames the no-endpoint toggle', () => {
-      render(<AppSettings {...defaultProps} />);
+      renderWithQuery(<AppSettings {...defaultProps} />);
       expect(screen.getByLabelText('Show containers without a web UI')).toBeInTheDocument();
       expect(screen.queryByText('Show containers without endpoints')).not.toBeInTheDocument();
     });
 
     it('should be unchecked when showAll is false', () => {
-      render(<AppSettings {...defaultProps} showAll={false} />);
+      renderWithQuery(<AppSettings {...defaultProps} showAll={false} />);
       const checkboxes = screen.getAllByRole('checkbox');
       const showAllCheckbox = checkboxes[1];
       expect(showAllCheckbox).not.toBeChecked();
     });
 
     it('should be checked when showAll is true', () => {
-      render(<AppSettings {...defaultProps} showAll={true} />);
+      renderWithQuery(<AppSettings {...defaultProps} showAll={true} />);
       const checkboxes = screen.getAllByRole('checkbox');
       const showAllCheckbox = checkboxes[1];
       expect(showAllCheckbox).toBeChecked();
@@ -220,7 +225,7 @@ describe('AppSettings', () => {
 
     it('should call onToggleShowAll when clicked', () => {
       const onToggleShowAll = vi.fn();
-      render(
+      renderWithQuery(
         <AppSettings {...defaultProps} onToggleShowAll={onToggleShowAll} />
       );
 
@@ -233,7 +238,7 @@ describe('AppSettings', () => {
 
   it('should call onClose when modal is closed', () => {
     const onClose = vi.fn();
-    render(<AppSettings {...defaultProps} onClose={onClose} />);
+    renderWithQuery(<AppSettings {...defaultProps} onClose={onClose} />);
 
     fireEvent.keyDown(document, { key: 'Escape' });
 

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { startVersionCheck } from '../api';
 import { Link, Loader2, Plus } from 'lucide-react';
 import AddLink from './AddLink';
@@ -6,7 +7,7 @@ import HiddenContainerRow from './HiddenContainerRow';
 import Modal from './Modal';
 import { ASSETS, GROUP_BY, RELEASES_URL } from '../constants';
 import { plural } from '../utils/containers';
-import { byDisplayName, notShownReason } from '../utils/dashboard';
+import { byDisplayName, DASHBOARD_KEY, notShownReason } from '../utils/dashboard';
 import { checkedTime, sinceTime } from '../utils/times';
 
 const NO_CHECKS = { running: false, lastCompletedAt: null };
@@ -21,9 +22,10 @@ const hostProblem = ({ status, lastSuccessAt }) => {
     return 'Unknown';
 };
 
+/** Without a manual check since the server started there is nothing to say: it doesn't record the automatic ones. */
 const versionCheckText = (checking, lastCompletedAt) => {
     if (checking) return 'Checking…';
-    return lastCompletedAt ? `Last checked ${checkedTime(lastCompletedAt)}` : 'Not checked yet';
+    return lastCompletedAt && `Last checked ${checkedTime(lastCompletedAt)}`;
 };
 
 const GROUP_OPTIONS = [
@@ -76,7 +78,7 @@ function ExternalRow({ linkCount, unavailable, addRef, onAdd }) {
     );
 }
 
-function HiddenContainers({ containers, sources, show, onOpenSettings }) {
+function HiddenContainers({ containers, sources, show, onOpenSettings, listRef }) {
     const headingId = useId();
     const sourceNames = Object.fromEntries(sources.map(source => [source.id, source.name]));
     return (
@@ -85,7 +87,7 @@ function HiddenContainers({ containers, sources, show, onOpenSettings }) {
                 <span id={headingId}>Hidden containers</span>
                 <span className="hidden-count">{containers.length}</span>
             </div>
-            <ul className="hidden-list" aria-labelledby={headingId}>
+            <ul ref={listRef} className="hidden-list" aria-labelledby={headingId} tabIndex={-1}>
                 {[...containers].sort(byDisplayName(sources)).map(container => (
                     <HiddenContainerRow key={container.entryId} container={container} sourceName={sourceNames[container.sourceId]}
                         reason={notShownReason(container, show)} onOpenSettings={onOpenSettings} />
@@ -126,9 +128,10 @@ function AppSettings({
     onOpenContainerSettings,
 }) {
     const dashboardRef = useRef(null);
+    const hiddenListRef = useRef(null);
     // Unhiding removes the row whose button had focus.
     useEffect(() => {
-        if (document.activeElement === document.body) dashboardRef.current?.focus();
+        if (document.activeElement === document.body) (hiddenListRef.current ?? dashboardRef.current)?.focus();
     }, [hiddenContainers.length]);
     const [adding, setAdding] = useState(false);
     const addRef = useRef(null);
@@ -144,16 +147,15 @@ function AppSettings({
         setAdding(false);
     };
     const [startState, setStartState] = useState('idle');
-    // The completion time seen when this dialog started a check; a newer one means that the check finished.
-    const [startedAfter, setStartedAfter] = useState(null);
-    const waiting = startState === 'started' && versionChecks.lastCompletedAt === startedAfter;
-    const checking = versionChecks.running || startState === 'pending' || waiting;
+    const queryClient = useQueryClient();
+    const checking = versionChecks.running || startState === 'pending';
     const checkVersions = async () => {
         setStartState('pending');
-        setStartedAfter(versionChecks.lastCompletedAt);
         try {
             await startVersionCheck();
-            setStartState('started');
+            // The server marks the check as running before it answers, so this read knows about it.
+            await queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY });
+            setStartState('idle');
         } catch {
             setStartState('error');
         }
@@ -189,7 +191,8 @@ function AppSettings({
                 <ToggleSetting label="Show stopped containers" help="Dashed, after running ones." checked={showStopped} onChange={onToggleShowStopped} />
                 <ToggleSetting label="Show containers without a web UI" help="As chips under their group." checked={showAll} onChange={onToggleShowAll} />
                 {hiddenContainers.length > 0 && (
-                    <HiddenContainers containers={hiddenContainers} sources={sources} show={{ showAll, showStopped }} onOpenSettings={onOpenContainerSettings} />
+                    <HiddenContainers containers={hiddenContainers} sources={sources} show={{ showAll, showStopped }}
+                        onOpenSettings={onOpenContainerSettings} listRef={hiddenListRef} />
                 )}
             </section>
 

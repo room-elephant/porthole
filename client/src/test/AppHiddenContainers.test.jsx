@@ -161,7 +161,7 @@ describe('The hidden list in the app settings', () => {
     };
     unhide('Postgres');
     await waitFor(() => expect(within(list()).getAllByRole('listitem')).toHaveLength(1));
-    expect(dashboardSection()).toHaveFocus();
+    expect(list()).toHaveFocus();
     unhide('Redis');
     await waitFor(() => expect(list()).not.toBeInTheDocument());
     expect(dashboardSection()).toHaveFocus();

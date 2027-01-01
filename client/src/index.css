@@ -1156,6 +1156,14 @@ input:checked + .toggle-slider::before {
   text-align: left;
 }
 
+.hidden-list:focus {
+  outline: none;
+}
+
+.hidden-list:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
 .hidden-row {
   display: flex;
   flex-wrap: wrap;
@@ -1165,7 +1173,15 @@ input:checked + .toggle-slider::before {
   padding: 0 6px 0 14px;
 }
 
-.hidden-row + .hidden-row {
+.hidden-row + .hidden-list:focus {
+  outline: none;
+}
+
+.hidden-list:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.hidden-row {
   border-top: 1px solid var(--divider-dialog);
 }
 
