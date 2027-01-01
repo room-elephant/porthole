@@ -6,7 +6,8 @@ const copyWithCommand = (text, near) => {
   (near.closest('dialog') ?? document.body).append(field);
   field.select();
   try {
-    return document.execCommand('copy');
+    // Deprecated, but the only way to copy over plain http.
+    return document.execCommand('copy'); // NOSONAR
   } catch {
     return false;
   } finally {
