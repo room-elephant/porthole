@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import SaveErrors from './SaveErrors';
 
-const CHOICES = [['all', 'All'], ['minor', 'Only minor'], ['none', 'None']];
+const CHOICES = [['all', 'All'], ['minor', 'No majors'], ['none', 'None']];
 
 /** Which updates show the container's badge. `updateBadge` changes it and is the state of its save. */
 export default function UpdateBadgePicker({ current, updateBadge }) {
@@ -19,7 +19,7 @@ export default function UpdateBadgePicker({ current, updateBadge }) {
                 ))}
             </fieldset>
             <span id={`${id}-help`} className="endpoint-helper">
-                Only minor includes patches and rebuilds, and leaves out new major versions. Every update is still listed here.
+                No majors leaves out new major versions. Every update is still listed here.
             </span>
             <SaveErrors saving={updateBadge} />
         </div>
