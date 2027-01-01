@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
-/** `renderTitle(titleId)`, when given, renders the title in place of the plain heading; it must give the labelling element `titleId`. */
-function Modal({ title, renderTitle = null, icon = null, subtitle = null, children, onClose, className = '' }) {
+/** `renderTitle(titleId)`, when given, renders the title in place of the plain heading; it must give the labelling element `titleId`. `details` go under the subtitle. */
+function Modal({ title, renderTitle = null, icon = null, subtitle = null, details = null, children, onClose, className = '' }) {
     const dialogRef = useRef(null);
     const modalRef = useRef(null);
     const titleId = useId();
@@ -53,6 +53,7 @@ function Modal({ title, renderTitle = null, icon = null, subtitle = null, childr
                     <div className="modal-heading">
                         {renderTitle ? renderTitle(titleId) : <h2 id={titleId} className="modal-title">{title}</h2>}
                         {subtitle && <p className="modal-subtitle">{subtitle}</p>}
+                        {details}
                     </div>
                     <button type="button" className="modal-close" aria-label="Close" onClick={onClose}>
                         <X size={20} aria-hidden="true" />

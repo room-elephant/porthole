@@ -464,7 +464,8 @@ input:checked + .toggle-slider::before {
 }
 
 .tile--dashed .tile-name { color: var(--text-2); }
-.tile--dashed .container-icon img {
+.tile--dashed .container-icon img,
+.icon-edit--stopped .container-icon img {
   filter: grayscale(1);
   opacity: 0.6;
 }
@@ -2116,7 +2117,7 @@ input:checked + .toggle-slider::before {
   .url-field .url-field-input { height: 50px; }
 }
 
-/* Container settings: status row */
+/* App settings: connections not known yet */
 .status-row {
   display: flex;
   align-items: center;
@@ -2132,59 +2133,11 @@ input:checked + .toggle-slider::before {
   font-size: 14px;
 }
 
-.status-row-dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
-.status-row-title { font-weight: 600; }
-.status-row-health { color: var(--text-muted); }
-
-.status-row-time {
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.status-row--warn .status-row-title { color: var(--warn-text); }
-
-.status-row--bad {
-  background: var(--bad-bg);
-  border-color: var(--bad-border);
-}
-
-.status-row--bad .status-row-title { color: var(--bad-text); }
-
-.status-row--off {
-  background: transparent;
-  border: 1px dashed var(--border-dashed);
-}
-
-.status-row-note {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
 @media (max-width: 639px) {
   .status-row {
     min-height: 44px;
     padding: 8px 12px;
   }
-
-  .status-heading {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-
-  .status-heading + .status-row { margin-top: 0; }
 
   .settings-modal .modal-body {
     gap: 22px;
@@ -2302,6 +2255,8 @@ input:checked + .toggle-slider::before {
 .editable-title-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .editable-title-input[aria-invalid="true"] { box-shadow: 0 0 0 1px var(--bad); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.docker-name { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.title-line .copy-button { vertical-align: top; }
 .title-line { min-height: 22px; line-height: 22px; }
 .title-error { color: var(--bad-text); }
 .title-reset { padding: 0; border: 0; border-radius: 4px; background: none; color: var(--accent-3); font: inherit; cursor: pointer; }

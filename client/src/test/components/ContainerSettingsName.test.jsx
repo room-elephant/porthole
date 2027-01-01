@@ -96,7 +96,7 @@ describe('Renaming a container in its settings', () => {
     expect(screen.getByText('Name updated')).toHaveRole('status');
     await act(async () => { vi.advanceTimersByTime(4000); });
     expect(screen.queryByText('Name updated')).not.toBeInTheDocument();
-    expect(screen.getByText(/smh-sonarr-1 · Walker/)).toBeInTheDocument();
+    expect(document.querySelector('.title-line')).toHaveTextContent('smh-sonarr-1 · Walker');
   });
 
   it('explains a failed save', () => {

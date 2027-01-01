@@ -31,7 +31,7 @@ describe('ContainerSettingsHost', () => {
     ['unknown', undefined, 'Offline'],
   ])('shows the status with a source that is %s', (_, given, title) => {
     renderWithQuery(<ContainerSettingsHost container={container} source={given} open onClose={vi.fn()} />);
-    expect(document.querySelector('.status-row-title')).toHaveTextContent(title);
+    expect(document.querySelector('.status-line-title')).toHaveTextContent(title);
   });
 
   it('follows changes to the container while open', () => {

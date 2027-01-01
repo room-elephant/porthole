@@ -46,6 +46,7 @@ const props = (overrides = {}) => ({
   ...overrides,
 });
 const pencil = () => screen.getByRole('button', { name: 'Change icon for transmission' });
+const copyName = () => screen.queryByRole('button', { name: 'Copy Docker name transmission-1' });
 const openPicker = () => fireEvent.click(pencil());
 const back = () => screen.getByRole('button', { name: 'Back to settings' });
 const search = () => screen.getByRole('searchbox', { name: 'Search icons' });
@@ -132,7 +133,8 @@ describe('ContainerSettings after saving', () => {
     await saveFromPicker(icon);
     expect(screen.getByText('Tile opens')).toBeInTheDocument();
     expect(screen.getByText('Icon updated')).toHaveRole('status');
-    expect(screen.queryByText(/transmission-1 · Walker/)).not.toBeInTheDocument();
+    expect(copyName()).not.toBeInTheDocument();
+    expect(document.querySelector('.status-line')).toHaveTextContent('Running');
   });
 
   it('restores the subtitle after 4 seconds', async () => {
@@ -148,7 +150,7 @@ describe('ContainerSettings after saving', () => {
     expect(screen.getByText('Icon updated')).toBeInTheDocument();
     await act(async () => { vi.advanceTimersByTime(1); });
     expect(screen.queryByText('Icon updated')).not.toBeInTheDocument();
-    expect(screen.getByText(/transmission-1 · Walker/)).toBeInTheDocument();
+    expect(copyName()).toBeInTheDocument();
   });
 
   it('explains a saved icon whose refresh failed', async () => {
