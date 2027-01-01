@@ -425,6 +425,8 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
         closeIconPicker();
     };
 
+    const rename = value => name.rename(value, { onSaved: () => notice.announce('Name updated') });
+
     if (choosingIcon) {
         return (
             <Modal
@@ -447,9 +449,13 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
         <Modal
             title={container.displayName}
             renderTitle={titleId => (
-                <EditableTitle titleId={titleId} name={container.displayName} placeholder={container.defaultName}
-                    isSaving={name.isSaving}
-                    onSave={value => name.rename(value === '' ? null : value, { onSaved: () => notice.announce('Name updated') })} />
+                <EditableTitle titleId={titleId} name={container.displayName} isSaving={name.isSaving}
+                    subtitle={notice.notice && !icon.refreshError && !name.refreshError
+                        ? <UpdatedNotice text={notice.notice} />
+                        : subtitle}
+                    resetName={container.defaultName}
+                    onReset={container.displayName === container.defaultName ? null : () => rename(null)}
+                    onSave={rename} />
             )}
             icon={(
                 <button ref={iconButtonRef} type="button" className="icon-edit" aria-label={`Change icon for ${container.displayName}`} title="Change icon" onClick={openIconPicker}>
@@ -457,9 +463,6 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
                     <span className="icon-edit-pencil" aria-hidden="true"><Pencil size={9} strokeWidth={2.6} /></span>
                 </button>
             )}
-            subtitle={notice.notice && !icon.refreshError && !name.refreshError
-                ? <UpdatedNotice text={notice.notice} />
-                : subtitle}
             onClose={onClose}
             className="settings-modal"
         >

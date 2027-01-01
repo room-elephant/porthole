@@ -11,7 +11,6 @@ import { useDeleteLink, useLinkIcon, useUpdateLink } from '../hooks/useLinks';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { urlError } from '../utils/links';
 
-const nameError = value => (value.trim() ? null : 'Enter a name');
 const VALIDATORS = { url: value => urlError(value.trim()) };
 const detailsOf = ({ name, url, stack }) => ({ name, url, stack });
 
@@ -177,7 +176,8 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
     <Modal
       title={link.name}
       renderTitle={titleId => (
-        <EditableTitle titleId={titleId} name={link.name} validate={nameError} isSaving={saving}
+        <EditableTitle titleId={titleId} name={link.name} isSaving={saving}
+          subtitle={notice.notice ? <UpdatedNotice text={notice.notice} /> : subtitle}
           onSave={name => save({ name }, { onSuccess: () => notice.announce('Name updated') })} />
       )}
       icon={(
@@ -193,7 +193,6 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
           <span className="icon-edit-pencil" aria-hidden="true"><Pencil size={9} strokeWidth={2.6} /></span>
         </button>
       )}
-      subtitle={notice.notice ? <UpdatedNotice text={notice.notice} /> : subtitle}
       onClose={close}
       className="settings-modal"
     >

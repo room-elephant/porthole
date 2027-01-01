@@ -11,6 +11,7 @@ const renderTitle = (props = {}) => {
 };
 const pencil = () => screen.getByRole('button', { name: 'Rename TV' });
 const input = () => screen.getByRole('textbox', { name: 'Name' });
+const HINT = /Enter saves, Esc cancels/;
 const startEditing = () => fireEvent.click(pencil());
 const type = value => fireEvent.change(input(), { target: { value } });
 const submit = () => fireEvent.submit(input());
@@ -23,11 +24,10 @@ describe('EditableTitle', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('starts editing with the current name, focused, and the placeholder', () => {
-    renderTitle({ placeholder: 'sonarr' });
+  it('starts editing with the current name, focused', () => {
+    renderTitle();
     startEditing();
     expect(input()).toHaveValue('TV');
-    expect(input()).toHaveAttribute('placeholder', 'sonarr');
     expect(input()).toHaveAttribute('maxLength', '255');
     expect(input()).toHaveFocus();
   });
@@ -76,20 +76,13 @@ describe('EditableTitle', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('passes an empty value through when nothing rejects it', () => {
+  it('stays open with an error in place of the hint when the name is empty', () => {
     const onSave = renderTitle();
-    startEditing();
-    type('   ');
-    submit();
-    expect(onSave).toHaveBeenCalledWith('');
-  });
-
-  it('stays open with the error when the value is invalid', () => {
-    const onSave = renderTitle({ validate: value => (value.trim() ? null : 'Enter a name') });
     startEditing();
     type(' ');
     submit();
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a name');
+    expect(screen.queryByText(HINT)).toBeNull();
     expect(input()).toHaveAttribute('aria-invalid', 'true');
     expect(onSave).not.toHaveBeenCalled();
     type('Movies');
@@ -97,7 +90,7 @@ describe('EditableTitle', () => {
   });
 
   it('does not save an invalid value on leaving the field', () => {
-    const onSave = renderTitle({ validate: value => (value.trim() ? null : 'Enter a name') });
+    const onSave = renderTitle();
     startEditing();
     type('');
     fireEvent.blur(input(), { relatedTarget: document.body });
@@ -170,5 +163,44 @@ describe('EditableTitle', () => {
     renderTitle({ isSaving: true });
     startEditing();
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('starts editing from a click on the title, which is not a second tab stop', () => {
+    renderTitle();
+    const title = screen.getByRole('heading', { name: 'TV' });
+    expect(title).not.toHaveAttribute('tabindex');
+    fireEvent.click(title);
+    expect(input()).toHaveFocus();
+  });
+
+  it('ignores a click on the title while a save runs', () => {
+    renderTitle({ isSaving: true });
+    fireEvent.click(screen.getByRole('heading', { name: 'TV' }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('swaps the subtitle for how to finish while editing', () => {
+    renderTitle({ subtitle: 'sonarr-1 · Walker' });
+    expect(screen.getByText('sonarr-1 · Walker')).toBeInTheDocument();
+    startEditing();
+    expect(screen.queryByText('sonarr-1 · Walker')).toBeNull();
+    expect(screen.getByText(HINT)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Reset/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText('sonarr-1 · Walker')).toBeInTheDocument();
+  });
+
+  it('Reset restores the default name without saving what was typed', () => {
+    const onReset = vi.fn();
+    const onSave = renderTitle({ resetName: 'sonarr', onReset });
+    startEditing();
+    type('Movies');
+    const reset = screen.getByRole('button', { name: 'Reset to sonarr' });
+    expect(fireEvent.mouseDown(reset)).toBe(false);
+    fireEvent.blur(input(), { relatedTarget: reset });
+    fireEvent.click(reset);
+    expect(onReset).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(pencil()).toHaveFocus();
   });
 });
