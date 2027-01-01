@@ -100,4 +100,14 @@ describe('themes', () => {
     })).filter(Boolean);
     expect(low).toEqual([]);
   });
+
+  it('sets the active icon tab apart from the row it sits in', () => {
+    const background = selector => css.match(new RegExp(`^${RegExp.escape(selector)} \\{[^}]*background: var\\(--([\\w-]+)\\)`, 'm'))[1];
+    expect(lightColor(background('.icon-tab--active'))).not.toEqual(lightColor(background('.icon-tabs')));
+  });
+
+  // Too pale for text in light: text uses accent-3 and bad-text.
+  it('keeps text off the two colors meant for borders and dots', () => {
+    expect(css.match(/(?<![\w-])color: var\(--(?:accent-2|bad)\)/g) ?? []).toEqual([]);
+  });
 });
