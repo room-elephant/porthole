@@ -64,7 +64,7 @@ export const createMockContainer = (overrides = {}) => withEntryId({
   iconUrl: 'https://example.com/icon.png',
   self: false,
   hidden: false,
-  showUpdateBadge: true,
+  updateBadge: 'all',
   ...overrides,
 });
 
@@ -94,7 +94,7 @@ export const toEntry = (view) => {
       status: container.status ?? null,
       self: Boolean(container.self),
       version: container.version ?? null,
-      showUpdateBadge: container.showUpdateBadge ?? true,
+      updateBadge: container.updateBadge ?? 'all',
     },
   };
 };

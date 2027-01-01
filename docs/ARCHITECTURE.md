@@ -190,13 +190,13 @@ A label is free text, so only a plain `https://github.com/<owner>/<repo>` counts
 
 An entry is what the user saved about one tile: a container, identified by `container:<sourceId>:<containerName>`, or a link, identified by `link:<32 hex>`. The `entries` slice owns the model (`EntryRef`, `EntryRecord`, `Icon`, `EndpointChoice`), keeps every record in an immutable in-memory `EntryState`, and is the only writer of the [data directory](USING_PORTHOLE.md#data-directory). Source IDs and Docker names can't contain `:`, so IDs parse unambiguously; a malformed ID names no entry and is a 404.
 
-- **A container's record** holds overrides of what discovery supplies (`name`, `icon` and `endpoint`), whether the user hid it (`hidden`) and whether its update badge shows (`showUpdateBadge`, true unless turned off). A record with nothing left is removed.
+- **A container's record** holds overrides of what discovery supplies (`name`, `icon` and `endpoint`), whether the user hid it (`hidden`) and which updates show its badge (`updateBadge`: `all` unless changed, `minor` or `none`). A record with nothing left is removed.
 - **A link's record** holds its own `name`, a `{url}` endpoint, and optionally an `icon` and a `stack`.
 
 `PATCH /api/entries/{id}` is a JSON Merge Patch: a missing field keeps its value and `null` removes it.
 
 - On a container, `null` restores the discovered value. On a link's name or URL it is a 400.
-- `stack` on a container is a 400, because its stack comes from Docker Compose. `hidden` and `showUpdateBadge` on a link are a 400 too.
+- `stack` on a container is a 400, because its stack comes from Docker Compose. `hidden` and `updateBadge` on a link are a 400 too.
 - A container can be patched while it isn't running, as long as its source is configured.
 - Links are deleted with `DELETE`; containers can't be.
 
@@ -230,7 +230,7 @@ Because one file can back several entries, a file is never deleted when an entry
     "hasWebUi": true, "hidden": false,
     "container": { "sourceId": "walter", "name": "smh-sonarr-1", "defaultName": "sonarr", "image": "linuxserver/sonarr:4",
       "state": "running", "status": "Up 2 hours", "self": false, "version": null,
-      "showUpdateBadge": true }
+      "updateBadge": "all" }
   }]
 }
 ```
@@ -292,7 +292,7 @@ The generated [OpenAPI specification](openapi.yml) has the parameters and schema
 | `/api/dashboard`                        | GET    | Every source's state and every entry, unfiltered, with the revision and version-check state; always 200 |
 | `/api/events`                           | GET    | Server-sent `changed` events carrying `{"revision":N}`; 503 beyond 100 open streams          |
 | `/api/entries`                          | POST   | Adds a link from `{name, url, stack?, icon?}`; 201 with the resolved entry, 507 at 500 links |
-| `/api/entries/{id}`                     | PATCH  | JSON Merge Patch of `name`, `icon`, `endpoint`, `stack`, `hidden` and `showUpdateBadge`; 200 with the resolved entry, 204 for a container no source lists |
+| `/api/entries/{id}`                     | PATCH  | JSON Merge Patch of `name`, `icon`, `endpoint`, `stack`, `hidden` and `updateBadge`; 200 with the resolved entry, 204 for a container no source lists |
 | `/api/entries/{id}`                     | DELETE | Deletes a link; 405 for a container                                                         |
 | `/api/icons`                            | POST   | Stores a raw PNG, WebP, JPEG or SVG body of at most 1 MB; 201 `{id}`                        |
 | `/api/icons/{id}`                       | GET    | Serves an uploaded icon with an immutable cache lifetime and `nosniff`                      |

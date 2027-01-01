@@ -121,7 +121,7 @@ class EntriesPersistenceIT {
     void entriesAndIconsSurviveRestart() throws Exception {
         String icon = id(post("/api/icons", PNG, MediaType.IMAGE_PNG));
         String patch = "{\"icon\":{\"upload\":\"" + icon
-                + "\"},\"endpoint\":{\"url\":\"https://app.example/\"},\"hidden\":true,\"showUpdateBadge\":false}";
+                + "\"},\"endpoint\":{\"url\":\"https://app.example/\"},\"hidden\":true,\"updateBadge\":\"minor\"}";
         patch("container:walker:shared-app", patch);
         String link = id(post(
                 "/api/entries",
@@ -148,7 +148,7 @@ class EntriesPersistenceIT {
                         .getBody())
                 .isEqualTo(PNG);
         String state = app.execInContainer("cat", "/app/data/state.json").getStdout();
-        assertThat(mapper.readTree(state).path("schemaVersion").asInt()).isEqualTo(1);
+        assertThat(mapper.readTree(state).path("schemaVersion").asInt()).isEqualTo(2);
 
         assertThat(container().path("hidden").asBoolean()).isTrue();
         assertThat(linkEntry.path("hidden").asBoolean()).isFalse();
@@ -157,19 +157,17 @@ class EntriesPersistenceIT {
         assertThatThrownBy(() -> patch(link, "{\"hidden\":true}"))
                 .isInstanceOf(HttpClientErrorException.BadRequest.class);
 
-        assertThat(container().path("container").path("showUpdateBadge").asBoolean(true))
-                .isFalse();
-        patch("container:walker:shared-app", "{\"showUpdateBadge\":null}");
-        assertThat(container().path("container").path("showUpdateBadge").asBoolean(false))
-                .isTrue();
-        assertThatThrownBy(() -> patch(link, "{\"showUpdateBadge\":false}"))
+        assertThat(container().path("container").path("updateBadge").asString()).isEqualTo("minor");
+        patch("container:walker:shared-app", "{\"updateBadge\":null}");
+        assertThat(container().path("container").path("updateBadge").asString()).isEqualTo("all");
+        assertThatThrownBy(() -> patch(link, "{\"updateBadge\":\"none\"}"))
                 .isInstanceOf(HttpClientErrorException.BadRequest.class);
     }
 
     /** The only test whose app fails to start, so hints for reporting startup failures are recorded only here. */
     @Test
     void newerSchemaVersionFailsStartup() {
-        app.copyFileToContainer(Transferable.of("{\"schemaVersion\":2,\"entries\":[]}"), "/app/data/state.json");
+        app.copyFileToContainer(Transferable.of("{\"schemaVersion\":3,\"entries\":[]}"), "/app/data/state.json");
         app.stop();
 
         ToStringConsumer logs = new ToStringConsumer();
@@ -180,7 +178,7 @@ class EntriesPersistenceIT {
 
         assertThatThrownBy(app::start).isInstanceOf(RuntimeException.class);
         await().atMost(Duration.ofSeconds(5))
-                .untilAsserted(() -> assertThat(logs.toUtf8String()).contains("schemaVersion 2"));
+                .untilAsserted(() -> assertThat(logs.toUtf8String()).contains("schemaVersion 3"));
         assertThat(logs.toUtf8String()).doesNotContain("Started PortholeApplication");
     }
 }

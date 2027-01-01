@@ -18,17 +18,17 @@ class EntryStateTest {
     private static final String UPLOAD = "b".repeat(64) + ".png";
 
     private static EntryRecord link(String name) {
-        return new EntryRecord(ROUTER, name, null, new Custom("http://192.168.50.1/"), null, false, true);
+        return new EntryRecord(ROUTER, name, null, new Custom("http://192.168.50.1/"), null, false, UpdateBadge.ALL);
     }
 
     @Test
     void withReplacesInPlaceAndAppendsNew() {
         EntryState state = EntryState.EMPTY
-                .with(new EntryRecord(APP, "App", null, null, null, false, true))
+                .with(new EntryRecord(APP, "App", null, null, null, false, UpdateBadge.ALL))
                 .with(link("Router"))
-                .with(new EntryRecord(DB, "Db", null, null, null, false, true));
+                .with(new EntryRecord(DB, "Db", null, null, null, false, UpdateBadge.ALL));
 
-        EntryState replaced = state.with(new EntryRecord(APP, "Renamed", null, null, null, false, true));
+        EntryState replaced = state.with(new EntryRecord(APP, "Renamed", null, null, null, false, UpdateBadge.ALL));
 
         assertThat(replaced.entries()).extracting(EntryRecord::ref).containsExactly(APP, ROUTER, DB);
         assertThat(replaced.find(APP)).map(EntryRecord::name).contains("Renamed");
@@ -37,7 +37,7 @@ class EntryStateTest {
 
     @Test
     void withDropsEmptyContainerRecord() {
-        EntryState state = EntryState.EMPTY.with(new EntryRecord(APP, "App", null, null, null, false, true));
+        EntryState state = EntryState.EMPTY.with(new EntryRecord(APP, "App", null, null, null, false, UpdateBadge.ALL));
 
         assertThat(state.with(EntryRecord.container(APP)).entries()).isEmpty();
         assertThat(EntryState.EMPTY.with(EntryRecord.container(APP)).entries()).isEmpty();
@@ -63,8 +63,8 @@ class EntryStateTest {
     @Test
     void uploadIdsCollectsOnlyUploads() {
         EntryState state = EntryState.EMPTY
-                .with(new EntryRecord(APP, null, new Upload(UPLOAD), null, null, false, true))
-                .with(new EntryRecord(DB, null, new Library("postgres"), null, null, false, true));
+                .with(new EntryRecord(APP, null, new Upload(UPLOAD), null, null, false, UpdateBadge.ALL))
+                .with(new EntryRecord(DB, null, new Library("postgres"), null, null, false, UpdateBadge.ALL));
 
         assertThat(state.uploadIds()).containsExactly(UPLOAD);
     }
@@ -72,7 +72,7 @@ class EntryStateTest {
     @Test
     void linkCountCountsLinks() {
         EntryState state = EntryState.EMPTY
-                .with(new EntryRecord(APP, "App", null, null, null, false, true))
+                .with(new EntryRecord(APP, "App", null, null, null, false, UpdateBadge.ALL))
                 .with(link("Router"));
 
         assertThat(state.linkCount()).isEqualTo(1);

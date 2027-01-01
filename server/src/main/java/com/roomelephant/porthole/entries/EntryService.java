@@ -4,6 +4,7 @@ import com.roomelephant.porthole.entries.EntryRef.ContainerRef;
 import com.roomelephant.porthole.entries.EntryRef.LinkRef;
 import com.roomelephant.porthole.fleet.SourceCatalog;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -48,7 +49,7 @@ public class EntryService {
                 url == null ? null : new EndpointChoice.Custom(url.trim()),
                 draft.stack(),
                 false,
-                true);
+                UpdateBadge.ALL);
         if (state.linkCount() >= MAX_LINKS) throw new LinkLimitReachedException(MAX_LINKS);
         commit(state.with(link), ref, link);
         return ref;
@@ -65,7 +66,7 @@ public class EntryService {
             throw new IllegalArgumentException("Containers take their stack from Docker Compose");
         if (ref instanceof LinkRef && !(patch.hidden() instanceof PatchField.Absent))
             throw new IllegalArgumentException(EntryRecord.LINK_HIDDEN);
-        if (ref instanceof LinkRef && !(patch.showUpdateBadge() instanceof PatchField.Absent))
+        if (ref instanceof LinkRef && !(patch.updateBadge() instanceof PatchField.Absent))
             throw new IllegalArgumentException(EntryRecord.LINK_UPDATE_BADGE);
         EntryRecord updated = new EntryRecord(
                 ref,
@@ -76,7 +77,7 @@ public class EntryService {
                 apply(patch.endpoint(), current.endpoint()),
                 apply(patch.stack(), current.stack()),
                 Boolean.TRUE.equals(apply(patch.hidden(), current.hidden())),
-                !Boolean.FALSE.equals(apply(patch.showUpdateBadge(), current.showUpdateBadge())));
+                Objects.requireNonNullElse(apply(patch.updateBadge(), current.updateBadge()), UpdateBadge.ALL));
         commit(state.with(updated), ref, updated);
     }
 

@@ -1175,6 +1175,13 @@ input:checked + .toggle-slider::before {
   color: var(--accent-3);
 }
 
+.badge-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
 .update-toggle {
   position: relative;
   display: flex;

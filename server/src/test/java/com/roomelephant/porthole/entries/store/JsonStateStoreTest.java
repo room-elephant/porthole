@@ -12,6 +12,7 @@ import com.roomelephant.porthole.entries.EntryRef.LinkRef;
 import com.roomelephant.porthole.entries.EntryState;
 import com.roomelephant.porthole.entries.Icon.Library;
 import com.roomelephant.porthole.entries.Icon.Upload;
+import com.roomelephant.porthole.entries.UpdateBadge;
 import com.roomelephant.porthole.shared.UrlScheme;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 class JsonStateStoreTest {
@@ -63,9 +65,15 @@ class JsonStateStoreTest {
                         new Discovered("traefik:https://app/"),
                         null,
                         false,
-                        true))
+                        UpdateBadge.ALL))
                 .with(new EntryRecord(
-                        new ContainerRef("walker", "db"), null, null, EndpointChoice.NONE, null, false, true))
+                        new ContainerRef("walker", "db"),
+                        null,
+                        null,
+                        EndpointChoice.NONE,
+                        null,
+                        false,
+                        UpdateBadge.ALL))
                 .with(new EntryRecord(
                         new ContainerRef("mike", "web"),
                         null,
@@ -73,9 +81,15 @@ class JsonStateStoreTest {
                         new Custom("https://web.example/"),
                         null,
                         false,
-                        true))
+                        UpdateBadge.ALL))
                 .with(new EntryRecord(
-                        ROUTER, "Router", new Upload(UPLOAD), new Custom("http://192.168.50.1/"), "base", false, true));
+                        ROUTER,
+                        "Router",
+                        new Upload(UPLOAD),
+                        new Custom("http://192.168.50.1/"),
+                        "base",
+                        false,
+                        UpdateBadge.ALL));
 
         store().save(state);
 
@@ -84,8 +98,8 @@ class JsonStateStoreTest {
 
     @Test
     void omitsNullFields() throws IOException {
-        store().save(EntryState.EMPTY.with(
-                new EntryRecord(ROUTER, "Router", null, new Custom("http://192.168.50.1/"), null, false, true)));
+        store().save(EntryState.EMPTY.with(new EntryRecord(
+                ROUTER, "Router", null, new Custom("http://192.168.50.1/"), null, false, UpdateBadge.ALL)));
 
         String text = Files.readString(file());
         assertThat(text)
@@ -94,16 +108,16 @@ class JsonStateStoreTest {
     }
 
     @Test
-    void writesSchemaVersion1() throws IOException {
+    void writesTheSchemaVersion() throws IOException {
         store().save(EntryState.EMPTY);
 
-        assertThat(Files.readString(file())).isEqualTo("{\"schemaVersion\":1,\"entries\":[]}");
+        assertThat(Files.readString(file())).isEqualTo("{\"schemaVersion\":2,\"entries\":[]}");
     }
 
     @Test
     void writesNoneEndpointAsString() throws IOException {
-        store().save(EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "db"), null, null, EndpointChoice.NONE, null, false, true)));
+        store().save(EntryState.EMPTY.with(new EntryRecord(
+                new ContainerRef("walker", "db"), null, null, EndpointChoice.NONE, null, false, UpdateBadge.ALL)));
 
         assertThat(Files.readString(file())).contains("\"endpoint\":\"none\"");
     }
@@ -127,14 +141,15 @@ class JsonStateStoreTest {
     }
 
     private static EntryRecord portainer(EndpointChoice choice) {
-        return new EntryRecord(new ContainerRef("walker", "portainer"), null, null, choice, null, false, true);
+        return new EntryRecord(
+                new ContainerRef("walker", "portainer"), null, null, choice, null, false, UpdateBadge.ALL);
     }
 
     @Test
     void failsOnSchemaVersionAboveBuild() throws IOException {
-        write("{\"schemaVersion\":2,\"entries\":[]}");
+        write("{\"schemaVersion\":3,\"entries\":[]}");
 
-        assertLoadFails().hasMessageContaining("schemaVersion 2");
+        assertLoadFails().hasMessageContaining("schemaVersion 3");
     }
 
     @ParameterizedTest
@@ -187,7 +202,7 @@ class JsonStateStoreTest {
     void saveReplacesFileAtomically() throws IOException {
         store().save(EntryState.EMPTY);
         store().save(EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "a"), "A", null, null, null, false, true)));
+                new EntryRecord(new ContainerRef("walker", "a"), "A", null, null, null, false, UpdateBadge.ALL)));
 
         try (Stream<Path> files = Files.list(directory)) {
             assertThat(files.map(path -> path.getFileName().toString())).containsExactly("state.json");
@@ -219,7 +234,7 @@ class JsonStateStoreTest {
     @Test
     void savesThenLoadsAHiddenContainer() {
         EntryState state = EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "db"), null, null, null, null, true, true));
+                new EntryRecord(new ContainerRef("walker", "db"), null, null, null, null, true, UpdateBadge.ALL));
 
         store().save(state);
 
@@ -229,7 +244,7 @@ class JsonStateStoreTest {
     @Test
     void writesHiddenOnlyWhenSet() throws IOException {
         store().save(EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "db"), "Db", null, null, null, false, true)));
+                new EntryRecord(new ContainerRef("walker", "db"), "Db", null, null, null, false, UpdateBadge.ALL)));
 
         assertThat(Files.readString(file())).doesNotContain("hidden");
         assertThat(store().load().entries()).extracting(EntryRecord::hidden).containsExactly(false);
@@ -245,7 +260,7 @@ class JsonStateStoreTest {
     @Test
     void savesThenLoadsAContainerWithItsBadgeOff() {
         EntryState state = EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "db"), null, null, null, null, false, false));
+                new EntryRecord(new ContainerRef("walker", "db"), null, null, null, null, false, UpdateBadge.NONE));
 
         store().save(state);
 
@@ -253,20 +268,35 @@ class JsonStateStoreTest {
     }
 
     @Test
-    void writesShowUpdateBadgeOnlyWhenOff() throws IOException {
-        store().save(EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "db"), "Db", null, null, null, false, true)));
+    void writesUpdateBadgeOnlyWhenChosen() throws IOException {
+        store().save(EntryState.EMPTY
+                .with(new EntryRecord(new ContainerRef("walker", "db"), "Db", null, null, null, false, UpdateBadge.ALL))
+                .with(new EntryRecord(
+                        new ContainerRef("walker", "app"), null, null, null, null, false, UpdateBadge.MINOR)));
 
-        assertThat(Files.readString(file())).doesNotContain("showUpdateBadge");
+        assertThat(Files.readString(file())).containsOnlyOnce("updateBadge").contains("\"updateBadge\":\"minor\"");
         assertThat(store().load().entries())
-                .extracting(EntryRecord::showUpdateBadge)
-                .containsExactly(true);
+                .extracting(EntryRecord::updateBadge)
+                .containsExactlyInAnyOrder(UpdateBadge.ALL, UpdateBadge.MINOR);
     }
 
-    @Test
-    void failsOnShowUpdateBadgeThatIsNotABoolean() throws IOException {
-        write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:db\",\"showUpdateBadge\":\"no\"}]}");
+    @ParameterizedTest
+    @ValueSource(strings = {"\"sometimes\"", "\"ALL\"", "false", "null"})
+    void failsOnAnUnknownUpdateBadge(String value) throws IOException {
+        write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:db\",\"updateBadge\":" + value + "}]}");
 
-        assertLoadFails().hasMessageContaining("showUpdateBadge must be a boolean");
+        assertLoadFails()
+                .hasMessageContaining("updateBadge must be \"all\", \"minor\" or \"none\"")
+                .hasMessageNotContaining("or null");
+    }
+
+    // Written by v0.13.0. The release notes tell users to choose again.
+    @Test
+    void ignoresTheOldBadgeSetting() throws IOException {
+        write("{\"schemaVersion\":1,\"entries\":[{\"id\":\"container:walker:db\",\"showUpdateBadge\":false}]}");
+
+        assertThat(store().load().entries())
+                .extracting(EntryRecord::updateBadge)
+                .containsExactly(UpdateBadge.ALL);
     }
 }

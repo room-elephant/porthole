@@ -135,9 +135,11 @@ public record EntryResponse(
             VersionInfo version,
 
             @Schema(
-                    description = "Whether the user wants a badge for an update. Only affects the badge: version always"
-                            + " reports the update.")
-            boolean showUpdateBadge) {
+                    description =
+                            "Which updates the user wants a badge for: all of them, all but new major versions, or"
+                                    + " none. Only affects the badge: version always reports every update.",
+                    allowableValues = {"all", "minor", "none"})
+            String updateBadge) {
         static ContainerResponse from(ContainerFacts facts) {
             return new ContainerResponse(
                     facts.sourceId(),
@@ -148,7 +150,7 @@ public record EntryResponse(
                     facts.status(),
                     facts.self(),
                     facts.version(),
-                    facts.showUpdateBadge());
+                    facts.updateBadge().value());
         }
     }
 }

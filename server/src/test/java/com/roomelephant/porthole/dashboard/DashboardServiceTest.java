@@ -9,6 +9,7 @@ import com.roomelephant.porthole.entries.EntryRecord;
 import com.roomelephant.porthole.entries.EntryRef.ContainerRef;
 import com.roomelephant.porthole.entries.EntryService;
 import com.roomelephant.porthole.entries.EntryState;
+import com.roomelephant.porthole.entries.UpdateBadge;
 import com.roomelephant.porthole.fleet.ContainerKey;
 import com.roomelephant.porthole.fleet.ContainerSnapshot;
 import com.roomelephant.porthole.fleet.Fleet;
@@ -40,7 +41,8 @@ class DashboardServiceTest {
                 .thenReturn(List.of(SourceSnapshot.initial(WALKER).succeeded(List.of(app), Instant.EPOCH)));
         ContainerRef ref = new ContainerRef("walker", "app");
         when(entries.state())
-                .thenReturn(EntryState.EMPTY.with(new EntryRecord(ref, "App", null, null, null, false, true)));
+                .thenReturn(
+                        EntryState.EMPTY.with(new EntryRecord(ref, "App", null, null, null, false, UpdateBadge.ALL)));
         VersionInfo version = VersionInfos.newer("1", "2");
         when(versions.cachedVersion(new ContainerKey("walker", "app-id"))).thenReturn(version);
         DashboardChanges changes = mock(DashboardChanges.class);

@@ -6,6 +6,7 @@ import com.roomelephant.porthole.entries.EntryRef;
 import com.roomelephant.porthole.entries.EntryState;
 import com.roomelephant.porthole.entries.Icon;
 import com.roomelephant.porthole.entries.StateStore;
+import com.roomelephant.porthole.entries.UpdateBadge;
 import com.roomelephant.porthole.shared.AtomicFiles;
 import com.roomelephant.porthole.shared.UrlScheme;
 import java.io.IOException;
@@ -15,6 +16,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
@@ -29,7 +31,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @NullMarked
 public final class JsonStateStore implements StateStore {
-    public static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 2;
 
     private static final String NONE = "none";
     private static final String SCHEME = "scheme";
@@ -98,8 +100,16 @@ public final class JsonStateStore implements StateStore {
                 readIcon(entry.get("icon")),
                 readEndpoint(entry.get("endpoint")),
                 optionalString(entry, "stack"),
-                optionalBoolean(entry, "hidden", false),
-                optionalBoolean(entry, "showUpdateBadge", true));
+                optionalBoolean(entry, "hidden"),
+                readUpdateBadge(entry.get("updateBadge")));
+    }
+
+    private static UpdateBadge readUpdateBadge(@Nullable JsonNode badge) {
+        if (badge == null) return UpdateBadge.ALL;
+        return Optional.of(badge)
+                .filter(JsonNode::isString)
+                .flatMap(value -> UpdateBadge.tryParse(value.stringValue()))
+                .orElseThrow(() -> new IllegalArgumentException("updateBadge must be \"all\", \"minor\" or \"none\""));
     }
 
     private static @Nullable Icon readIcon(@Nullable JsonNode icon) {
@@ -147,9 +157,9 @@ public final class JsonStateStore implements StateStore {
         return value.stringValue();
     }
 
-    private static boolean optionalBoolean(JsonNode entry, String field, boolean absent) {
+    private static boolean optionalBoolean(JsonNode entry, String field) {
         JsonNode value = entry.get(field);
-        if (value == null) return absent;
+        if (value == null) return false;
         if (!value.isBoolean()) throw new IllegalArgumentException(field + " must be a boolean");
         return value.booleanValue();
     }
@@ -168,7 +178,8 @@ public final class JsonStateStore implements StateStore {
             if (endpoint != null) writeEndpoint(entry, endpoint);
             if (saved.stack() != null) entry.put("stack", saved.stack());
             if (saved.hidden()) entry.put("hidden", true);
-            if (!saved.showUpdateBadge()) entry.put("showUpdateBadge", false);
+            if (saved.updateBadge() != UpdateBadge.ALL)
+                entry.put("updateBadge", saved.updateBadge().value());
         }
         return root;
     }
