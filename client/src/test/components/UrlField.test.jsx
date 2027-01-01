@@ -117,4 +117,13 @@ describe('UrlField', () => {
     await user.click(screen.getByRole('textbox', { name: 'Elsewhere' }));
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
+
+  it('can leave the switch out until there is text, with its own placeholder', async () => {
+    const { user } = setup('https://', { switchWhenEmpty: false, placeholder: 'Custom URL' });
+    expect(input()).toHaveAttribute('placeholder', 'Custom URL');
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    await user.type(input(), 'n');
+    expect(scheme()).toBe('https');
+    expect(input()).toHaveFocus();
+  });
 });

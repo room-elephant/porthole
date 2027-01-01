@@ -1,240 +1,19 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Pencil, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Pencil } from 'lucide-react';
 import Modal from './Modal';
 import ContainerIcon from './ContainerIcon';
 import IconPicker from './IconPicker';
 import EditableTitle from './EditableTitle';
-import ProtocolSwitch from './ProtocolSwitch';
+import EndpointSelection from './EndpointSelection';
 import CopyButton from './CopyButton';
 import StatusLine from './StatusLine';
 import SaveErrors from './SaveErrors';
 import UpdateBadgePicker from './UpdateBadgePicker';
-import UrlField from './UrlField';
 import UpdatedNotice from './UpdatedNotice';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { imageSearchTerm } from '../utils/icons';
 import { realUpdates, shownUpdates } from '../utils/status';
-import { EMPTY_URL, splitUrl } from '../utils/urls';
-import { NO_ENDPOINT_ID, endpointTag, groupEndpointsBySource, isValidCustomUrl } from '../utils/endpoints';
 import { imageTag, missingVariantNote, versionText } from '../utils/versions';
-
-function EndpointOption({ id, label, tag = null, source = null, helper = null, selectionName, selectedEndpointId, onSelectEndpoint }) {
-    const selected = selectedEndpointId === id;
-    const detailId = `${selectionName}-${id}-detail`;
-
-    return (
-        <label className={`endpoint-option ${selected ? 'selected' : ''}`}>
-            <input
-                type="radio"
-                name={selectionName}
-                value={id}
-                aria-label={label}
-                aria-describedby={detailId}
-                checked={selected}
-                onChange={() => onSelectEndpoint({ id, source })}
-            />
-            {helper ? (
-                <span className="endpoint-text">
-                    <span className="endpoint-label">{label}</span>
-                    <span id={detailId} className="endpoint-helper">{helper}</span>
-                </span>
-            ) : (
-                <span className="endpoint-url">{label}</span>
-            )}
-            {tag && <span id={detailId} className={`endpoint-tag tag-${source}`}>{tag}</span>}
-        </label>
-    );
-}
-
-/**
- * A published port, whose protocol is Porthole's guess until the user switches it. The radio keeps its place whether or
- * not the switch shows, so selecting a port doesn't recreate the control that has focus.
- */
-function PortOption({ endpoint, selectionName, selected, onSelectEndpoint }) {
-    const { id, source, url, suggestedScheme } = endpoint;
-    const radioId = `${selectionName}-${id}`;
-    const tagId = `${radioId}-detail`;
-    const { scheme: current, rest } = splitUrl(url);
-    const switchTo = (scheme, target) => {
-        onSelectEndpoint(scheme === suggestedScheme ? { id, source } : { id, source, scheme }, target);
-    };
-
-    return (
-        <div className={`endpoint-option endpoint-option--port ${selected ? 'selected' : ''}`}>
-            <input type="radio" id={radioId} name={selectionName} value={id} aria-label={url} aria-describedby={tagId}
-                checked={selected} onChange={event => onSelectEndpoint({ id, source }, event.currentTarget)} />
-            {selected && <ProtocolSwitch current={current} onSwitch={switchTo} />}
-            <label htmlFor={radioId} className="endpoint-port-label">
-                <span className="endpoint-url">{selected ? rest : url}</span>
-                <span id={tagId} className={`endpoint-tag tag-${source}`}>{endpointTag(source)}</span>
-            </label>
-        </div>
-    );
-}
-
-function CustomUrlRow({ url, selected, selectionName, radioRef, onSelect, onEdit }) {
-    const urlId = useId();
-    return (
-        <div className={`endpoint-option endpoint-option--custom ${selected ? 'selected' : ''}`}>
-            <label className="endpoint-option-main">
-                <input ref={radioRef} type="radio" name={selectionName} value="custom" aria-label="Custom URL"
-                    aria-describedby={urlId} checked={selected} onChange={onSelect} />
-                <span id={urlId} className="endpoint-url endpoint-url--truncate" title={url}>{url}</span>
-                <span className="endpoint-tag tag-custom">{endpointTag('custom')}</span>
-            </label>
-            <button type="button" className="endpoint-edit" aria-label="Edit custom URL" onClick={onEdit}>
-                <Pencil size={16} aria-hidden="true" />
-            </button>
-        </div>
-    );
-}
-
-function CustomUrlPanel({ initialUrl, onSave, onCancel, onRemove }) {
-    const inputId = useId();
-    const errorId = `${inputId}-error`;
-    const inputRef = useRef(null);
-    const [url, setUrl] = useState(initialUrl);
-    const [invalid, setInvalid] = useState(false);
-    useEffect(() => inputRef.current?.focus(), []);
-    const save = (event) => {
-        event.preventDefault();
-        const value = url.trim();
-        if (!isValidCustomUrl(value)) {
-            setInvalid(true);
-            inputRef.current?.focus();
-            return;
-        }
-        onSave(value);
-    };
-    return (
-        <form className="custom-url-panel" onSubmit={save} noValidate>
-            <label htmlFor={inputId}>Custom URL</label>
-            <UrlField inputRef={inputRef} id={inputId} autoComplete="url" value={url} aria-invalid={invalid}
-                aria-describedby={invalid ? errorId : undefined}
-                onChange={(next) => { setUrl(next); setInvalid(false); }} />
-            {invalid && <p id={errorId} className="selection-error" role="alert">Enter an http or https address</p>}
-            <div className="custom-url-actions">
-                <button type="submit" className="custom-url-save">Save</button>
-                <button type="button" className="custom-url-cancel" onClick={onCancel}>Cancel</button>
-                {onRemove && <button type="button" className="custom-url-remove" onClick={onRemove}>Remove</button>}
-            </div>
-        </form>
-    );
-}
-
-function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, isSaving, saveError, refreshError }) {
-    const selectionName = useId();
-    const serverUrl = container.endpoints.find(endpoint => endpoint.source === 'custom')?.url ?? null;
-    const [editing, setEditing] = useState(false);
-    const [submittedUrl, setSubmittedUrl] = useState(null);
-    // The server keeps a custom URL only while it is selected. Hold it here so the
-    // row survives choosing another option, until this dialog closes.
-    const [rememberedUrl, setRememberedUrl] = useState(serverUrl);
-    const [previousServerUrl, setPreviousServerUrl] = useState(serverUrl);
-    if (serverUrl !== previousServerUrl) {
-        setPreviousServerUrl(serverUrl);
-        if (serverUrl) setRememberedUrl(serverUrl);
-        if (serverUrl === submittedUrl) {
-            setSubmittedUrl(null);
-            setEditing(false);
-        }
-    }
-    const customUrl = serverUrl ?? rememberedUrl;
-    const customSelected = selectedEndpointId === 'custom';
-
-    const radioRef = useRef(null);
-    const addRef = useRef(null);
-    const focusTarget = useRef(null);
-    const fieldsetRef = useRef(null);
-    // The control a save disabled, which gets focus back once that save has settled.
-    const savingControl = useRef(null);
-    // The panel's controls unmount, and are disabled during a save, so focus moves
-    // once the target control exists and the save has settled.
-    useEffect(() => {
-        if (isSaving && savingControl.current) {
-            focusTarget.current = savingControl;
-            return;
-        }
-        const target = focusTarget.current?.current;
-        if (!target || editing || isSaving) return;
-        focusTarget.current = null;
-        savingControl.current = null;
-        // Not if the user moved on to another control during the save: that would end what they are typing there.
-        // The page and the dialog, which a click on an empty part focuses, are not controls.
-        const active = document.activeElement;
-        if (!active || active.contains(fieldsetRef.current) || fieldsetRef.current.contains(active)) target.focus();
-    });
-
-    const endpoints = groupEndpointsBySource(container.endpoints.filter(endpoint => endpoint.source !== 'custom')).flatMap(group => group.endpoints);
-    const effectiveEndpointId = endpoints.length === 0 && !customSelected ? NO_ENDPOINT_ID : selectedEndpointId;
-
-    const closePanel = () => {
-        setEditing(false);
-        setSubmittedUrl(null);
-    };
-    const select = (selection, target = null) => {
-        focusTarget.current = null;
-        savingControl.current = target;
-        closePanel();
-        onSelectEndpoint(selection);
-    };
-    const save = url => {
-        focusTarget.current = radioRef;
-        savingControl.current = null;
-        if (url === serverUrl) {
-            closePanel();
-            return;
-        }
-        setSubmittedUrl(url);
-        onSelectEndpoint({ id: 'custom', source: 'custom', url });
-    };
-    const cancel = () => {
-        focusTarget.current = customUrl ? radioRef : addRef;
-        closePanel();
-    };
-    const remove = () => {
-        focusTarget.current = addRef;
-        closePanel();
-        setRememberedUrl(null);
-        if (!customSelected) return;
-        const fallback = endpoints[0];
-        onSelectEndpoint(fallback ? { id: fallback.id, source: fallback.source } : { id: NO_ENDPOINT_ID, source: 'none' });
-    };
-    const panel = (
-        <CustomUrlPanel initialUrl={customUrl ?? EMPTY_URL} onSave={save} onCancel={cancel} onRemove={customUrl ? remove : null} />
-    );
-
-    return (
-        <fieldset ref={fieldsetRef} className="settings-section endpoint-selection" disabled={isSaving} aria-busy={isSaving}>
-            <legend className="settings-heading">Tile opens</legend>
-            {endpoints.map(endpoint => endpoint.suggestedScheme ? (
-                <PortOption key={endpoint.id} endpoint={endpoint} selectionName={selectionName}
-                    selected={effectiveEndpointId === endpoint.id} onSelectEndpoint={select} />
-            ) : (
-                <EndpointOption key={endpoint.id} id={endpoint.id} label={endpoint.url} source={endpoint.source}
-                    tag={endpointTag(endpoint.source)} selectionName={selectionName}
-                    selectedEndpointId={effectiveEndpointId} onSelectEndpoint={select} />
-            ))}
-            {customUrl && (editing ? panel : (
-                <CustomUrlRow url={customUrl} selected={effectiveEndpointId === 'custom'} selectionName={selectionName}
-                    radioRef={radioRef} onSelect={() => select({ id: 'custom', source: 'custom', url: customUrl })}
-                    onEdit={() => setEditing(true)} />
-            ))}
-            <EndpointOption id={NO_ENDPOINT_ID} source="none" label="No web UI"
-                helper="Shown as a small chip instead of a tile" selectionName={selectionName}
-                selectedEndpointId={effectiveEndpointId} onSelectEndpoint={select} />
-            {!customUrl && (editing ? panel : (
-                <button ref={addRef} type="button" className="custom-url-add" onClick={() => setEditing(true)}>
-                    <Plus size={18} aria-hidden="true" />
-                    Add custom URL
-                </button>
-            ))}
-            {isSaving && <output className="selection-pending">Saving selection…</output>}
-            {refreshError && <p className="selection-error" role="alert">Selection saved, but containers could not be refreshed. Reload to see the change.</p>}
-            {saveError && <p className="selection-error" role="alert">Could not save selection: {saveError.message}</p>}
-        </fieldset>
-    );
-}
 
 const CHANGED_IMAGE_NOTES = {
     REBUILT: 'Same version, rebuilt image',
@@ -324,7 +103,7 @@ function ImageStatus({ container, highlighted }) {
     );
 }
 
-function ImageCard({ container }) {
+function ImageCard({ container, updateBadge }) {
     const { version, image } = container;
     const updates = version?.updates ?? [];
     const running = versionText({ tag: imageTag(image), version: version?.currentVersion });
@@ -358,26 +137,24 @@ function ImageCard({ container }) {
                 {changedImage && <ChangedImage update={changedImage} />}
                 {updates.length > 0 && <ReleaseNotes updates={updates} />}
             </div>
+            <UpdateBadgePicker current={container.updateBadge} updateBadge={updateBadge} />
         </div>
     );
 }
 
-/** A switch saved on the server. `saving` is the state of its save. */
-function SavedToggle({ label, help, checked, onChange, saving, className = '' }) {
-    const id = useId();
+/** Hides the container, or shows a hidden one again. `hiding` changes it and is the state of its save. */
+function HideButton({ hidden, hiding }) {
+    const Icon = hidden ? Eye : EyeOff;
     return (
         <>
-            <div className={`update-toggle ${className}`.trim()}>
-                <span className="update-toggle-text">
-                    <label htmlFor={id} className="update-toggle-label">{label}</label>
-                    <span id={`${id}-help`} className="endpoint-helper">{help}</span>
-                </span>
-                {/* Not disabled while saving, which would drop its focus; a second change is ignored until then. */}
-                <input id={id} type="checkbox" checked={checked} aria-describedby={`${id}-help`} aria-busy={saving.isSaving}
-                    onChange={event => onChange(event.target.checked)} />
-                <span className="toggle-slider" aria-hidden="true"></span>
-            </div>
-            <SaveErrors saving={saving} />
+            {/* Not disabled while saving, which would drop its focus. */}
+            <button type="button" className="hide-button" aria-busy={hiding.isSaving}
+                title={hidden ? undefined : 'Bring it back from Settings → Hidden containers'}
+                onClick={() => { if (!hiding.isSaving) hiding.setHidden(!hidden); }}>
+                <Icon size={16} aria-hidden="true" />
+                {hidden ? 'Show on dashboard' : 'Hide from dashboard'}
+            </button>
+            <SaveErrors saving={hiding} />
         </>
     );
 }
@@ -397,7 +174,19 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
         }
     }, [choosingIcon]);
 
+    // What was typed in "Tile opens" and not saved yet, as a selection.
+    const unsaved = useRef(null);
+    const saveTyped = () => {
+        const selection = unsaved.current;
+        unsaved.current = null;
+        if (selection) onSelectEndpoint(selection);
+    };
+    const close = () => {
+        saveTyped();
+        onClose();
+    };
     const openIconPicker = () => {
+        saveTyped();
         notice.clear();
         setChoosingIcon(true);
     };
@@ -456,7 +245,7 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
                 </button>
             )}
             details={<StatusLine container={container} status={status} />}
-            onClose={onClose}
+            onClose={close}
             className="settings-modal"
         >
             {icon.refreshError && (
@@ -469,19 +258,18 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
                 <p role="alert" className="selection-error">Name saved, but containers could not be refreshed. Reload to see the change.</p>
             )}
             <EndpointSelection container={container} selectedEndpointId={selectedEndpointId}
-                onSelectEndpoint={onSelectEndpoint} isSaving={isSaving} saveError={saveError} refreshError={refreshError} />
+                onSelectEndpoint={onSelectEndpoint} isSaving={isSaving} saveError={saveError} refreshError={refreshError}
+                onUnsaved={(selection) => { unsaved.current = selection; }} />
             <div className="settings-divider" />
 
             <div className="settings-section">
                 <h3 className="settings-heading">Image</h3>
-                <ImageCard container={container} />
-                <UpdateBadgePicker current={container.updateBadge} updateBadge={updateBadge} />
+                <ImageCard container={container} updateBadge={updateBadge} />
             </div>
             <div className="settings-divider" />
 
             <div className="settings-section">
-                <SavedToggle className="update-toggle--section" label="Hide from dashboard" help="Bring it back from Settings → Hidden containers."
-                    checked={container.hidden} onChange={hiding.setHidden} saving={hiding} />
+                <HideButton hidden={container.hidden} hiding={hiding} />
             </div>
         </Modal>
     );

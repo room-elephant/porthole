@@ -69,7 +69,7 @@ Links appear in their own **External** section. When you group by stack there is
 
 To open a container's settings, use the **⋮** menu on its tile, or click its chip if it has no web UI. What you save there belongs to the source ID and the container name. It survives updating or recreating the container, but not renaming it in Docker.
 
-<img src="images/container-settings.png" alt="Pi-hole's settings: its status, the URLs its tile can open, an available update, the choices for the update badge, and a switch for hiding" width="420">
+<img src="images/container-settings.png" alt="Pi-hole's settings: its name, Docker name and status, the URLs its tile can open, an available update with the choices for its badge, and a button for hiding" width="420">
 
 The top says what the container is: its name, its Docker name with a button that copies it, its host and stack, and its state. For a stopped container, the state includes the exit code and what it usually means. For example, 137 means that it was killed, often because it ran out of memory.
 
@@ -81,12 +81,12 @@ Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, 
 
 #### Choosing What a Tile Opens
 
-**Tile opens** lists the [discovered URLs](#endpoint-discovery), your custom URL and **No web UI**.
+**Tile opens** lists the [discovered URLs](#endpoint-discovery), **No web UI**, and a last row for your own URL.
 
 - **A discovered URL** stays chosen while it exists. If it disappears, Porthole picks automatically until it returns.
 - **A published port** can be switched between HTTP and HTTPS once it is selected. The link still uses the connection's [published host](#docker-connections), and choosing something else forgets the protocol.
-- **A custom URL** can be any HTTP or HTTPS address without a user name or password. Paste the whole address, or choose the protocol on the switch and type the rest. It is forgotten once you choose something else and close the dialog.
 - **No web UI** turns the tile into a small chip, which shows only when **Show containers without a web UI** is on.
+- **A custom URL** can be any HTTP or HTTPS address without a user name or password. Type or paste it into the last row, and choose the protocol on the switch that appears. It saves when you press Enter or leave the field. Clear it to go back to the first discovered URL, or to **No web UI** if there is none. It is forgotten once you choose something else and close the dialog.
 
 To go back to automatic selection, use the API: `PATCH /api/entries/{id}` with `{"endpoint": null}`.
 
@@ -102,7 +102,7 @@ Checks continue whatever you choose. The settings list every update, but highlig
 
 #### Hiding Containers
 
-Turn on **Hide from dashboard** to take a container off the dashboard and out of its counts. Bring it back from **Hidden containers** in [Settings](#settings). A search that finds nothing else lists the hidden containers it matches.
+Click **Hide from dashboard**, at the bottom, to take a container off the dashboard and out of its counts. Bring it back from **Hidden containers** in [Settings](#settings). A search that finds nothing else lists the hidden containers it matches.
 
 Hiding tidies the dashboard; it isn't access control. The API still returns hidden containers.
 

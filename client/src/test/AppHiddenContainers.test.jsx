@@ -20,7 +20,8 @@ const saveHidden = ({ entryId, hidden }) => {
 };
 const settingsButton = () => screen.getByRole('button', { name: 'Settings' });
 const card = name => screen.queryByRole('button', { name: `${name} settings` });
-const toggle = () => screen.getByRole('checkbox', { name: 'Hide from dashboard' });
+const toggle = () => screen.getByRole('button', { name: 'Hide from dashboard' });
+const showAgain = () => screen.getByRole('button', { name: 'Show on dashboard' });
 const close = () => fireEvent.keyDown(document, { key: 'Escape' });
 const openTile = async (name) => {
   const button = await screen.findByRole('button', { name: `${name} settings` });
@@ -30,7 +31,7 @@ const openTile = async (name) => {
 const hideFromTile = async (name) => {
   await openTile(name);
   fireEvent.click(toggle());
-  await waitFor(() => expect(toggle()).toBeChecked());
+  await waitFor(() => expect(showAgain()).toBeInTheDocument());
 };
 
 beforeEach(() => {
@@ -108,7 +109,7 @@ describe('The hidden list in the app settings', () => {
     renderWithQuery(<App />);
     await openList();
     fireEvent.click(card('Postgres'));
-    expect(toggle()).toBeChecked();
+    expect(showAgain()).toBeInTheDocument();
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(appSettings()).toBeInTheDocument();
@@ -207,7 +208,7 @@ describe('Hidden containers in a search', () => {
     await search('postgres');
     card('Postgres').focus();
     fireEvent.click(card('Postgres'));
-    expect(toggle()).toBeChecked();
+    expect(showAgain()).toBeInTheDocument();
     close();
     expect(box()).toHaveValue('postgres');
     expect(card('Postgres')).toHaveFocus();
