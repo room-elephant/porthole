@@ -226,8 +226,8 @@ describe('ContainerSettings', () => {
   it('says that no similar tag has the version', () => {
     renderUpdates({ ...MAJOR, tag: null });
 
-    expect(box('Newer version')).toHaveTextContent('19.0');
-    expect(box('Newer version')).toHaveTextContent('No tag like yours has this version');
+    expect(box('Newer major version')).toHaveTextContent('19.0');
+    expect(box('Newer major version')).toHaveTextContent('No tag like yours has this version');
   });
 
   const renderImage = (image, version) => render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, image, version }} />);
@@ -340,40 +340,40 @@ describe('ContainerSettings', () => {
 
     const OTHER_MINOR = { version: '17.14', tag: null };
     const OTHER_MAJOR = { kind: 'NEW_MAJOR_VERSION', version: '19.4', tag: null };
-    const DIFFERENT = 'Newer version, different variant';
+    const NO_TAG = 'Newer version, no matching tag';
 
     it.each([
-      ['all', OTHER_MINOR],
-      ['all', OTHER_MAJOR],
-      ['minor', OTHER_MAJOR],
-      ['none', OTHER_MAJOR],
-    ])('with %s, calls a version that exists only in another variant newer, not an update', (updateBadge, update) => {
+      ['all', OTHER_MINOR, 'Newer version'],
+      ['all', OTHER_MAJOR, 'Newer major version'],
+      ['minor', OTHER_MAJOR, 'Newer major version'],
+      ['none', OTHER_MAJOR, 'Newer major version'],
+    ])('with %s, calls a version that has no matching tag newer, not an update', (updateBadge, update, label) => {
       renderChoice(updateBadge, update);
-      expect(screen.getByText(DIFFERENT)).toHaveClass('image-status--quiet');
+      expect(screen.getByText(NO_TAG)).toHaveClass('image-status--quiet');
       expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
       expect(card()).not.toHaveClass('image-card--update');
-      expect(box('Newer version')).toHaveTextContent(update.version);
-      expect(box('Newer version')).not.toHaveClass('version-box--latest');
+      expect(box(label)).toHaveTextContent(update.version);
+      expect(box(label)).not.toHaveClass('version-box--latest');
     });
 
-    it('says that the check is incomplete before naming a version in another variant', () => {
+    it('says that the check is incomplete before naming a version without a matching tag', () => {
       const version = { ...createVersion('17.2', OTHER_MAJOR), checked: false };
       render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, version }} />);
       expect(screen.getByText('Not fully checked')).toHaveClass('image-status--quiet');
-      expect(screen.queryByText(DIFFERENT)).not.toBeInTheDocument();
-      expect(box('Newer version')).toHaveTextContent('19.4');
+      expect(screen.queryByText(NO_TAG)).not.toBeInTheDocument();
+      expect(box('Newer major version')).toHaveTextContent('19.4');
     });
 
-    it('lets an update set the title over a version in another variant', () => {
+    it('lets an update set the title over a version without a matching tag', () => {
       renderChoice('all', MINOR, OTHER_MAJOR);
       expect(screen.getByText('Update available')).toHaveClass('image-status--update');
-      expect(screen.queryByText(DIFFERENT)).not.toBeInTheDocument();
+      expect(screen.queryByText(NO_TAG)).not.toBeInTheDocument();
       expect(box('Update')).toHaveClass('version-box--latest');
-      expect(box('Newer version')).toHaveTextContent('19.4');
-      expect(box('Newer version')).not.toHaveClass('version-box--latest');
+      expect(box('Newer major version')).toHaveTextContent('19.4');
+      expect(box('Newer major version')).not.toHaveClass('version-box--latest');
     });
 
-    it('says with no majors that there is no update in your major next to a version in another variant', () => {
+    it('says with no majors that there is no update in your major next to a version without a matching tag', () => {
       renderChoice('minor', OTHER_MINOR, MAJOR);
       expect(screen.getByText('No updates in your major')).toHaveClass('image-status--quiet');
       expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
@@ -410,9 +410,9 @@ describe('ContainerSettings', () => {
   });
 
   it.each([
-    [[MINOR], 'No release notes for 17.12.'],
-    [[MINOR, MAJOR], 'No release notes for 17.12 or 19.0.'],
-    [[{ kind: 'REBUILT', version: null }], 'No release notes for this update.'],
+    [[MINOR], 'No release notes found for 17.12.'],
+    [[MINOR, MAJOR], 'No release notes found for 17.12 or 19.0.'],
+    [[{ kind: 'REBUILT', version: null }], 'No release notes found for this update.'],
   ])('links once to a search of all releases', (updates, note) => {
     renderUpdates(...updates.map(update => ({ ...update, releases: LIST })));
 
@@ -428,12 +428,12 @@ describe('ContainerSettings', () => {
 
     expect(screen.getByRole('link', { name: 'Release notes for 17.12' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Search all releases' })).toHaveAttribute('href', LIST.url);
-    expect(screen.getByText('No release notes for 19.0.')).toBeInTheDocument();
+    expect(screen.getByText('No release notes found for 19.0.')).toBeInTheDocument();
   });
 
   it.each([
-    [[MINOR, MAJOR], 'No release notes for 17.12 or 19.0.'],
-    [[{ kind: 'CHANGED', version: null }], 'No release notes for this update.'],
+    [[MINOR, MAJOR], 'No release notes found for 17.12 or 19.0.'],
+    [[{ kind: 'CHANGED', version: null }], 'No release notes found for this update.'],
   ])('says that updates have no release notes when the image names no repository', (updates, text) => {
     renderUpdates(...updates);
 

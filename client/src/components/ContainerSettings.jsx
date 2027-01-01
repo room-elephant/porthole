@@ -243,7 +243,7 @@ const VERSION_KINDS = new Set(['NEWER_VERSION', 'NEW_MAJOR_VERSION']);
 const isMajor = update => update.kind === 'NEW_MAJOR_VERSION';
 
 const versionLabel = (update) => {
-    if (update.tag === null) return 'Newer version';
+    if (update.tag === null) return isMajor(update) ? 'Newer major version' : 'Newer version';
     return isMajor(update) ? 'New major' : 'Update';
 };
 
@@ -287,7 +287,7 @@ function ReleaseNotes({ updates }) {
             ))}
             {others.length > 0 && (
                 <div className="release-list">
-                    <p className="version-note">No release notes for {others.map(updateName).join(' or ')}.</p>
+                    <p className="version-note">No release notes found for {others.map(updateName).join(' or ')}.</p>
                     {list && (
                         <a className="release-link" href={list.url} target="_blank" rel="noopener">
                             Search all releases <span aria-hidden="true">↗</span>
@@ -312,7 +312,7 @@ function ImageStatus({ container, highlighted }) {
     }
     // The tags can name a newer version even when another part of the check failed.
     if (!version?.checked) return quiet(listed.length > 0 ? 'Not fully checked' : 'Version unknown');
-    if (listed.length > 0 && updates.length === 0) return quiet('Newer version, different variant');
+    if (listed.length > 0 && updates.length === 0) return quiet('Newer version, no matching tag');
     if (updates.length > 0) return quiet('No updates in your major');
     return (
         <span className="image-status image-status--ok">
