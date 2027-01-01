@@ -1,17 +1,11 @@
 import UrlField from './UrlField';
 
 /** The last row of the list: a URL typed by the user. The switch shows once there is text. */
-export default function CustomUrlRow({ value, selected, errorId, selectionName, inputRef, onPick, onChange, onSwitch, onSubmit, onDiscard }) {
+export default function CustomUrlRow({ value, selected, errorId, selectionName, inputRef, onPick, onChange, onSwitch, onSubmit }) {
   const keyDown = (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      onSubmit();
-    }
-    if (event.key === 'Escape' && onDiscard()) {
-      // Keeps the dialog open: Modal closes on Escape from the document and from the dialog's cancel.
-      event.preventDefault();
-      event.stopPropagation();
-    }
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    onSubmit();
   };
   return (
     <div className={`endpoint-option endpoint-option--custom ${selected ? 'selected' : ''}`}>

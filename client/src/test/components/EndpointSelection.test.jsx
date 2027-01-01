@@ -97,18 +97,21 @@ describe('EndpointSelection', () => {
     /** Lets what waits for the end of a click run. */
     const released = () => act(async () => { await new Promise(resolve => { setTimeout(resolve); }); });
 
-    /** Settings over a server that accepts every selection. */
+    /** Settings over a server that accepts every selection. Closing takes them away, as in the app. */
     const setup = ({ url = null, endpoints = PORTS, ...props } = {}) => {
       const sent = vi.fn();
       const onClose = vi.fn();
       const Server = () => {
         const [selection, setSelection] = useState(url ? custom(url) : port80);
+        const [open, setOpen] = useState(true);
+        if (!open) return null;
         const container = {
           ...defaultProps.container,
           endpoints: selection.id === 'custom' ? [...endpoints, { ...selection, selected: true }] : endpoints,
         };
         return (
-          <ContainerSettings {...defaultProps} container={container} selectedEndpointId={selection.id} onClose={onClose}
+          <ContainerSettings {...defaultProps} container={container} selectedEndpointId={selection.id}
+            onClose={() => { onClose(); setOpen(false); }}
             onSelectEndpoint={(next) => { sent(next); setSelection(next); }} {...props} />
         );
       };
@@ -317,6 +320,54 @@ describe('EndpointSelection', () => {
       act(() => screen.getByRole('button', { name: 'Close' }).focus());
       await released();
       expect(sent).toHaveBeenCalledExactlyOnceWith(custom('https://app.example.com'));
+    });
+
+    it('goes back to the saved row without saving it again, which would lose its protocol', async () => {
+      const { sent, user } = setup();
+      await user.type(input(), 'a');
+      await user.click(screen.getByRole('radio', { name: 'http://localhost:80/' }));
+      await released();
+      expect(screen.getByRole('radio', { name: 'http://localhost:80/' })).toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      expect(sent).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the first discovered URL', PORTS, port80],
+      ['No web UI without one', [], { id: 'none', source: 'none' }],
+    ])('goes to %s when the saved URL is cleared and the dialog closed', async (_, endpoints, fallback) => {
+      const { sent, onClose, user } = setup({ url: SAVED, endpoints });
+      await user.clear(input());
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      await released();
+      expect(sent).toHaveBeenCalledExactlyOnceWith(fallback);
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it.each([['the switch', () => scheme('https')], ['the radio', radio]])('Esc on %s discards the text and keeps the dialog open', async (_, control) => {
+      const { sent, onClose, user } = setup();
+      await user.type(input(), 'app.example.com');
+      act(() => control().focus());
+      await user.keyboard('{Escape}');
+      expect(input()).toHaveValue('');
+      expect(onClose).not.toHaveBeenCalled();
+      await user.keyboard('{Escape}');
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(sent).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['choosing another row', () => fireEvent.click(other())],
+      ['clearing it', () => { fireEvent.change(input(), { target: { value: '' } }); fireEvent.keyDown(input(), { key: 'Enter' }); }],
+    ])('shows the saved URL again when %s fails', (_, change) => {
+      const { update } = setupUnanswered();
+      const saved = { container: { ...defaultProps.container, endpoints: [...PORTS, { ...custom(SAVED), selected: true }] }, selectedEndpointId: 'custom' };
+      update(saved);
+      fireEvent.change(input(), { target: { value: 'new.example.com' } });
+      change();
+      update({ ...saved, saveError: new Error('offline') });
+      expect(radio()).toBeChecked();
+      expect(input()).toHaveValue('saved.example.com/');
     });
 
     it('waits for the mouse to be released, so that nothing moves away from under the click', async () => {
