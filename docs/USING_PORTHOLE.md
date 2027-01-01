@@ -82,7 +82,7 @@ Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, 
 **Tile opens** lists the [discovered URLs](#endpoint-discovery), your custom URL and **No web UI**.
 
 - **A discovered URL** stays chosen while it exists. If it disappears, Porthole picks automatically until it returns.
-- **A published port** can be switched between HTTP and HTTPS once it is selected. The link still follows [`published-host`](#docker-connections), and choosing something else forgets the protocol.
+- **A published port** can be switched between HTTP and HTTPS once it is selected. The link still uses the connection's [published host](#docker-connections), and choosing something else forgets the protocol.
 - **A custom URL** can be any HTTP or HTTPS address without a user name or password. Paste the whole address, or choose the protocol on the switch and type the rest. It is forgotten once you choose something else and close the dialog.
 - **No web UI** turns the tile into a small chip, which shows only when **Show containers without a web UI** is on.
 
@@ -130,6 +130,8 @@ services:
     environment:
       PORTHOLE_VERSIONS_REFRESHINTERVAL: 6h
 ```
+
+With `docker run`, pass each one as `-e NAME=value`. To change one later, remove the container and run it again; `docker restart` keeps the old values.
 
 The sections below list every variable with its default.
 
@@ -230,7 +232,7 @@ If that leaves more than one possibility, clicking the tile opens the container'
 
 ### Published Ports
 
-Each published TCP port becomes `http://<published-host>:<port>/`, or `https://` when the **container port** is 443, using the connection's [`published-host`](#docker-connections). Set it to the address your browser should use, since the default, `127.0.0.1`, works only on the Docker host itself. Porthole never guesses it from the address you opened the dashboard with.
+Each published TCP port becomes `http://<published host>:<port>/`, or `https://` when the **container port** is 443, using the connection's [published host](#docker-connections). Set it to the address your browser should use, since the default, `127.0.0.1`, works only on the Docker host itself. Porthole never guesses it from the address you opened the dashboard with.
 
 The container port decides, because the host port is often remapped. With `docker.example.com` as the published host:
 
@@ -271,7 +273,7 @@ When a URL can't be worked out from the labels, set a custom one in the containe
 
 Porthole compares each container's image with its registry and shows a badge when there is an update. Checks run in the background for every container, including stopped and hidden ones, and never delay the dashboard.
 
-- **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, Porthole checks every container once per `refresh-interval`. **Settings → Check versions now** checks everything at once.
+- **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, Porthole checks every container once per `PORTHOLE_VERSIONS_REFRESHINTERVAL`. **Settings → Check versions now** checks everything at once.
 - **Failures:** a failed check keeps the last known result and is tried again at the next interval. Porthole logs a warning naming the image and the reason, such as `Could not read tags of docker.io/library/nginx: Registry responded 429`, unless the registry says that the tag or repository doesn't exist.
 - **Restarts:** results are kept in memory, so a restart checks everything again.
 
