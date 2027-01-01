@@ -205,8 +205,16 @@ describe('ContainerSettings', () => {
 
     expect(screen.getByText('Update available')).toBeInTheDocument();
     expect(box('Running')).toHaveTextContent('17.2');
-    expect(box('Latest')).toHaveTextContent('17.12-alpine');
+    expect(box('New minor')).toHaveTextContent('17.12-alpine');
     expect(box('New major')).toHaveTextContent('19.0-alpine');
+    expect(screen.queryByText('Latest')).not.toBeInTheDocument();
+  });
+
+  it('calls a newer version the latest when there is no new major version', () => {
+    renderUpdates(MINOR);
+
+    expect(box('Latest')).toHaveTextContent('17.12-alpine');
+    expect(screen.queryByText('New minor')).not.toBeInTheDocument();
   });
 
   it('says that the only update is a new major version', () => {
@@ -242,7 +250,7 @@ describe('ContainerSettings', () => {
     renderUpdates(MINOR, { ...MAJOR, variantChanged: true });
 
     expect(box('New major')).toHaveTextContent('This tag changes more than the version');
-    expect(box('Latest')).not.toHaveTextContent('This tag changes more than the version');
+    expect(box('New minor')).not.toHaveTextContent('This tag changes more than the version');
   });
 
   it.each([
@@ -293,7 +301,7 @@ describe('ContainerSettings', () => {
       renderChoice('minor', MINOR, MAJOR);
       expect(screen.getByText('Update available')).toBeInTheDocument();
       expect(card()).toHaveClass('image-card--update');
-      expect(box('Latest')).toHaveClass('version-box--latest');
+      expect(box('New minor')).toHaveClass('version-box--latest');
       expect(box('New major')).not.toHaveClass('version-box--latest');
     });
 
@@ -308,8 +316,8 @@ describe('ContainerSettings', () => {
       renderChoice('none', MINOR, MAJOR);
       expect(screen.getByText('Update available')).toHaveClass('image-status--quiet');
       expect(card()).not.toHaveClass('image-card--update');
-      expect(box('Latest')).toHaveTextContent('17.12-alpine');
-      expect(box('Latest')).not.toHaveClass('version-box--latest');
+      expect(box('New minor')).toHaveTextContent('17.12-alpine');
+      expect(box('New minor')).not.toHaveClass('version-box--latest');
       expect(box('New major')).toHaveTextContent('19.0-alpine');
       expect(box('New major')).not.toHaveClass('version-box--latest');
     });

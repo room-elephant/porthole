@@ -237,17 +237,23 @@ const CHANGED_IMAGE_NOTES = {
     REBUILT: 'Same version, rebuilt image',
     CHANGED: 'The image behind this tag was updated',
 };
-const VERSION_LABELS = { NEWER_VERSION: 'Latest', NEW_MAJOR_VERSION: 'New major' };
+const VERSION_KINDS = ['NEWER_VERSION', 'NEW_MAJOR_VERSION'];
+
+/** A newer version is the latest one only when there is no new major version too. */
+const versionLabel = (update, newVersions) => {
+    if (update.kind === 'NEW_MAJOR_VERSION') return 'New major';
+    return newVersions.length > 1 ? 'New minor' : 'Latest';
+};
 
 const unavailable = version => `${version} is available, but no tag like yours has it`;
 
 /** The tag to change to. One that doesn't name the version, such as latest, says less than the version does. */
 const versionText = ({ tag, version }) => tag?.includes(version) ? tag : version;
 
-function NewVersion({ update, highlighted }) {
+function NewVersion({ update, label, highlighted }) {
     return (
         <div className={`version-box ${highlighted ? 'version-box--latest' : ''}`}>
-            <span className="version-label">{VERSION_LABELS[update.kind]}</span>
+            <span className="version-label">{label}</span>
             <span className="version-value">{versionText(update)}</span>
             {update.tag === null && <span className="version-note">No tag like yours has this version</span>}
             {update.newestVersion && <span className="version-note">{unavailable(update.newestVersion)}</span>}
@@ -327,7 +333,7 @@ function ImageCard({ container }) {
     const { version } = container;
     const updates = version?.updates ?? [];
     const highlighted = shownUpdates(container);
-    const newVersions = updates.filter(update => update.kind in VERSION_LABELS);
+    const newVersions = updates.filter(update => VERSION_KINDS.includes(update.kind));
     const changedImage = updates.find(update => update.kind in CHANGED_IMAGE_NOTES);
 
     return (
@@ -346,7 +352,10 @@ function ImageCard({ container }) {
                         <>
                             <ArrowRight size={18} className="version-arrow" aria-hidden="true" />
                             <div className="version-list">
-                                {newVersions.map(update => <NewVersion key={update.kind} update={update} highlighted={highlighted.includes(update)} />)}
+                                {newVersions.map(update => (
+                                    <NewVersion key={update.kind} update={update} label={versionLabel(update, newVersions)}
+                                        highlighted={highlighted.includes(update)} />
+                                ))}
                             </div>
                         </>
                     )}
