@@ -114,8 +114,6 @@ describe('ContainerSettings', () => {
     render(<ContainerSettings {...defaultProps} />);
 
     expect(within(badgeChoices()).getAllByRole('button').map(button => button.textContent)).toEqual(['All', 'No majors', 'None']);
-    expect(badgeChoices()).toHaveAccessibleDescription(
-      'No majors leaves out new major versions. Every update is still listed here.');
   });
 
   it.each([['all', 'All'], ['minor', 'No majors'], ['none', 'None']])('marks the saved choice %s', (updateBadge, label) => {
@@ -518,25 +516,49 @@ describe('ContainerSettings', () => {
     });
   });
 
+  it.each([
+    ['up to date', createVersion('17.2')],
+    ['an update', createVersion('17.2', { version: '17.12', tag: '17.12-alpine' })],
+    ['only a new major version', createVersion('17.2', { kind: 'NEW_MAJOR_VERSION', version: '19.0', tag: '19.0-alpine' })],
+    ['no check yet', null],
+  ])('ends the image card with the badge choice for %s', (_, version) => {
+    renderVersion(version);
+    expect(document.querySelector('.image-card').lastElementChild).toContainElement(badgeChoices());
+    expect(badgeChoices()).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText(/Every update is still listed/)).not.toBeInTheDocument();
+  });
+
   describe('hiding', () => {
-    const toggle = () => screen.getByRole('checkbox', { name: 'Hide from dashboard' });
+    const hide = () => screen.getByRole('button', { name: 'Hide from dashboard' });
     const hiding = overrides => ({ setHidden: vi.fn(), isSaving: false, saveError: null, refreshError: null, ...overrides });
 
-    it.each([[true, false], [false, true]])('with hidden %s asks for %s', (hidden, asked) => {
+    it('hides with a quiet button that says where to find the container', () => {
       const actions = hiding();
-      render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, hidden }} hiding={actions} />);
-      expect(toggle().checked).toBe(hidden);
-      expect(toggle()).toHaveAccessibleDescription('Bring it back from Settings → Hidden containers.');
-      fireEvent.click(toggle());
-      expect(actions.setHidden).toHaveBeenCalledExactlyOnceWith(asked);
+      render(<ContainerSettings {...defaultProps} hiding={actions} />);
+      expect(hide()).toHaveAttribute('title', 'Bring it back from Settings → Hidden containers');
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      fireEvent.click(hide());
+      expect(actions.setHidden).toHaveBeenCalledExactlyOnceWith(true);
     });
 
-    it('is busy but keeps focus while saving', () => {
+    it('shows a hidden container again', () => {
+      const actions = hiding();
+      render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, hidden: true }} hiding={actions} />);
+      const show = screen.getByRole('button', { name: 'Show on dashboard' });
+      expect(show).not.toHaveAttribute('title');
+      fireEvent.click(show);
+      expect(actions.setHidden).toHaveBeenCalledExactlyOnceWith(false);
+    });
+
+    it('is busy but keeps focus while saving, ignoring clicks', () => {
+      const actions = hiding({ isSaving: true });
       const { rerender } = render(<ContainerSettings {...defaultProps} />);
-      toggle().focus();
-      rerender(<ContainerSettings {...defaultProps} hiding={hiding({ isSaving: true })} />);
-      expect(toggle()).toHaveAttribute('aria-busy', 'true');
-      expect(toggle()).toHaveFocus();
+      hide().focus();
+      rerender(<ContainerSettings {...defaultProps} hiding={actions} />);
+      expect(hide()).toHaveAttribute('aria-busy', 'true');
+      expect(hide()).toHaveFocus();
+      fireEvent.click(hide());
+      expect(actions.setHidden).not.toHaveBeenCalled();
     });
 
     it('explains a failed save and a failed refresh', () => {

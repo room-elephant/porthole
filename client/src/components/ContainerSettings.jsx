@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Pencil } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Pencil } from 'lucide-react';
 import Modal from './Modal';
 import ContainerIcon from './ContainerIcon';
 import IconPicker from './IconPicker';
@@ -103,7 +103,7 @@ function ImageStatus({ container, highlighted }) {
     );
 }
 
-function ImageCard({ container }) {
+function ImageCard({ container, updateBadge }) {
     const { version, image } = container;
     const updates = version?.updates ?? [];
     const running = versionText({ tag: imageTag(image), version: version?.currentVersion });
@@ -137,26 +137,24 @@ function ImageCard({ container }) {
                 {changedImage && <ChangedImage update={changedImage} />}
                 {updates.length > 0 && <ReleaseNotes updates={updates} />}
             </div>
+            <UpdateBadgePicker current={container.updateBadge} updateBadge={updateBadge} />
         </div>
     );
 }
 
-/** A switch saved on the server. `saving` is the state of its save. */
-function SavedToggle({ label, help, checked, onChange, saving, className = '' }) {
-    const id = useId();
+/** Hides the container, or shows a hidden one again. `hiding` changes it and is the state of its save. */
+function HideButton({ hidden, hiding }) {
+    const Icon = hidden ? Eye : EyeOff;
     return (
         <>
-            <div className={`update-toggle ${className}`.trim()}>
-                <span className="update-toggle-text">
-                    <label htmlFor={id} className="update-toggle-label">{label}</label>
-                    <span id={`${id}-help`} className="endpoint-helper">{help}</span>
-                </span>
-                {/* Not disabled while saving, which would drop its focus; a second change is ignored until then. */}
-                <input id={id} type="checkbox" checked={checked} aria-describedby={`${id}-help`} aria-busy={saving.isSaving}
-                    onChange={event => onChange(event.target.checked)} />
-                <span className="toggle-slider" aria-hidden="true"></span>
-            </div>
-            <SaveErrors saving={saving} />
+            {/* Not disabled while saving, which would drop its focus. */}
+            <button type="button" className="hide-button" aria-busy={hiding.isSaving}
+                title={hidden ? undefined : 'Bring it back from Settings → Hidden containers'}
+                onClick={() => { if (!hiding.isSaving) hiding.setHidden(!hidden); }}>
+                <Icon size={16} aria-hidden="true" />
+                {hidden ? 'Show on dashboard' : 'Hide from dashboard'}
+            </button>
+            <SaveErrors saving={hiding} />
         </>
     );
 }
@@ -264,14 +262,12 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
 
             <div className="settings-section">
                 <h3 className="settings-heading">Image</h3>
-                <ImageCard container={container} />
-                <UpdateBadgePicker current={container.updateBadge} updateBadge={updateBadge} />
+                <ImageCard container={container} updateBadge={updateBadge} />
             </div>
             <div className="settings-divider" />
 
             <div className="settings-section">
-                <SavedToggle className="update-toggle--section" label="Hide from dashboard" help="Bring it back from Settings → Hidden containers."
-                    checked={container.hidden} onChange={hiding.setHidden} saving={hiding} />
+                <HideButton hidden={container.hidden} hiding={hiding} />
             </div>
         </Modal>
     );
