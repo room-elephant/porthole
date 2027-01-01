@@ -813,7 +813,7 @@ describe('ContainerSettings', () => {
       const row = screen.getByRole('status');
       expect(row).toHaveTextContent('Running');
       expect(row).toHaveTextContent('Healthy');
-      expect(row).toHaveTextContent('Up 3 days');
+      expect(row).toHaveTextContent('up 3 days');
     });
 
     it('shows a note for paused containers outside the status row', () => {

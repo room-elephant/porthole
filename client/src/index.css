@@ -2298,6 +2298,13 @@ input:checked + .toggle-slider::before {
 .editable-title-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .editable-title-input[aria-invalid="true"] { box-shadow: 0 0 0 1px var(--bad); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.status-line { display: block; margin-top: 2px; color: var(--text-2); font-size: 13px; line-height: 20px; }
+.status-line-dot { display: inline-block; margin-right: 6px; width: 8px; height: 8px; border-radius: 50%; }
+.status-line-title { font-weight: 600; }
+.status-line--warn .status-line-title { color: var(--warn-text); }
+.status-line--bad .status-line-title { color: var(--bad-text); }
+.status-line code { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.status-line-note { margin: 2px 0 0; color: var(--text-muted); font-size: 13px; }
 .copy-button { flex: 0 0 auto; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); cursor: pointer; }
 .copy-button:hover { background: var(--handle); color: var(--text); }
 .copy-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }

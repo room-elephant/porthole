@@ -26,23 +26,33 @@ const NOTES = {
   offline: "Porthole can't reach this host, so the tile won't open until it's back.",
 };
 
+const EXIT_READINGS = {
+  0: 'Exited cleanly.',
+  137: 'Killed, often because it ran out of memory.',
+  143: 'Stopped by a signal, as docker stop does.',
+};
+const exitNote = code => `${EXIT_READINGS[code] ?? 'The app exited with an error; its logs say why.'} The tile won't open until it's started.`;
+
+/** Docker starts some times with a capital, as in "Up About a minute"; here they follow other words. */
+const lowerFirst = text => `${text[0].toLowerCase()}${text.slice(1)}`;
+
+/** What settings say about a container's state. `exitCode` is null unless it ran and stopped. */
 export const statusDetail = (container, status) => {
   const kind = status.kind;
   const raw = container.status ?? '';
+  const up = ['ok', 'update', 'starting'].includes(kind) ? raw.match(/^Up (.+?)(?: \(.*\))?$/)?.[1] : null;
+  const [, code, ago] = (kind === 'stopped' && raw.match(/^Exited \((\d+)\) (.+)$/)) || [];
+  const exitCode = code ? Number(code) : null;
   let time = null;
-  if (kind === 'ok' || kind === 'update' || kind === 'starting') {
-    const m = raw.match(/^Up (.+?)(?: \(.*\))?$/)?.[1];
-    // Docker writes "Up About a minute".
-    time = m ? `Up ${m[0].toLowerCase()}${m.slice(1)}` : null;
-  } else if (kind === 'stopped') {
-    time = raw.match(/^Exited \(\d+\) (.+)$/)?.[1] ?? null;
-  }
+  if (up) time = `up ${lowerFirst(up)}`;
+  else if (ago) time = lowerFirst(ago);
   return {
     tone: TONE[kind] ?? 'off',
     title: TITLE[kind],
     health: (kind === 'ok' || kind === 'update') && getHealthStatus(raw) === 'healthy' ? 'Healthy' : null,
     time,
-    note: NOTES[kind] ?? null,
+    exitCode,
+    note: exitCode === null ? NOTES[kind] ?? null : exitNote(exitCode),
   };
 };
 
