@@ -14,6 +14,7 @@ import tools.jackson.databind.*;
 
 @NullMarked
 public final class DistributionClient {
+    private static final String MANIFESTS = "manifests";
     private static final Set<String> INDEX_TYPES = Set.of(
             "application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json");
     private static final Set<String> IMAGE_TYPES = Set.of(
@@ -83,8 +84,8 @@ public final class DistributionClient {
             ImageReference image, String digest, @Nullable String os, @Nullable String architecture) {
         return RegistryRequests.read(image.registry() + "/" + image.repository() + " image " + digest, () -> {
             JsonNode manifest = readManifestBody(image, digest);
-            if (manifest.path("manifests").isArray()) {
-                List<String> entries = platformEntries(manifest.path("manifests"), os, architecture);
+            if (manifest.path(MANIFESTS).isArray()) {
+                List<String> entries = platformEntries(manifest.path(MANIFESTS), os, architecture);
                 if (entries.isEmpty()) return Optional.empty();
                 manifest = readManifestBody(image, entries.getFirst());
             }
@@ -96,7 +97,7 @@ public final class DistributionClient {
             ImageReference image, String digest, String os, String architecture) {
         return RegistryRequests.read(
                 image.registry() + "/" + image.repository() + " index " + digest,
-                () -> Set.copyOf(platformEntries(readManifestBody(image, digest).path("manifests"), os, architecture)));
+                () -> Set.copyOf(platformEntries(readManifestBody(image, digest).path(MANIFESTS), os, architecture)));
     }
 
     public RegistryLookup<ImageMetadata> readConfig(ImageReference image, String configDigest) {

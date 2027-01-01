@@ -87,6 +87,24 @@ class RegistryManifestTest {
     }
 
     @org.junit.jupiter.api.Test
+    void readsAnImagesMetadataFromDockerHub() {
+        server.expect(requestTo(BASE + "v2/library/nginx/manifests/" + A))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"config\":{\"digest\":\"" + B + "\"}}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE + "v2/library/nginx/blobs/" + B))
+                .andRespond(
+                        withSuccess("{\"config\":{\"Env\":[\"NGINX_VERSION=1.31.0\"]}}", MediaType.APPLICATION_JSON));
+        var image = com.roomelephant.porthole.shared.ImageReference.tryParse("nginx:latest")
+                .orElseThrow();
+        assertEquals(
+                new com.roomelephant.porthole.versions.RegistryLookup.Available<>(
+                        new com.roomelephant.porthole.versions.ImageMetadata(
+                                List.of("NGINX_VERSION=1.31.0"), java.util.Map.of())),
+                service.readImage(image, A, "linux", "arm64"));
+        server.verify();
+    }
+
+    @org.junit.jupiter.api.Test
     void missingLocalManifestDoesNotProveAChange() {
         server.expect(requestTo(BASE + "v2/library/nginx/manifests/latest"))
                 .andRespond(withSuccess("", MediaType.parseMediaType("application/vnd.oci.image.index.v1+json"))
