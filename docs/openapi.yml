@@ -700,9 +700,9 @@ components:
           type:
           - string
           - "null"
-          description: "A higher version, within the major version or above it like\
-            \ this update, that has no tag like the container's; null when there is\
-            \ none"
+          description: "A higher version, or the release of this pre-release, within\
+            \ the major version or above it like this update, that has no tag like\
+            \ the container's; null when there is none"
         releases:
           description: Where the image's GitHub repository describes the update; null
             when its repository isn't known

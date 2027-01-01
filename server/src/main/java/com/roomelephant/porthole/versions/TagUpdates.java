@@ -23,7 +23,7 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
     /**
      * @param tag the tag to change to, or null when no tag like the pinned one has this version
      * @param variantChanged whether the tag changes more than the version, as from pg17 to pg18
-     * @param newestVersion a higher version that has no tag like the pinned one
+     * @param newestVersion a higher version, or the release of this one, that has no tag like the pinned one
      */
     public record Found(
             String version,
@@ -39,7 +39,7 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
         List<TagShape> higher = catalogue.tags().stream()
                 .map(TagShape::tryParse)
                 .flatMap(Optional::stream)
-                .filter(tag -> tag.isNumberedLike(pinned) && isHigher(tag.version(), pinned, running))
+                .filter(tag -> tag.isNumberedLike(pinned) && isNewer(tag, pinned, running))
                 .filter(tag -> !confirms || released.contains(tag.version().major()))
                 .toList();
         return new TagUpdates(
@@ -59,7 +59,7 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
     private static @Nullable Found newest(TagShape pinned, List<TagShape> higher, Predicate<TagShape> slot) {
         Optional<TagShape> best = higher.stream()
                 .filter(slot)
-                .filter(tag -> tag.isVariantOf(pinned))
+                .filter(tag -> tag.isVariantOf(pinned) || tag.isReleaseOf(pinned))
                 .max(TagShape.closestTo(pinned));
         Optional<TagShape> plain = pinned.isPlain()
                 ? Optional.empty()
@@ -70,7 +70,8 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
         if (best.isEmpty())
             return plain.map(tag -> new Found(tag.number(), null, false, null)).orElse(null);
         TagShape tag = best.get();
-        String newest = plain.filter(other -> other.version().compareTo(tag.version()) > 0)
+        int lowest = tag.precedesRelease() ? 0 : 1;
+        String newest = plain.filter(other -> other.version().compareTo(tag.version()) >= lowest)
                 .map(TagShape::number)
                 .orElse(null);
         return new Found(tag.number(), tag.tag(), tag.changesVariantOf(pinned), newest);
@@ -139,11 +140,24 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
                         .noneMatch(found -> version.refines(found) || found.compareTo(version) >= 0);
     }
 
+    /** A release is newer than a pre-release with the same numbers. */
+    private static boolean isNewer(TagShape tag, TagShape pinned, @Nullable String running) {
+        NumericVersion installed = installed(pinned, running);
+        int comparison = tag.version().compareTo(installed);
+        if (comparison != 0) return comparison > 0;
+        // Only an image that says more than its moving tag shows that the release isn't an older one.
+        boolean known = !pinned.isMovingPreRelease() || !installed.equals(pinned.version());
+        return known && tag.isReleaseOf(pinned);
+    }
+
     private static boolean isHigher(NumericVersion version, TagShape pinned, @Nullable String running) {
-        return version.compareTo(pinned.version()) > 0
-                && NumericVersion.leading(running)
-                        .filter(installed -> installed.refines(pinned.version()))
-                        .filter(installed -> version.compareTo(installed) <= 0)
-                        .isEmpty();
+        return version.compareTo(installed(pinned, running)) > 0;
+    }
+
+    /** The version that runs, as precisely as it is known. */
+    private static NumericVersion installed(TagShape pinned, @Nullable String running) {
+        return NumericVersion.leading(running)
+                .filter(version -> version.refines(pinned.version()))
+                .orElse(pinned.version());
     }
 }
