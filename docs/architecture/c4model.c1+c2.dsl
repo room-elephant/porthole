@@ -39,7 +39,7 @@ workspace "Porthole" "A Docker dashboard that finds running containers and the p
                 !include c4model.c3.dsl
             }
             data = container "Data directory" "state.json with every saved entry, and the uploaded icon files" "Local filesystem, PORTHOLE_DATA_DIR" "Database"
-            config = container "Configuration" "Docker connections, registry settings and the icon CDN" "application.yml" "Database"
+            config = container "Configuration" "Docker connections, registry settings and the icon CDN" "Environment variables, over the defaults in the JAR" "Database"
         }
 
         # C1
@@ -62,7 +62,7 @@ workspace "Porthole" "A Docker dashboard that finds running containers and the p
         server -> ghcr "Reads tags and manifests" "HTTPS, registry v2 API"
         server -> github "Looks for release pages" "HTTPS"
         server -> data "Reads and writes entries and icons" "Filesystem"
-        server -> config "Reads at startup" "Filesystem"
+        server -> config "Reads at startup" "Process environment"
 
         # C3, the server's components to what is outside the server
         browser -> dashboard "Reads the dashboard, writes entries, follows /api/events" "HTTP / JSON and SSE"

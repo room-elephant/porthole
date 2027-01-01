@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.*;
 
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class FleetConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withInitializer(new ConfigDataApplicationContextInitializer())
             .withUserConfiguration(FleetConfiguration.class)
             .withPropertyValues(
                     "porthole.docker.connections[0].id=walker",

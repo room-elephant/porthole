@@ -17,7 +17,7 @@ Porthole is one application: a Spring Boot server that also serves the React cli
 .
 ├── client/     # React frontend
 ├── server/     # Spring Boot backend
-├── docker/     # Images, entrypoint and default configuration
+├── docker/     # Images and entrypoint
 ├── lab/        # Fake Docker hosts to run a branch against (`make lab`)
 └── docs/       # Documentation; architecture/ holds the diagrams and their sources
 ```
@@ -325,6 +325,8 @@ See the [server README](../server/README.md#native-image-hints) for how to recor
 ## Docker Runtime Design
 
 The production image, `docker/Dockerfile`, wraps a native binary built beforehand. It is based on `debian:bookworm-slim` because the binary is linked against glibc, which Alpine doesn't have. Its `HEALTHCHECK` calls `/actuator/health/liveness`, which reports only on Porthole, so an unreachable Docker host never makes the container unhealthy.
+
+Porthole's defaults are in the JAR's `application.yml`, [with one exception](../server/README.md#configuration-defaults), and users change them with environment variables. Spring Boot also reads a file mounted at `/app/config/application.yml`, but the user docs leave that out on purpose: a copied file keeps old defaults after an upgrade.
 
 ### Permissions & Security
 

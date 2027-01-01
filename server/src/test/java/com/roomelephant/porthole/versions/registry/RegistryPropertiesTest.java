@@ -14,7 +14,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.io.FileSystemResource;
 
 class RegistryPropertiesTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -43,11 +42,10 @@ class RegistryPropertiesTest {
 
     // A tag list kept for as long as the interval could still be in use at the next round, which would then miss a new
     // release.
-    @ParameterizedTest
-    @ValueSource(strings = {"src/main/resources/application.yml", "../docker/templates/application.yml"})
-    void aTagListIsReusedForMuchLessThanTheDefaultRefreshInterval(String file) throws java.io.IOException {
+    @Test
+    void aTagListIsReusedForMuchLessThanTheDefaultRefreshInterval() throws java.io.IOException {
         var defaults = new YamlPropertySourceLoader()
-                .load("defaults", new FileSystemResource(file))
+                .load("defaults", new ClassPathResource("application.yml"))
                 .getFirst();
         var ttl = DurationStyle.detectAndParse(String.valueOf(defaults.getProperty("porthole.registry.cache.ttl")));
         var interval = DurationStyle.detectAndParse(

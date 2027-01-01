@@ -82,7 +82,7 @@ Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, 
 **Tile opens** lists the [discovered URLs](#endpoint-discovery), your custom URL and **No web UI**.
 
 - **A discovered URL** stays chosen while it exists. If it disappears, Porthole picks automatically until it returns.
-- **A published port** can be switched between HTTP and HTTPS once it is selected. The link still follows [`published-host`](#docker-connections), and choosing something else forgets the protocol.
+- **A published port** can be switched between HTTP and HTTPS once it is selected. The link still uses the connection's [published host](#docker-connections), and choosing something else forgets the protocol.
 - **A custom URL** can be any HTTP or HTTPS address without a user name or password. Paste the whole address, or choose the protocol on the switch and type the rest. It is forgotten once you choose something else and close the dialog.
 - **No web UI** turns the tile into a small chip, which shows only when **Show containers without a web UI** is on.
 
@@ -122,75 +122,67 @@ The [OpenAPI specification](openapi.yml) describes every endpoint.
 
 ## How to Configure Porthole
 
-Everything has a default, so Porthole starts with nothing but the Docker socket mounted. Change settings with environment variables or with a YAML file, then restart Porthole; it reads its configuration only at startup.
+Everything has a default, so Porthole starts with nothing but the Docker socket mounted. Change settings with environment variables, for example in `compose.yml`, then recreate the container with `docker compose up -d`. Porthole reads them only at startup.
 
-**Environment variables** use the property name in upper case, with dots turned into underscores and hyphens removed: `porthole.registry.cache.version-max-size` becomes `PORTHOLE_REGISTRY_CACHE_VERSIONMAXSIZE`. They win over YAML.
-
-**The YAML file** is `/app/config/application.yml` inside the container. It holds any `porthole.*` property on this page, except `porthole.data.dir`: the image sets `PORTHOLE_DATA_DIR`, which wins, so change that variable instead. The one in the image only repeats the defaults for version checks, the registry and the icon CDN.
-
-Mount your own over it:
-
-```bash
-docker run -d -p 9753:9753 \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -v porthole-data:/app/data \
-  -v $(pwd)/application.yml:/app/config/application.yml \
-  --name porthole \
-  ghcr.io/room-elephant/porthole:latest
+```yaml
+services:
+  porthole:
+    environment:
+      PORTHOLE_VERSIONS_REFRESHINTERVAL: 6h
 ```
 
-Settings live under `porthole.docker`, `porthole.data`, `porthole.versions`, `porthole.registry`, `porthole.github`, `porthole.dashboard` and `porthole.self-container-id`.
+With `docker run`, pass each one as `-e NAME=value`. To change one later, remove the container and run it again; `docker restart` keeps the old values.
+
+The sections below list every variable with its default.
 
 ## Docker Connections
 
-Porthole reads every entry in `porthole.docker.connections` and shows their containers together. The default is one connection named `Local` on `unix:///var/run/docker.sock`.
+Porthole shows the containers of all its Docker connections together. The default is one connection named `Local` on `unix:///var/run/docker.sock`. Number your connections from 0:
 
 ```yaml
-porthole:
-  docker:
-    connections:
-      - id: walter
-        name: Walter
-        host: unix:///var/run/docker.sock
-        published-host: docker.example.com
-      - id: mike
-        name: Mike
-        host: tcp://docker2.example.com:2375
-        published-host: docker2.example.com
+services:
+  porthole:
+    environment:
+      PORTHOLE_DOCKER_CONNECTIONS_0_ID: walter
+      PORTHOLE_DOCKER_CONNECTIONS_0_NAME: Walter
+      PORTHOLE_DOCKER_CONNECTIONS_0_HOST: unix:///var/run/docker.sock
+      PORTHOLE_DOCKER_CONNECTIONS_0_PUBLISHEDHOST: docker.example.com
+      PORTHOLE_DOCKER_CONNECTIONS_1_ID: mike
+      PORTHOLE_DOCKER_CONNECTIONS_1_NAME: Mike
+      PORTHOLE_DOCKER_CONNECTIONS_1_HOST: tcp://docker2.example.com:2375
+      PORTHOLE_DOCKER_CONNECTIONS_1_PUBLISHEDHOST: docker2.example.com
 ```
 
-The same as environment variables, with one index per connection:
+| Variable | Description |
+| --- | --- |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_ID` | Required and unique. Lowercase letters, digits, `_` and `-`, starting with a letter or digit. |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_NAME` | Required. The name shown on the dashboard. |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_HOST` | Required. `unix:///path/to/socket` or `tcp://hostname:port`. |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_PUBLISHEDHOST` | Hostname or IP for [published-port links](#published-ports), without scheme, port or path. Default `127.0.0.1`. |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_CONNECTIONTIMEOUT` | Default `5s`. |
+| `PORTHOLE_DOCKER_CONNECTIONS_0_RESPONSETIMEOUT` | Default `60s`. |
 
-| Variable | Property | Description |
-| --- | --- | --- |
-| `PORTHOLE_DOCKER_CONNECTIONS_0_ID` | `id` | Required and unique. Lowercase letters, digits, `_` and `-`, starting with a letter or digit. |
-| `PORTHOLE_DOCKER_CONNECTIONS_0_NAME` | `name` | Required. The name shown on the dashboard. |
-| `PORTHOLE_DOCKER_CONNECTIONS_0_HOST` | `host` | Required. `unix:///path/to/socket` or `tcp://hostname:port`. |
-| `PORTHOLE_DOCKER_CONNECTIONS_0_PUBLISHEDHOST` | `published-host` | Hostname or IP for [published-port links](#published-ports), without scheme, port or path. Default `127.0.0.1`. |
-| `PORTHOLE_DOCKER_CONNECTIONS_0_CONNECTIONTIMEOUT` | `connection-timeout` | Default `5s`. |
-| `PORTHOLE_DOCKER_CONNECTIONS_0_RESPONSETIMEOUT` | `response-timeout` | Default `60s`. |
-
-- **Your list replaces the default one.** Give every connection its `id`, `name` and `host`, even to change only the published host. An empty list, an invalid entry or an unknown YAML property under `porthole.docker` stops Porthole from starting. A misspelled variable for an optional setting is ignored, so check its name if the setting has no effect.
-- **Keep IDs stable.** Saved container settings belong to the source ID and the container name. Changing the `name` is safe; changing the `id` starts with no settings.
+- **Your list replaces the default one.** Give every connection its ID, name and host, even to change only the published host. An invalid connection stops Porthole from starting. A misspelled variable for an optional setting is ignored, so check its name if the setting has no effect.
+- **Keep IDs stable.** Saved container settings belong to the source ID and the container name. Changing the name is safe; changing the ID starts with no settings.
 - **Remote hosts must already be reachable** from the Porthole container, through a TCP address or a mounted socket. Porthole doesn't open SSH connections (`ssh://` isn't supported) and has no TLS or credential settings, so expose a remote Docker API only on a trusted network, for example through a socket proxy.
 - **Sockets need permissions.** The image gives its user access to `/var/run/docker.sock`. For a socket mounted anywhere else, arrange access for UID `65532` yourself.
 
 ### Source Monitoring
 
-Porthole watches every source in the background and answers from memory, so a slow or unreachable host never delays the page or stops Porthole from starting. It lists each source every `poll-interval`, and again within about half a second when Docker reports a container starting, stopping or changing. Hosts that block Docker's event stream, as some socket proxies do, are still listed every `poll-interval`.
+Porthole watches every source in the background and answers from memory, so a slow or unreachable host never delays the page or stops Porthole from starting. It lists each source every `PORTHOLE_DOCKER_POLLINTERVAL`, and again within about half a second when Docker reports a container starting, stopping or changing. Hosts that block Docker's event stream, as some socket proxies do, are still listed every `PORTHOLE_DOCKER_POLLINTERVAL`.
 
-When a listing fails, the source becomes `DOWN` or `ERROR` and Porthole keeps retrying. Its last known containers stay on the dashboard until `snapshot-retention` has passed since the last successful listing. A listing that takes longer than the connection and response timeouts together fails with "Docker request timed out".
+When a listing fails, the source becomes `DOWN` or `ERROR` and Porthole keeps retrying. Its last known containers stay on the dashboard until `PORTHOLE_DOCKER_SNAPSHOTRETENTION` has passed since the last successful listing. A listing that takes longer than the connection and response timeouts together fails with "Docker request timed out".
 
-| Property | Environment variable | Default |
-| --- | --- | --- |
-| `porthole.docker.poll-interval` | `PORTHOLE_DOCKER_POLLINTERVAL` | `30s` |
-| `porthole.docker.snapshot-retention` | `PORTHOLE_DOCKER_SNAPSHOTRETENTION` | `24h` |
+| Variable | Default |
+| --- | --- |
+| `PORTHOLE_DOCKER_POLLINTERVAL` | `30s` |
+| `PORTHOLE_DOCKER_SNAPSHOTRETENTION` | `24h` |
 
 To watch your Docker hosts from an uptime tool, use `GET /api/sources`. It always answers 200, with each source's `id`, `name`, `status`, `error` and `lastSuccessAt`. Porthole's health endpoints (`/actuator/health`, and `/actuator/health/liveness` for the image's `HEALTHCHECK`) report only on Porthole itself.
 
 ### Porthole's Own Container
 
-Porthole recognizes the container it runs in, gives it Porthole's logo, and lets you hide it with **Show Porthole itself**. It finds its container ID at startup, and logs it, from the first of these that has one: `porthole.self-container-id`, `/proc/self/mountinfo`, `/proc/self/cgroup`, or a `HOSTNAME` of 12 to 64 lowercase hex characters.
+Porthole recognizes the container it runs in, gives it Porthole's logo, and lets you hide it with **Show Porthole itself**. It finds its container ID at startup, and logs it, from the first of these that has one: `PORTHOLE_SELFCONTAINERID`, `/proc/self/mountinfo`, `/proc/self/cgroup`, or a `HOSTNAME` of 12 to 64 lowercase hex characters.
 
 Set `PORTHOLE_SELFCONTAINERID` only if that fails, typically because Compose sets `hostname:` and `/proc` doesn't show the ID. Use the full 64-character ID if Porthole reaches its own Docker host over `tcp://`: a shorter one matches only on `unix://` connections.
 
@@ -240,7 +232,7 @@ If that leaves more than one possibility, clicking the tile opens the container'
 
 ### Published Ports
 
-Each published TCP port becomes `http://<published-host>:<port>/`, or `https://` when the **container port** is 443, using the connection's [`published-host`](#docker-connections). Set it to the address your browser should use, since the default, `127.0.0.1`, works only on the Docker host itself. Porthole never guesses it from the address you opened the dashboard with.
+Each published TCP port becomes `http://<published host>:<port>/`, or `https://` when the **container port** is 443, using the connection's [published host](#docker-connections). Set it to the address your browser should use, since the default, `127.0.0.1`, works only on the Docker host itself. Porthole never guesses it from the address you opened the dashboard with.
 
 The container port decides, because the host port is often remapped. With `docker.example.com` as the published host:
 
@@ -281,7 +273,7 @@ When a URL can't be worked out from the labels, set a custom one in the containe
 
 Porthole compares each container's image with its registry and shows a badge when there is an update. Checks run in the background for every container, including stopped and hidden ones, and never delay the dashboard.
 
-- **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, Porthole checks every container once per `refresh-interval`. **Settings → Check versions now** checks everything at once.
+- **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, Porthole checks every container once per `PORTHOLE_VERSIONS_REFRESHINTERVAL`. **Settings → Check versions now** checks everything at once.
 - **Failures:** a failed check keeps the last known result and is tried again at the next interval. Porthole logs a warning naming the image and the reason, such as `Could not read tags of docker.io/library/nginx: Registry responded 429`, unless the registry says that the tag or repository doesn't exist.
 - **Restarts:** results are kept in memory, so a restart checks everything again.
 

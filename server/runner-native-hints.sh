@@ -17,7 +17,7 @@ BRANCH=$(git symbolic-ref --quiet --short HEAD) || die "Check out a branch first
 
 # Everything that shapes the recording.
 CHANGES=$(git status --porcelain --untracked-files=all -- \
-    server docker/Dockerfile.jvm docker/entrypoint.sh docker/templates docker/Makefile Makefile .dockerignore \
+    server docker/Dockerfile.jvm docker/entrypoint.sh docker/Makefile Makefile .dockerignore \
     ".github/workflows/$WORKFLOW")
 [[ -z "$CHANGES" ]] || die "The runner only sees what's on GitHub. First commit and push these changes:
 $CHANGES"
