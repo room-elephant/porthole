@@ -80,6 +80,17 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Host › Stack' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('applies and saves the theme chosen in the settings', () => {
+    renderWithQuery(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    expect(localStorage.getItem('porthole_theme')).toBe('"light"');
+    fireEvent.click(screen.getByRole('button', { name: 'System' }));
+    expect(document.documentElement).not.toHaveAttribute('data-theme');
+  });
+
   it('groups by stack when the setting is stored', () => {
     localStorage.setItem('porthole_groupBy', '"stack"');
     query({ sources: [walker, mike], containers: [

@@ -277,7 +277,7 @@ At DEBUG, `DashboardChanges` logs each revision with its cause, for example `Das
 
 **External** exists only in the client: it isn't in `sources`, and it appears when there is at least one link. Its filter value `_external` can't clash with a source ID, which can't start with `_`.
 
-**Browser storage** holds only layout preferences: the grouping and the three **Show…** toggles, under the `porthole_` keys in `constants.js`. The one exception is `porthole_sessionReload` in `sessionStorage`, which stops an expired login from reloading the page more than once.
+**Browser storage** holds only display preferences: the theme, the grouping and the two **Show…** toggles, under the `porthole_` keys in `constants.js`. The one exception is `porthole_sessionReload` in `sessionStorage`, which stops an expired login from reloading the page more than once.
 
 **Expired logins.** Behind a proxy that requires a login, an expired session answers background requests with a redirect to the login page, which they can't follow. When the stream or an API call fails, `utils/session.js` checks `/api/dashboard` for a redirect and, if it finds one, reloads the page once so that the proxy can log the user in again. A hidden tab reloads when it is next shown.
 

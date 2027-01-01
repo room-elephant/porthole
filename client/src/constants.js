@@ -2,9 +2,12 @@ export const STORAGE_KEYS = {
   SHOW_ALL: 'porthole_showAll',
   SHOW_STOPPED: 'porthole_showStopped',
   GROUP_BY: 'porthole_groupBy',
+  THEME: 'porthole_theme',
 };
 
 export const GROUP_BY = { HOST_STACK: 'host-stack', HOST: 'host', STACK: 'stack' };
+
+export const THEME = { SYSTEM: 'system', LIGHT: 'light', DARK: 'dark' };
 
 export const API = {
   DASHBOARD: '/api/dashboard',

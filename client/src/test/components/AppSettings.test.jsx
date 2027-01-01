@@ -89,7 +89,7 @@ describe('AppSettings', () => {
   it('has one Dashboard section for the layout and what it shows', () => {
     renderWithQuery(<AppSettings {...defaultProps} hiddenContainers={[createMockContainer({ name: 'db', hidden: true })]} />);
     const section = screen.getByRole('heading', { name: 'Dashboard' }).closest('section');
-    const order = ['Group by', 'Show stopped containers', 'Dashed, after running ones.', 'Show containers without a web UI', 'As chips under their group.', 'Hidden containers'];
+    const order = ['Theme', 'Group by', 'Show stopped containers', 'Dashed, after running ones.', 'Show containers without a web UI', 'As chips under their group.', 'Hidden containers'];
     const places = order.map(text => section.textContent.indexOf(text));
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));
@@ -150,6 +150,18 @@ describe('AppSettings', () => {
     it('keeps the unknown connection row when there are no sources', () => {
       renderWithQuery(<AppSettings {...defaultProps} sources={[]} />);
       expect(screen.getByText('Connections: Unknown')).toBeInTheDocument();
+    });
+  });
+
+  describe('Theme', () => {
+    it('chooses between the system, light and dark', () => {
+      const onThemeChange = vi.fn();
+      renderWithQuery(<AppSettings {...defaultProps} theme="system" onThemeChange={onThemeChange} />);
+      const buttons = within(screen.getByRole('group', { name: 'Theme' })).getAllByRole('button');
+      expect(buttons.map(button => button.textContent)).toEqual(['System', 'Light', 'Dark']);
+      expect(buttons.map(button => button.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+      buttons.forEach(button => fireEvent.click(button));
+      expect(onThemeChange.mock.calls).toEqual([['system'], ['light'], ['dark']]);
     });
   });
 
