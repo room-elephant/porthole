@@ -199,7 +199,7 @@ class GhcrRegistryTest {
     }
 
     @org.junit.jupiter.api.Test
-    void readsAPlatformsImagesFromGhcr() {
+    void readsAnIndexFromGhcr() {
         String index = "sha256:" + "c".repeat(64), child = "sha256:" + "d".repeat(64);
         auth("token", "ghcr-token");
         server.expect(requestTo("https://ghcr.io/v2/acme/app/manifests/" + index))
@@ -210,8 +210,11 @@ class GhcrRegistryTest {
                                 + "\",\"platform\":{\"os\":\"linux\",\"architecture\":\"arm64\"}}]}",
                         MediaType.APPLICATION_JSON));
         assertEquals(
-                new com.roomelephant.porthole.versions.RegistryLookup.Available<>(java.util.Set.of(child)),
-                service.readPlatformImages(ref(IMAGE), index, "linux", "arm64"));
+                new com.roomelephant.porthole.versions.RegistryLookup.Available<>(
+                        com.roomelephant.porthole.versions.ManifestContents.index(
+                                List.of(new com.roomelephant.porthole.versions.ManifestContents.PlatformImage(
+                                        child, "linux", "arm64", null)))),
+                service.readContents(ref(IMAGE), index));
         server.verify();
     }
 

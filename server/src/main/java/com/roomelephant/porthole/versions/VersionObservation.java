@@ -38,6 +38,21 @@ public record VersionObservation(
         return !id.isBlank() && id.equals(imageId) && Objects.equals(reference, image);
     }
 
+    /** Only the image of another platform changed behind the tag. */
+    VersionObservation withSamePlatformImage() {
+        return new VersionObservation(
+                image,
+                imageId,
+                currentVersion,
+                installedDigests,
+                catalogue,
+                manifests == null ? null : manifests.withSamePlatformImage(),
+                declaredVersion,
+                replacement,
+                latest,
+                releases);
+    }
+
     VersionObservation withReplacement(ImageMetadata metadata) {
         return new VersionObservation(
                 image,

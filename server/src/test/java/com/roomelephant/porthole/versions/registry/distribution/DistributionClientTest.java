@@ -10,8 +10,6 @@ import java.net.URI;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -133,60 +131,37 @@ class DistributionClientTest {
     }
 
     private RegistryLookup<ImageMetadata> readImage() {
-        return switch (client.readConfigDigest(IMAGE, DIGEST, "linux", "arm64")) {
-            case RegistryLookup.Available<Optional<String>>(Optional<String> config) ->
-                client.readConfig(IMAGE, config.orElseThrow());
+        return switch (client.readContents(IMAGE, DIGEST)) {
+            case RegistryLookup.Available<ManifestContents>(ManifestContents found) ->
+                client.readConfig(IMAGE, found.config());
             default -> new RegistryLookup.Unavailable<>("no config digest");
         };
     }
 
     @Test
-    void readsTheConfigOfTheMatchingPlatform() {
+    void readsEveryImageOfAnIndex() {
         auth();
         manifest(
                 DIGEST,
                 index(
-                        entry("sha256:" + "e".repeat(64), "linux", "amd64"),
                         entry(CHILD, "linux", "arm64"),
-                        entry("sha256:" + "f".repeat(64), "unknown", "unknown")));
-        manifest(CHILD, MANIFEST);
-        blob().andRespond(withSuccess(IMAGE_CONFIG, MediaType.APPLICATION_OCTET_STREAM));
-        assertEquals(METADATA, readImage());
-        server.verify();
-    }
-
-    // 32-bit ARM has several, such as v6 and v7. Build records have an unknown platform.
-    @Test
-    void readsEveryImageOfAPlatform() {
-        String variant = "sha256:" + "b".repeat(64);
-        auth();
-        manifest(
-                DIGEST,
-                index(
-                        entry("sha256:" + "e".repeat(64), "linux", "amd64"),
-                        entry(CHILD, "linux", "arm"),
-                        entry(variant, "linux", "arm"),
-                        entry("sha256:" + "f".repeat(64), "unknown", "unknown")));
+                        "{\"digest\":\"" + CONFIG
+                                + "\",\"platform\":{\"os\":\"linux\",\"architecture\":\"arm\",\"variant\":\"v7\"}}",
+                        "{\"digest\":\"" + DIGEST + "\"}"));
         assertEquals(
-                new RegistryLookup.Available<>(Set.of(CHILD, variant)),
-                client.readPlatformImages(IMAGE, DIGEST, "linux", "arm"));
+                new RegistryLookup.Available<>(ManifestContents.index(List.of(
+                        new ManifestContents.PlatformImage(CHILD, "linux", "arm64", null),
+                        new ManifestContents.PlatformImage(CONFIG, "linux", "arm", "v7"),
+                        new ManifestContents.PlatformImage(DIGEST, "", "", null)))),
+                client.readContents(IMAGE, DIGEST));
         server.verify();
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"{\"manifests\":[]}", "{\"config\":{}}"})
-    void aManifestWithoutThePlatformNamesNoImages(String body) {
-        auth();
-        manifest(DIGEST, body);
-        assertEquals(
-                new RegistryLookup.Available<>(Set.of()), client.readPlatformImages(IMAGE, DIGEST, "linux", "arm64"));
     }
 
     @Test
     void anInvalidImageDigestInAnIndexIsUnavailable() {
         auth();
         manifest(DIGEST, index(entry("../../secret", "linux", "arm64")));
-        assertInstanceOf(RegistryLookup.Unavailable.class, client.readPlatformImages(IMAGE, DIGEST, "linux", "arm64"));
+        assertInstanceOf(RegistryLookup.Unavailable.class, client.readContents(IMAGE, DIGEST));
     }
 
     @Test
@@ -195,16 +170,6 @@ class DistributionClientTest {
         manifest(DIGEST, MANIFEST);
         blob().andRespond(withSuccess(IMAGE_CONFIG, MediaType.APPLICATION_OCTET_STREAM));
         assertEquals(METADATA, readImage());
-        server.verify();
-    }
-
-    @Test
-    void anIndexWithoutTheInstalledPlatformHasNoConfig() {
-        auth();
-        manifest(DIGEST, index(entry(CHILD, "linux", "amd64"), "{\"digest\":\"" + CHILD + "\"}"));
-        assertEquals(
-                new RegistryLookup.Available<>(Optional.empty()),
-                client.readConfigDigest(IMAGE, DIGEST, "linux", "arm64"));
         server.verify();
     }
 

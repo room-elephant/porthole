@@ -14,7 +14,6 @@ import tools.jackson.databind.*;
 
 @NullMarked
 public final class DistributionClient {
-    private static final String MANIFESTS = "manifests";
     private static final Set<String> INDEX_TYPES = Set.of(
             "application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json");
     private static final Set<String> IMAGE_TYPES = Set.of(
@@ -79,25 +78,15 @@ public final class DistributionClient {
         });
     }
 
-    /** Finds the image config, through the index entry of the given platform when the digest names an index. */
-    public RegistryLookup<Optional<String>> readConfigDigest(
-            ImageReference image, String digest, @Nullable String os, @Nullable String architecture) {
-        return RegistryRequests.read(image.registry() + "/" + image.repository() + " image " + digest, () -> {
+    public RegistryLookup<ManifestContents> readContents(ImageReference image, String digest) {
+        return RegistryRequests.read(image.registry() + "/" + image.repository() + " manifest " + digest, () -> {
             JsonNode manifest = readManifestBody(image, digest);
-            if (manifest.path(MANIFESTS).isArray()) {
-                List<String> entries = platformEntries(manifest.path(MANIFESTS), os, architecture);
-                if (entries.isEmpty()) return Optional.empty();
-                manifest = readManifestBody(image, entries.getFirst());
-            }
-            return Optional.of(requireDigest(manifest.path("config").path("digest")));
+            JsonNode entries = manifest.path("manifests");
+            return entries.isArray()
+                    ? ManifestContents.index(platformImages(entries))
+                    : ManifestContents.image(
+                            requireDigest(manifest.path("config").path("digest")));
         });
-    }
-
-    public RegistryLookup<Set<String>> readPlatformImages(
-            ImageReference image, String digest, String os, String architecture) {
-        return RegistryRequests.read(
-                image.registry() + "/" + image.repository() + " index " + digest,
-                () -> Set.copyOf(platformEntries(readManifestBody(image, digest).path(MANIFESTS), os, architecture)));
     }
 
     public RegistryLookup<ImageMetadata> readConfig(ImageReference image, String configDigest) {
@@ -118,15 +107,19 @@ public final class DistributionClient {
                         .body(byte[].class)));
     }
 
-    private static List<String> platformEntries(JsonNode entries, @Nullable String os, @Nullable String architecture) {
-        List<String> digests = new ArrayList<>();
+    private static List<ManifestContents.PlatformImage> platformImages(JsonNode entries) {
+        List<ManifestContents.PlatformImage> images = new ArrayList<>();
         for (JsonNode entry : entries) {
             JsonNode platform = entry.path("platform");
-            if (platform.path("os").asString("").equals(os)
-                    && platform.path("architecture").asString("").equals(architecture))
-                digests.add(requireDigest(entry.path("digest")));
+            images.add(new ManifestContents.PlatformImage(
+                    requireDigest(entry.path("digest")),
+                    platform.path("os").asString(""),
+                    platform.path("architecture").asString(""),
+                    platform.path("variant").isString()
+                            ? platform.path("variant").asString()
+                            : null));
         }
-        return digests;
+        return images;
     }
 
     private static String requireDigest(JsonNode value) {

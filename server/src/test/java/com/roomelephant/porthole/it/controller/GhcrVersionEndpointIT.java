@@ -11,6 +11,8 @@ import com.roomelephant.porthole.versions.VersionInfo;
 import com.roomelephant.porthole.versions.VersionInfos;
 import com.roomelephant.porthole.versions.VersionUpdate;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -113,14 +115,17 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
 
     @Test
     void aRebuildForAnotherPlatformIsNoUpdate() {
+        fixture.start();
         auth();
         wireMockClient()
                 .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100"))
                         .willReturn(okJson("{\"tags\":[\"" + TAG + "\"]}")));
         manifest(TAG, DIFFERENT, INDEX);
         manifest(digest, digest, INDEX);
-        index(digest, "1");
-        index(DIFFERENT, "2");
+        Optional<String> running = runningImage();
+        // Without the exact image, the old index has to say what was there before.
+        if (running.isEmpty()) index(digest, "a".repeat(64), "1");
+        index(DIFFERENT, running.orElse("a".repeat(64)), "2");
 
         VersionInfo version = fetchVersion(fixture);
 
@@ -128,13 +133,39 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         assertThat(version.checked()).isTrue();
     }
 
+    /**
+     * The digest, without its algorithm, of the image that Docker says the container runs, if it does. Asked as Porthole does, without an API version: Testcontainers uses an older one, which leaves it out.
+     */
+    private Optional<String> runningImage() {
+        var config = com.github.dockerjava.core.DefaultDockerClientConfig.createDefaultConfigBuilder()
+                .withDockerHost(org.testcontainers.DockerClientFactory.instance()
+                        .getTransportConfig()
+                        .getDockerHost()
+                        .toString())
+                .build();
+        var http = new com.github.dockerjava.zerodep.ZerodepDockerHttpClient.Builder()
+                .dockerHost(config.getDockerHost())
+                .build();
+        try (var client = com.github.dockerjava.core.DockerClientImpl.getInstance(config, http)) {
+            return client.inspectContainerCmd(fixture.getContainerId())
+                                    .exec()
+                                    .getRawValues()
+                                    .get("ImageManifestDescriptor")
+                            instanceof Map<?, ?> image
+                    ? Optional.of(image.get("digest").toString().split(":")[1])
+                    : Optional.empty();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     /** An index with the same images for the usual hosts, and another one for s390x. */
-    private void index(String reference, String other) {
+    private void index(String reference, String running, String other) {
         String entry = "{\"digest\":\"sha256:%s\",\"platform\":{\"os\":\"linux\",\"architecture\":\"%s\"}}";
         String entries = String.join(
                 ",",
-                entry.formatted("a".repeat(64), "amd64"),
-                entry.formatted("b".repeat(64), "arm64"),
+                entry.formatted(running, "amd64"),
+                entry.formatted(running, "arm64"),
                 entry.formatted(other.repeat(64), "s390x"));
         wireMockClient()
                 .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/manifests/" + reference))

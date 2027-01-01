@@ -623,68 +623,131 @@ class VersionObservationTest {
         assertFalse(VersionInfos.only(info).releases().exact());
     }
 
-    /** The tag of nginx:1.0 moved from index A to index B, whose images for the host's platform are given. */
-    private void movedIndex(RegistryLookup<Set<String>> before, RegistryLookup<Set<String>> after) {
+    private static final String CONFIG = "sha256:" + "c".repeat(64);
+
+    /**
+     * The tag of nginx:1.0 moved from index A to index B.
+     *
+     * @param running the exact image that runs, when Docker names it
+     */
+    private void movedIndex(@Nullable String running, String imageId, ManifestContents before, ManifestContents after) {
+        when(docker.inspectContainer(KEY))
+                .thenReturn(new ContainerInspection("nginx:1.0", imageId, List.of(), Map.of(), running));
+        host("arm64", null, imageId);
         when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("1.0"))));
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true));
-        when(registry.readPlatformImages(IMAGE, A, "linux", "arm64")).thenReturn(before);
-        when(registry.readPlatformImages(IMAGE, B, "linux", "arm64")).thenReturn(after);
+        when(registry.readContents(IMAGE, A)).thenReturn(new RegistryLookup.Available<>(before));
+        when(registry.readContents(IMAGE, B)).thenReturn(new RegistryLookup.Available<>(after));
     }
 
-    private static RegistryLookup<Set<String>> images(String... digests) {
-        return new RegistryLookup.Available<>(Set.of(digests));
+    private void host(@Nullable String architecture, @Nullable String variant, String imageId) {
+        when(docker.inspectImage("local", imageId))
+                .thenReturn(new ImageInspection(
+                        List.of("nginx@" + A), "linux", architecture, List.of(), Map.of(), variant));
+    }
+
+    /** Images written as digest:architecture or digest:architecture/variant. */
+    private static ManifestContents images(String... images) {
+        return ManifestContents.index(Arrays.stream(images)
+                .map(image -> image.split("[:/]"))
+                .map(parts -> new ManifestContents.PlatformImage(
+                        parts[0], "linux", parts[1], parts.length > 2 ? parts[2] : null))
+                .toList());
+    }
+
+    private List<UpdateKind> kinds() {
+        return service.resolve(KEY, null).toVersionInfo().updates().stream()
+                .map(VersionUpdate::kind)
+                .toList();
     }
 
     @Test
     void aRebuildForAnotherPlatformIsNoUpdate() {
-        movedIndex(images("one", "two"), images("two", "one"));
+        movedIndex(null, CONFIG, images("one:arm64", "two:amd64"), images("three:amd64", "one:arm64"));
 
         assertEquals(VersionInfos.upToDate("1.0"), service.resolve(KEY, null).toVersionInfo());
         verify(registry, never()).readImage(any(), any(), any(), any());
     }
 
-    static List<List<RegistryLookup<Set<String>>>> platformsThatMayHaveChanged() {
-        return List.of(
-                List.of(images("one"), images("two")),
-                // One of several variants, which may be the host's.
-                List.of(images("one", "two"), images("one", "three")),
-                List.of(images("one"), images("one", "two")),
-                List.of(images(), images()),
-                List.of(images("one"), new RegistryLookup.Unavailable<>("offline")),
-                List.of(new RegistryLookup.Missing<>(), images("one")),
-                List.of(new RegistryLookup.Unavailable<>("offline"), new RegistryLookup.Unavailable<>("offline")));
+    @Test
+    void theExactImageOfTheContainerDecides() {
+        // An amd64 container on an arm64 host, whose own image stayed the same.
+        movedIndex("amd", A, images("arm:arm64", "amd:amd64"), images("arm:arm64", "amd2:amd64"));
+        assertEquals(List.of(UpdateKind.CHANGED), kinds());
+
+        movedIndex("amd", A, images("arm:arm64", "amd:amd64"), images("arm2:arm64", "amd:amd64"));
+        assertEquals(List.of(), kinds());
+        verify(registry, never()).readContents(IMAGE, A);
+    }
+
+    // With containerd, the image is the whole index, and its platform may not be the container's.
+    @Test
+    void anImageOfSeveralPlatformsIsNotCompared() {
+        movedIndex(null, A, images("one:arm64", "two:amd64"), images("one:arm64", "three:amd64"));
+        assertEquals(List.of(UpdateKind.CHANGED), kinds());
     }
 
     @ParameterizedTest
-    @MethodSource("platformsThatMayHaveChanged")
-    void anIndexThatMayHaveChangedForTheHostIsAnUpdate(List<RegistryLookup<Set<String>>> lookups) {
-        movedIndex(lookups.getFirst(), lookups.getLast());
+    @CsvSource({
+        // the host's variant, whether v6 or v7 changed, whether that is an update
+        "v7, v6, false",
+        "v7, v7, true",
+        ", v6, true",
+        ", v7, true"
+    })
+    void onlyTheHostsVariantCountsWhenDockerNamesIt(@Nullable String variant, String changed, boolean update) {
+        movedIndex(null, CONFIG, images("six:arm/v6", "seven:arm/v7"), images("six:arm/v6", "seven:arm/v7"));
+        host("arm", variant, CONFIG);
+        ManifestContents after =
+                changed.equals("v6") ? images("new:arm/v6", "seven:arm/v7") : images("six:arm/v6", "new:arm/v7");
+        when(registry.readContents(IMAGE, B)).thenReturn(new RegistryLookup.Available<>(after));
 
-        assertEquals(
-                UpdateKind.CHANGED,
-                VersionInfos.only(service.resolve(KEY, null).toVersionInfo()).kind());
+        assertEquals(update ? List.of(UpdateKind.CHANGED) : List.of(), kinds());
+    }
+
+    static List<List<ManifestContents>> contentsThatMayHaveChanged() {
+        return List.of(
+                List.of(images("one:arm64"), images("two:arm64")),
+                List.of(images("one:arm64"), images("one:arm64", "two:arm64")),
+                List.of(images("one:amd64"), images("one:amd64")),
+                List.of(ManifestContents.image("one"), ManifestContents.image("one")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("contentsThatMayHaveChanged")
+    void contentsThatMayHaveChangedForTheHostAreAnUpdate(List<ManifestContents> contents) {
+        movedIndex(null, CONFIG, contents.getFirst(), contents.getLast());
+        assertEquals(List.of(UpdateKind.CHANGED), kinds());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void anIndexThatCannotBeReadLeavesTheUpdate(boolean old) {
+        movedIndex(null, CONFIG, images("one:arm64"), images("one:arm64"));
+        when(registry.readContents(IMAGE, old ? A : B)).thenReturn(new RegistryLookup.Unavailable<>("offline"));
+        assertEquals(List.of(UpdateKind.CHANGED), kinds());
     }
 
     @Test
-    void platformsAreNotComparedForAnUnchangedTagOrAnUnknownHost() {
-        when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("1.0"))));
+    void indexesAreReadOnlyWhenTheChangeWouldShow() {
+        movedIndex(null, CONFIG, images("one:arm64"), images("one:arm64"));
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(false));
-        service.resolve(KEY, null);
+        assertEquals(List.of(), kinds());
 
-        when(docker.inspectImage("local", A))
-                .thenReturn(new ImageInspection(List.of("nginx@" + A), null, null, List.of(), Map.of()));
+        // Another tag is the update, whatever happened to this one.
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true));
-        assertEquals(
-                UpdateKind.CHANGED,
-                VersionInfos.only(service.resolve(KEY, null).toVersionInfo()).kind());
+        when(registry.readManifests(ImageReference.tryParse("nginx:1.1").orElseThrow(), List.of(A)))
+                .thenReturn(unavailable());
+        when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("1.1"))));
+        assertEquals(List.of(UpdateKind.NEWER_VERSION), kinds());
 
-        verify(registry, never()).readPlatformImages(any(), any(), any(), any());
+        verify(registry, never()).readContents(any(), any());
     }
 
     // A failed check keeps the last answer, which was that nothing changed for the host.
     @Test
     void aFailedCheckDoesNotBringBackAnotherPlatformsRebuild() {
-        movedIndex(images("one"), images("one"));
+        movedIndex(null, CONFIG, images("one:arm64"), images("one:arm64"));
         VersionObservation first = service.resolve(KEY, null);
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(unavailable());
 

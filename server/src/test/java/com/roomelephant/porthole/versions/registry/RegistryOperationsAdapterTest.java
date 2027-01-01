@@ -7,7 +7,6 @@ import com.roomelephant.porthole.versions.*;
 import java.time.Duration;
 import java.util.*;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class RegistryOperationsAdapterTest {
@@ -118,41 +117,54 @@ class RegistryOperationsAdapterTest {
         assertEquals(4, hub.manifests);
     }
 
+    private static ManifestContents index(String arm64, String amd64) {
+        return ManifestContents.index(List.of(
+                new ManifestContents.PlatformImage(amd64, "linux", "amd64", null),
+                new ManifestContents.PlatformImage(arm64, "linux", "arm64", null)));
+    }
+
+    private static final String CHILD = "sha256:" + "c".repeat(64), OTHER = "sha256:" + "d".repeat(64);
+
     @Test
-    void anImageIsReadOncePerDigestAndPlatform() {
+    void anImageIsReadThroughItsIndexOncePerDigest() {
         var hub = new Provider("docker.io", List.of());
+        hub.contents.put(B, new RegistryLookup.Available<>(index(CHILD, OTHER)));
         var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE, clock::get);
-        adapter.readImage(ref("nginx"), B, "linux", "arm64");
+        // The comparison of indexes and the description of the image share one download.
+        adapter.readContents(ref("nginx"), B);
+        assertEquals(hub.image, adapter.readImage(ref("nginx"), B, "linux", "arm64"));
+        assertEquals(List.of(B, CHILD), hub.reads);
         clock.addAndGet(Duration.ofDays(30).toNanos());
         adapter.invalidateCache();
         assertEquals(hub.image, adapter.readImage(ref("nginx:1.25"), B, "linux", "arm64"));
-        assertEquals(1, hub.images);
+        assertEquals(List.of(B, CHILD), hub.reads);
         adapter.readImage(ref("nginx"), B, "linux", "amd64");
-        adapter.readImage(ref("nginx"), A, "linux", "arm64");
-        assertEquals(3, hub.images);
+        assertEquals(List.of(B, CHILD, OTHER), hub.reads);
+        assertEquals(1, hub.configs);
     }
 
     @Test
     void aFailedImageReadIsSharedForAMinuteUnlessInvalidated() {
         var hub = new Provider("docker.io", List.of());
-        hub.configDigest = new RegistryLookup.Unavailable<>("offline");
+        hub.contents.put(B, new RegistryLookup.Unavailable<>("offline"));
         var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE, clock::get);
-        adapter.readImage(ref("nginx"), B, "linux", "arm64");
+        assertInstanceOf(RegistryLookup.Unavailable.class, adapter.readImage(ref("nginx"), B, "linux", "arm64"));
         clock.addAndGet(Duration.ofSeconds(59).toNanos());
         adapter.readImage(ref("nginx"), B, "linux", "arm64");
-        assertEquals(1, hub.images);
+        assertEquals(1, hub.reads.size());
         clock.addAndGet(Duration.ofSeconds(2).toNanos());
         adapter.readImage(ref("nginx"), B, "linux", "arm64");
-        assertEquals(2, hub.images);
+        assertEquals(2, hub.reads.size());
         adapter.invalidateCache();
         adapter.readImage(ref("nginx"), B, "linux", "arm64");
-        assertEquals(3, hub.images);
-        assertInstanceOf(
-                RegistryLookup.Unsupported.class, adapter.readImage(ref("quay.io/acme/app"), B, "linux", "arm64"));
+        assertEquals(3, hub.reads.size());
+        var elsewhere = ref("quay.io/acme/app");
+        assertInstanceOf(RegistryLookup.Unsupported.class, adapter.readImage(elsewhere, B, "linux", "arm64"));
+        assertInstanceOf(RegistryLookup.Unsupported.class, adapter.readContents(elsewhere, B));
     }
 
     @Test
-    void aFailingConfigReadDoesNotRepeatTheManifestReads() {
+    void aFailingStepDoesNotRepeatTheOnesBefore() {
         var hub = new Provider("docker.io", List.of());
         var read = hub.image;
         hub.image = new RegistryLookup.Unavailable<>("offline");
@@ -161,51 +173,32 @@ class RegistryOperationsAdapterTest {
         clock.addAndGet(Duration.ofHours(1).toNanos());
         hub.image = read;
         assertEquals(read, adapter.readImage(ref("nginx"), B, "linux", "arm64"));
-        assertEquals(1, hub.images);
+        assertEquals(List.of(B), hub.reads);
         assertEquals(2, hub.configs);
-    }
-
-    @Test
-    void aPlatformsImagesAreReadOncePerIndex() {
-        var hub = new Provider("docker.io", List.of());
-        var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE, clock::get);
-        assertEquals(hub.platformImages, adapter.readPlatformImages(ref("nginx"), B, "linux", "arm64"));
-        clock.addAndGet(Duration.ofHours(1).toNanos());
-        adapter.invalidateCache();
-        adapter.readPlatformImages(ref("nginx"), B, "linux", "arm64");
-        assertEquals(1, hub.indexes);
-        adapter.readPlatformImages(ref("nginx"), B, "linux", "amd64");
-        adapter.readPlatformImages(ref("nginx"), A, "linux", "arm64");
-        assertEquals(3, hub.indexes);
-        assertInstanceOf(
-                RegistryLookup.Unsupported.class,
-                adapter.readPlatformImages(ref("quay.io/acme/app"), B, "linux", "arm64"));
-    }
-
-    @Test
-    void aFailedReadOfAPlatformsImagesIsTriedAgain() {
-        var hub = new Provider("docker.io", List.of());
-        hub.platformImages = new RegistryLookup.Unavailable<>("offline");
-        var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE, clock::get);
-        adapter.readPlatformImages(ref("nginx"), B, "linux", "arm64");
-        adapter.readPlatformImages(ref("nginx"), B, "linux", "arm64");
-        assertEquals(1, hub.indexes);
-        adapter.invalidateCache();
-        adapter.readPlatformImages(ref("nginx"), B, "linux", "arm64");
-        assertEquals(2, hub.indexes);
     }
 
     @Test
     void anImageWithoutTheInstalledPlatformStatesNothing() {
         var hub = new Provider("docker.io", List.of());
-        hub.configDigest = new RegistryLookup.Available<>(Optional.empty());
+        hub.contents.put(B, new RegistryLookup.Available<>(index(CHILD, OTHER)));
         var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE);
         assertEquals(
                 new RegistryLookup.Available<>(new ImageMetadata(List.of(), Map.of())),
-                adapter.readImage(ref("nginx"), B, "linux", "arm64"));
-        hub.configDigest = new RegistryLookup.Missing<>();
-        assertInstanceOf(RegistryLookup.Missing.class, adapter.readImage(ref("nginx"), A, "linux", "arm64"));
+                adapter.readImage(ref("nginx"), B, "linux", "s390x"));
         assertEquals(0, hub.configs);
+    }
+
+    @Test
+    void anImageThatItsIndexNamesMayNotBeReadable() {
+        var hub = new Provider("docker.io", List.of());
+        hub.contents.put(B, new RegistryLookup.Available<>(index(CHILD, OTHER)));
+        hub.contents.put(CHILD, new RegistryLookup.Missing<>());
+        hub.contents.put(OTHER, new RegistryLookup.Available<>(index(CHILD, OTHER)));
+        hub.contents.put(A, new RegistryLookup.Missing<>());
+        var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE);
+        assertInstanceOf(RegistryLookup.Missing.class, adapter.readImage(ref("nginx"), A, "linux", "arm64"));
+        assertInstanceOf(RegistryLookup.Missing.class, adapter.readImage(ref("nginx"), B, "linux", "arm64"));
+        assertInstanceOf(RegistryLookup.Unavailable.class, adapter.readImage(ref("nginx"), B, "linux", "amd64"));
     }
 
     @Test
@@ -235,11 +228,9 @@ class RegistryOperationsAdapterTest {
         private RegistryLookup<TagCatalogue> result;
         private int catalogues;
         private int manifests;
-        private int images;
         private int configs;
-        private int indexes;
-        private RegistryLookup<Set<String>> platformImages = new RegistryLookup.Available<>(Set.of(A));
-        private RegistryLookup<Optional<String>> configDigest = new RegistryLookup.Available<>(Optional.of(A));
+        private final Map<String, RegistryLookup<ManifestContents>> contents = new java.util.HashMap<>();
+        private final List<String> reads = new java.util.ArrayList<>();
         private RegistryLookup<ImageMetadata> image =
                 new RegistryLookup.Available<>(new ImageMetadata(List.of(), Map.of("version", "2.0")));
         private String remote = B;
@@ -269,17 +260,9 @@ class RegistryOperationsAdapterTest {
         }
 
         @Override
-        public RegistryLookup<Optional<String>> readConfigDigest(
-                ImageReference reference, String digest, @Nullable String os, @Nullable String architecture) {
-            images++;
-            return configDigest;
-        }
-
-        @Override
-        public RegistryLookup<Set<String>> readPlatformImages(
-                ImageReference reference, String digest, String os, String architecture) {
-            indexes++;
-            return platformImages;
+        public RegistryLookup<ManifestContents> readContents(ImageReference reference, String digest) {
+            reads.add(digest);
+            return contents.getOrDefault(digest, new RegistryLookup.Available<>(ManifestContents.image(A)));
         }
 
         @Override

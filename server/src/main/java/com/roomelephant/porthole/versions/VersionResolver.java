@@ -50,9 +50,6 @@ public class VersionResolver {
         if (releases instanceof RegistryLookup.Available<TagCatalogue>(TagCatalogue freshCatalogue)) {
             catalogue = freshCatalogue;
         }
-        if (policy.manifest(matching, manifest) == UpdatePolicy.Evidence.POSITIVE
-                && hasSamePlatformImage(reference.get(), manifest, installed))
-            manifest = manifest.withSamePlatformImage();
         UpdatePolicy.Evidence change = policy.manifest(matching, manifest);
         if (change == UpdatePolicy.Evidence.POSITIVE || change == UpdatePolicy.Evidence.NEGATIVE) {
             conclusive = manifest;
@@ -71,10 +68,13 @@ public class VersionResolver {
                 null,
                 Map.of());
         Optional<String> replacement = observation.undescribedReplacement();
-        if (replacement.isPresent()
-                && registry.readImage(reference.get(), replacement.get(), installed.os(), installed.architecture())
-                        instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata))
-            observation = observation.withReplacement(metadata);
+        if (replacement.isPresent()) {
+            if (isSameForHost(reference.get(), replacement.get(), inspection, installed, matching))
+                observation = observation.withSamePlatformImage();
+            else if (registry.readImage(reference.get(), replacement.get(), installed.os(), installed.architecture())
+                    instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata))
+                observation = observation.withReplacement(metadata);
+        }
         observation = withLatest(observation, reference.get(), matching, installed, previous);
         Map<UpdateKind, ReleaseLink> links = new EnumMap<>(UpdateKind.class);
         for (VersionUpdate update : observation.toVersionInfo().updates()) {
@@ -86,26 +86,31 @@ public class VersionResolver {
     }
 
     /**
-     * Whether the tag's new index holds the same images for the host's platform as the installed one. Docker doesn't say
-     * which variant the host runs, so all of them must be the same.
+     * Whether the index that the tag now names holds the image that the container runs, so that only another platform's
+     * changed. When Docker doesn't name that image, the old index must hold the same ones for the host's platform.
      */
-    private boolean hasSamePlatformImage(
-            ImageReference reference, ManifestEvidence evidence, ImageInspection installed) {
-        String os = installed.os();
-        String architecture = installed.architecture();
-        if (os == null
-                || architecture == null
-                || !(evidence.tagged() instanceof RegistryLookup.Available<ManifestMetadata>(ManifestMetadata tagged))
-                || tagged.kind() != ManifestMetadata.Kind.INDEX) return false;
-        RegistryLookup<Set<String>> current = registry.readPlatformImages(reference, tagged.digest(), os, architecture);
-        if (!(current instanceof RegistryLookup.Available<Set<String>>(Set<String> images)) || images.isEmpty())
-            return false;
-        return evidence.installed().entrySet().stream()
-                .filter(entry -> entry.getValue()
-                                instanceof RegistryLookup.Available<ManifestMetadata>(ManifestMetadata manifest)
-                        && manifest.kind() == ManifestMetadata.Kind.INDEX)
-                .anyMatch(entry ->
-                        current.equals(registry.readPlatformImages(reference, entry.getKey(), os, architecture)));
+    private boolean isSameForHost(
+            ImageReference reference,
+            String replacement,
+            ContainerInspection container,
+            ImageInspection installed,
+            List<String> installedDigests) {
+        if (!(registry.readContents(reference, replacement)
+                instanceof RegistryLookup.Available<ManifestContents>(ManifestContents current))) return false;
+        String running = container.manifestDigest();
+        if (running != null) return current.holds(running);
+        // The image is then the whole index, which may have been pulled for several platforms.
+        if (installedDigests.contains(container.imageId())) return false;
+        Set<ManifestContents.PlatformImage> images = imagesForHost(current, installed);
+        return !images.isEmpty()
+                && installedDigests.stream()
+                        .anyMatch(digest -> registry.readContents(reference, digest)
+                                        instanceof RegistryLookup.Available<ManifestContents>(ManifestContents before)
+                                && images.equals(imagesForHost(before, installed)));
+    }
+
+    private static Set<ManifestContents.PlatformImage> imagesForHost(ManifestContents index, ImageInspection host) {
+        return Set.copyOf(index.imagesFor(host.os(), host.architecture(), host.variant()));
     }
 
     /** Adds what {@code latest} states, when only that can tell whether there is a newer version. */
