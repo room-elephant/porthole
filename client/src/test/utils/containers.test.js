@@ -145,4 +145,43 @@ describe('hidden matches', () => {
   expect(names({hostFilter:'walker'})).toEqual(['web-b']);
   expect(names({hostFilter:'_external'})).toEqual([]);
  });
+ it('orders equal names by configured host, then container name, whatever order Docker lists', () => {
+  const same=[{...make('db','mike'),name:'a'},{...make('db','walker'),name:'b'},{...make('DB','walker'),name:'a'}];
+  const order=list=>hiddenMatches({sources,containers:list,hostFilter:'all',query:'db'}).map(c=>`${c.sourceId}:${c.name}`);
+  expect(order(same)).toEqual(['walker:a','walker:b','mike:a']);
+  expect(order(same.toReversed())).toEqual(['walker:a','walker:b','mike:a']);
+ });
+});
+
+describe('container order', () => {
+ const walker={id:'walker',name:'Walker'},mike={id:'mike',name:'Mike'};
+ const make=(name,extra={})=>({name,displayName:name,project:null,sourceId:'walker',state:'running',...extra});
+ const names=(containers,options={})=>buildSections({sources:[walker,mike],containers,groupBy:'host',...options})
+  .flatMap(s=>s.groups).flatMap(g=>g.containers).map(c=>`${c.sourceId}:${c.name}`);
+
+ it.each(['created','exited','dead','removing'])('puts %s containers after running ones', state => {
+  expect(names([make('a',{state}),make('b')])).toEqual(['walker:b','walker:a']);
+ });
+ it.each(['paused','restarting'])('keeps %s containers among running ones', state => {
+  expect(names([make('b'),make('a',{state})])).toEqual(['walker:a','walker:b']);
+ });
+ it('sorts by display name, ignoring case and with numbers by value', () => {
+  expect(names([make('x',{displayName:'worker-10'}),make('z',{displayName:'Worker-2'}),make('y',{displayName:'alpha'})]))
+   .toEqual(['walker:y','walker:z','walker:x']);
+ });
+ it('orders equal names by configured host, then container name, whatever order Docker lists', () => {
+  const all=[make('b',{displayName:'Plex'}),make('a',{displayName:'plex'}),make('A',{displayName:'plex'}),make('a',{displayName:'Plex',sourceId:'mike'})];
+  const expected=['walker:A','walker:a','walker:b','mike:a'];
+  expect(names(all,{groupBy:'stack'})).toEqual(expected);
+  expect(names(all.toReversed(),{groupBy:'stack'})).toEqual(expected);
+ });
+ it('sorts inside each stack, in every layout', () => {
+  const all=[make('b',{project:'s'}),make('a',{project:'s',state:'exited'}),make('c',{project:'s'})];
+  for(const groupBy of ['host','host-stack','stack'])expect(names(all,{groupBy})).toEqual(['walker:b','walker:c','walker:a']);
+ });
+ it('orders stacks that differ only by case the same way every time', () => {
+  const all=[make('a',{project:'base'}),make('b',{project:'Base'})];
+  for(const containers of [all,all.toReversed()])
+   expect(buildSections({sources:[walker],containers,groupBy:'stack'}).map(s=>s.title)).toEqual(['Base','base']);
+ });
 });

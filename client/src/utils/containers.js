@@ -1,7 +1,8 @@
 import {EXTERNAL,GROUP_BY} from '../constants';
 import {matchesFilter,matchesLinkFilter} from './filter';
 import {sortLinks} from './links';
-import {byDisplayName} from './dashboard';
+import {byDisplayName,isStopped} from './dashboard';
+import {compareNamesExactly} from './names';
 
 const groupBy = (containers, keyOf) => {
  const groups = new Map();
@@ -15,13 +16,18 @@ const groupBy = (containers, keyOf) => {
 export const groupByProject = containers => groupBy(containers, container => container.project || null);
 export const groupBySource = containers => groupBy(containers, container => container.sourceId);
 
-const sortedProjects = projects => [...projects].sort((a, b) => a.localeCompare(b));
+const sortedProjects = projects => [...projects].sort(compareNamesExactly);
 
 /** Standalone (null) first, then stacks by name. */
 const orderedProjects = keys => {
  const unique = new Set(keys);
  const projects = sortedProjects([...unique].filter(project => project !== null));
  return unique.has(null) ? [null, ...projects] : projects;
+};
+
+const runningFirst = sources => {
+ const byName = byDisplayName(sources);
+ return (a, b) => isStopped(a) - isStopped(b) || byName(a, b);
 };
 
 const externalSection = (links, mode) => {
@@ -38,7 +44,7 @@ export const buildSections = ({ sources, containers, links = [], groupBy: mode, 
  const visible = containers.filter(container => {
   const source = sourceById.get(container.sourceId);
   return source && matchesFilter(container, query, source.name);
- });
+ }).sort(runningFirst(visibleSources));
  const showLinks = hostFilter === 'all' || hostFilter === EXTERNAL.ID;
  const visibleLinks = showLinks ? sortLinks(links.filter(link => matchesLinkFilter(link, query))) : [];
  const filtering = query.trim() !== '';
@@ -90,7 +96,7 @@ export const hiddenMatches = ({ sources, containers, hostFilter, query }) => {
  const names = new Map(sources.filter(source => hostFilter === 'all' || source.id === hostFilter).map(source => [source.id, source.name]));
  return containers
   .filter(container => container.hidden && names.has(container.sourceId) && matchesFilter(container, query, names.get(container.sourceId)))
-  .sort(byDisplayName);
+  .sort(byDisplayName(sources));
 };
 
 export const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;

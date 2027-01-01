@@ -18,12 +18,24 @@ describe('sortLinks', () => {
     expect(sortLinks(links).map(link => link.name)).toEqual(['Alpha', 'nas', 'Router']);
     expect(links[0].name).toBe('Router');
   });
+
+  it('sorts numbers by value and keeps the saved order of equal names', () => {
+    const links = [{ id: 1, name: 'nas 10' }, { id: 2, name: 'nas 2' }, { id: 3, name: 'NAS 2' }];
+    expect(sortLinks(links).map(link => link.id)).toEqual([2, 3, 1]);
+  });
 });
 
 describe('stackOptions', () => {
   it('merges container and link stacks, sorted and without duplicates', () => {
     expect(stackOptions([{ project: 'net' }, { project: null }], [{ stack: 'base' }, { stack: 'net' }, { stack: null }]))
       .toEqual(['base', 'net']);
+  });
+
+  it('orders stacks by number, and ones that differ only by case the same way every time', () => {
+    const stacks = ['app-10', 'base', 'app-2', 'Base'];
+    const options = names => stackOptions([], names.map(stack => ({ stack })));
+    expect(options(stacks)).toEqual(['app-2', 'app-10', 'Base', 'base']);
+    expect(options(stacks.toReversed())).toEqual(['app-2', 'app-10', 'Base', 'base']);
   });
 });
 

@@ -1,7 +1,12 @@
+import { compareNames, compareNamesExactly } from './names';
+
 /** The dashboard query's key; every write refreshes it. */
 export const DASHBOARD_KEY = ['dashboard'];
 
 const STOPPED_STATES = new Set(['created', 'exited', 'dead', 'removing']);
+
+/** Paused, restarting and unhealthy containers are not stopped. */
+export const isStopped = (container) => STOPPED_STATES.has(container.state);
 
 /** A container entry in the shape the tiles, chips and settings dialog read. */
 export const toContainerView = (entry) => ({
@@ -51,7 +56,7 @@ export const splitDashboard = (dashboard) => {
 
 /** Why the current settings keep a container off the dashboard, or null. Says nothing about one the user hid. */
 export const notShownReason = (container, { showAll, showStopped, showSelf }) => {
-  if (!showStopped && STOPPED_STATES.has(container.state)) return 'stopped, not shown';
+  if (!showStopped && isStopped(container)) return 'stopped, not shown';
   if (!showAll && !container.hasWebUi) return 'no web UI, not shown';
   if (!showSelf && container.self) return 'Porthole itself, not shown';
   return null;
@@ -60,5 +65,10 @@ export const notShownReason = (container, { showAll, showStopped, showSelf }) =>
 /** The server sends every container; the browser decides which ones to show. */
 export const isShown = (container, settings) => !container.hidden && notShownReason(container, settings) === null;
 
-/** Containers in the order lists of hidden ones use. */
-export const byDisplayName = (a, b) => a.displayName.localeCompare(b.displayName);
+/** Containers by display name. Host order and container name settle ties, so Docker's listing order never shows. */
+export const byDisplayName = (sources) => {
+  const hostOrder = new Map(sources.map((source, index) => [source.id, index]));
+  return (a, b) => compareNames(a.displayName, b.displayName)
+    || hostOrder.get(a.sourceId) - hostOrder.get(b.sourceId)
+    || compareNamesExactly(a.name, b.name);
+};

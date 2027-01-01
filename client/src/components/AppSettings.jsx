@@ -82,7 +82,7 @@ function HiddenContainers({ containers, sources, show, open, onOpenChange, onOpe
             </button>
             {open && (
                 <ul id={listId} className="hidden-list">
-                    {[...containers].sort(byDisplayName).map(container => (
+                    {[...containers].sort(byDisplayName(sources)).map(container => (
                         <HiddenContainerRow key={container.entryId} container={container} sourceName={sourceNames[container.sourceId]}
                             reason={notShownReason(container, show)} onOpenSettings={onOpenSettings} />
                     ))}

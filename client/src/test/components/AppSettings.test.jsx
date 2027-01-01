@@ -298,5 +298,14 @@ describe('AppSettings External row', () => {
       fireEvent.click(screen.getByRole('button', { name: 'watchtower settings' }));
       expect(props.onOpenContainerSettings).toHaveBeenCalledExactlyOnceWith(hidden[0].entryId);
     });
+
+    it('keeps containers with the same name in the same order, whatever order Docker lists', () => {
+      const same = [
+        createMockContainer({ name: 'b-db-1', displayName: 'db', hidden: true }),
+        createMockContainer({ name: 'a-db-1', displayName: 'db', hidden: true }),
+      ];
+      renderWithQuery(<AppSettings {...props} hiddenContainers={same} hiddenOpen />);
+      expect(screen.getAllByRole('button', { name: 'db settings' }).map(button => button.title)).toEqual(['a-db-1', 'b-db-1']);
+    });
   });
 });
