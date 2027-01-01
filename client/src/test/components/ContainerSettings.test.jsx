@@ -356,6 +356,14 @@ describe('ContainerSettings', () => {
       expect(box('Newer version')).not.toHaveClass('version-box--latest');
     });
 
+    it('says that the check is incomplete before naming a version in another variant', () => {
+      const version = { ...createVersion('17.2', OTHER_MAJOR), checked: false };
+      render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, version }} />);
+      expect(screen.getByText('Not fully checked')).toHaveClass('image-status--quiet');
+      expect(screen.queryByText(DIFFERENT)).not.toBeInTheDocument();
+      expect(box('Newer version')).toHaveTextContent('19.4');
+    });
+
     it('lets an update set the title over a version in another variant', () => {
       renderChoice('all', MINOR, OTHER_MAJOR);
       expect(screen.getByText('Update available')).toHaveClass('image-status--update');

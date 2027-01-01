@@ -310,9 +310,9 @@ function ImageStatus({ container, highlighted }) {
         const text = named.every(isMajor) ? 'New major version' : 'Update available';
         return highlighted.length > 0 ? <span className="image-status image-status--update">{text}</span> : quiet(text);
     }
-    if (listed.length > 0 && updates.length === 0) return quiet('Newer version, different variant');
-    // The tags can name a new major version even when another part of the check failed.
+    // The tags can name a newer version even when another part of the check failed.
     if (!version?.checked) return quiet(listed.length > 0 ? 'Not fully checked' : 'Version unknown');
+    if (listed.length > 0 && updates.length === 0) return quiet('Newer version, different variant');
     if (updates.length > 0) return quiet('No updates in your major');
     return (
         <span className="image-status image-status--ok">
