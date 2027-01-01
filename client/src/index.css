@@ -2298,6 +2298,10 @@ input:checked + .toggle-slider::before {
 .editable-title-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .editable-title-input[aria-invalid="true"] { box-shadow: 0 0 0 1px var(--bad); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.copy-button { flex: 0 0 auto; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.copy-button:hover { background: var(--handle); color: var(--text); }
+.copy-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.copy-button--copied, .copy-button--copied:hover { color: var(--ok-text); }
 .icon-updated { display: inline-flex; align-items: center; gap: 6px; color: var(--ok-text); }
 
 /* Link forms */
