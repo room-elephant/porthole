@@ -22,8 +22,11 @@ function emptyMessage(showAll, showStopped) {
 
 const DOCS_URL = 'https://github.com/room-elephant/porthole/blob/main/docs/USING_PORTHOLE.md#docker-connections';
 
-/** `hiddenCount` is how many containers would show here if the user hadn't hidden them. */
-export function EmptyState({ showAll, showStopped, hostName, hiddenCount = 0 }) {
+/**
+ * `hiddenCount` is how many containers would show here if the user hadn't hidden them. Empty hosts leave out the image
+ * when there are several, so that it doesn't repeat.
+ */
+export function EmptyState({ showAll, showStopped, hostName, hiddenCount = 0, showImage = true }) {
   let title = hostName ? `Nothing running on ${hostName} yet` : 'No containers found';
   let message = showAll && showStopped && hostName
     ? 'Start a container and it shows up here automatically, with its Traefik URL or published port.'
@@ -34,7 +37,7 @@ export function EmptyState({ showAll, showStopped, hostName, hiddenCount = 0 }) 
   }
   return (
     <div className="empty-state">
-      <img src={ASSETS.PORTHOLE_FULL} alt="" width="112" height="112" />
+      {showImage && <img src={ASSETS.PORTHOLE_FULL} alt="" width="112" height="112" />}
       <h3>{title}</h3>
       <p>{message}</p>
       <a href={DOCS_URL} target="_blank" rel="noopener">Add more Docker hosts <span aria-hidden="true">↗</span></a>
@@ -52,10 +55,12 @@ export function OfflineBanner({ source }) {
   );
 }
 
+const stackCount = section => section.groups.filter(group => group.key !== null).length;
+
 function HostMeta({ section }) {
   const status = section.source.status;
   if (status === 'UP') {
-    const stacks = section.groups.filter(group => group.key !== null).length;
+    const stacks = stackCount(section);
     return (
       <span className="section-meta">
         {plural(section.containers.length, 'container')}
@@ -67,7 +72,8 @@ function HostMeta({ section }) {
   if (status === 'DOWN' || status === 'ERROR') {
     return (
       <span className="section-meta meta-offline">
-        <span className="meta-dot" aria-hidden="true"></span>Unreachable
+        <span className="meta-dot" aria-hidden="true"></span>
+        <span>Unreachable{section.containers.length === 0 && <span className="meta-retry"> · Retrying automatically</span>}</span>
       </span>
     );
   }
@@ -75,7 +81,7 @@ function HostMeta({ section }) {
 }
 
 function ExternalMeta({ section }) {
-  const stacks = section.groups.filter(group => group.key !== null).length;
+  const stacks = stackCount(section);
   return (
     <span className="section-meta">
       {plural(section.links.length, 'link')}
@@ -98,10 +104,14 @@ function Group({ group, section, sourcesById, onOpenLinkSettings, onOpenContaine
   const headless = group.containers.filter(isHeadless);
   if (group.containers.length === 0 && group.links.length === 0) return null;
 
+  // The subtitle already names the host of a section that has only one.
+  const showHost = section.kind === 'stack' && section.hostNames.length > 1;
+  const showCount = stackCount(section) > 1;
+
   const common = container => ({
     container,
     sourceOnline: sourcesById[container.sourceId]?.status === 'UP',
-    hostTag: section.kind === 'stack' ? sourcesById[container.sourceId]?.name ?? null : null,
+    hostTag: showHost ? sourcesById[container.sourceId]?.name ?? null : null,
     onOpenSettings: onOpenContainerSettings,
   });
 
@@ -110,7 +120,7 @@ function Group({ group, section, sourcesById, onOpenLinkSettings, onOpenContaine
       {group.label && (
         <div className="stack-label">
           <span>{group.label}</span>
-          <span className="stack-count">{group.containers.length + group.links.length}</span>
+          {showCount && <span className="stack-count">{group.containers.length + group.links.length}</span>}
         </div>
       )}
       {withUi.length + group.links.length > 0 && (
@@ -122,7 +132,7 @@ function Group({ group, section, sourcesById, onOpenLinkSettings, onOpenContaine
           ))}
           {group.links.map(link => (
             <span key={link.id} className="card-slot">
-              <LinkTile link={link} hostTag={section.kind === 'stack' ? EXTERNAL.NAME : null} onOpenSettings={onOpenLinkSettings} />
+              <LinkTile link={link} hostTag={showHost ? EXTERNAL.NAME : null} onOpenSettings={onOpenLinkSettings} />
             </span>
           ))}
         </div>
@@ -146,6 +156,8 @@ export default function SourceSection({ section, sourcesById, showAll, showStopp
   const isHost = section.kind === 'host';
   const source = section.source;
   const offline = isHost && (source.status === 'DOWN' || source.status === 'ERROR');
+  // With nothing else to show, the subtitle says it all.
+  const showBanner = offline && section.containers.length > 0;
   const showEmpty = isHost && source.status === 'UP' && section.containers.length === 0;
 
   return (
@@ -156,9 +168,10 @@ export default function SourceSection({ section, sourcesById, showAll, showStopp
         {section.kind === 'external' && <ExternalMeta section={section} />}
         {section.kind === 'stack' && <StackMeta section={section} />}
       </header>
-      {offline && <OfflineBanner source={source} />}
+      {showBanner && <OfflineBanner source={source} />}
       {showEmpty ? (
-        <EmptyState showAll={showAll} showStopped={showStopped} hostName={source?.name ?? section.title} hiddenCount={hiddenCount} />
+        <EmptyState showAll={showAll} showStopped={showStopped} hostName={source?.name ?? section.title} hiddenCount={hiddenCount}
+          showImage={Object.keys(sourcesById).length < 2} />
       ) : (
         section.groups.map(group => (
           <Group

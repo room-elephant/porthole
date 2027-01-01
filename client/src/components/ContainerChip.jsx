@@ -11,13 +11,13 @@ export default function ContainerChip({ container, sourceOnline = true, hostTag 
         <button type="button" className={`chip chip--${status.kind}`} aria-label={label} onClick={() => onOpenSettings(container.entryId)}>
             <span className={`status-dot dot-${status.dot}`} title={title}></span>
             <span className="chip-name">{container.displayName}</span>
-            {hostTag && <span className="chip-suffix">{` · ${hostTag}`}</span>}
             {showUpdate && (
                 <span className="chip-update-badge" title="Update available">
                     <ArrowUp size={8} strokeWidth={4} aria-hidden="true" />
                 </span>
             )}
             {status.label && <span className="chip-suffix">{' · '}<span className={`label-${status.kind}`}>{status.label}</span></span>}
+            {hostTag && <span className="chip-suffix">{` · ${hostTag}`}</span>}
         </button>
     );
 }

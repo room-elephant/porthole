@@ -1865,6 +1865,11 @@ input:checked + .toggle-slider::before {
 
 .meta-offline { color: var(--bad-text); }
 
+.meta-retry {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 .meta-dot {
   width: 8px;
   height: 8px;

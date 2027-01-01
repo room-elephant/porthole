@@ -124,7 +124,9 @@ describe('App', () => {
     query({ sources: [walker, { ...mike, status: 'DOWN', error: 'Docker is not reachable' }], containers: [createMockContainer({ sourceId: 'walker' })] });
     const view = renderWithQuery(<App />);
     expect(screen.getByText('Test Container')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Mike' })).getByRole('alert')).toHaveTextContent("Can't reach Mike");
+    const down = screen.getByRole('region', { name: 'Mike' });
+    expect(down).toHaveTextContent('Unreachable · Retrying automatically');
+    expect(within(down).queryByRole('alert')).not.toBeInTheDocument();
     query({ sources: [walker, mike], containers: [createMockContainer({ sourceId: 'mike', displayName: 'Recovered' })] });
     view.rerender(<App />);
     expect(screen.getByText('Recovered')).toBeInTheDocument();
@@ -137,6 +139,14 @@ describe('App', () => {
     const region = screen.getByRole('region', { name: 'Mike' });
     expect(within(region).getByText('Mike app')).toBeInTheDocument();
     expect(within(region).getByRole('alert')).toHaveTextContent("Can't reach Mike");
+  });
+
+  it('takes one line for a host that went down when its containers are not shown', () => {
+    query({ sources: [walker, { ...mike, status: 'DOWN', error: 'gone' }], containers: [createMockContainer({ id: 'm1', sourceId: 'mike', state: 'exited', status: 'Exited (0) 2 hours ago' })] });
+    renderWithQuery(<App />);
+    const region = screen.getByRole('region', { name: 'Mike' });
+    expect(region).toHaveTextContent('Unreachable · Retrying automatically');
+    expect(within(region).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows connected empty hosts with filter guidance', () => {
