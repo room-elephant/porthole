@@ -93,10 +93,10 @@ To go back to automatic selection, use the API: `PATCH /api/entries/{id}` with `
 **Update badge** says which updates show the badge on the container's tile, in every browser:
 
 - **All**, the default: any update.
-- **Only minor**: every update except a new major version, so rebuilt images and patches count. Choose it for a container that you keep on its major version, such as a database.
+- **No majors**: every update except a new major version, so rebuilt images and patches count. Choose it for a container that you keep on its major version, such as a database.
 - **None**: no badge.
 
-Checks continue whatever you choose. The settings list every update, but highlight only those that show the badge. With **Only minor**, a container whose only update is a new major version is **Up to date**, or **Not fully checked** if part of the check failed.
+Checks continue whatever you choose. The settings list every update, but highlight only those that show the badge. With **No majors**, a container whose only update is a new major version says **No updates in your major**, or **Not fully checked** if part of the check failed.
 
 #### Hiding Containers
 
@@ -285,7 +285,7 @@ Not checked: private images, other registries, images pinned by digest, and imag
 
 ### What Counts as an Update
 
-A container can have two updates: one that keeps your major version, the first number, and one to a higher major version, which may break something or need a migration. The settings show both.
+A container can have two updates: one that keeps your major version, the first number, and one to a higher major version, which may break something or need a migration. The settings show both: the first as **Update**, the second as **New major**.
 
 | Update | Reported when | In the API |
 | --- | --- | --- |
@@ -308,10 +308,10 @@ A version that starts with a year, such as `2026.12.3`, has no major version, so
 | `latest`, `stable-alpine3.20` | (no version, so only the image behind the tag is checked) | |
 
 - **Same variant:** the words around the version must be the same, so `-alpine` stays `-alpine`, and the text before the version must be identical. Numbers after it may differ, as in `pg17` and `pg18`. Of several such tags for one version Porthole picks the one that changes least, so `17-alpine3.20` gets `19-alpine3.23` even if `19-alpine3.25` exists, and the settings say that the tag changes more than the version. Build numbers, such as `-ls377` or the `_10` in `21.0.9_10-jre`, pre-release numbers and commit hashes don't count as a change, and Porthole picks the highest.
-- **Not in your variant:** when a higher version exists only without your variant's text, as `9.0.9` does for `7.0.50-jammy`, the settings name it and say that no tag like yours has it.
+- **Not in your variant:** when a higher version exists only without your variant's text, as `9.0.9` does for `7.0.50-jammy`, the settings show it as a **Newer version** and say that there is no `-jammy` tag for it. That isn't an update, because you have no tag to change to, so it never shows the badge.
 - **Same numbering:** only versions with as many numbers as yours count: `4.0.5` is compared with `4.1.5` but not with `5.14`. Versions that start with a year count only if yours does too.
 - **Whole numbers:** for a tag such as `17`, another whole number counts only if a full version, such as `19.0`, starts with it. Others may be builds or abandoned plans. If no full version starts with yours either, every whole number counts.
-- **New numbering:** when your tag is only a version and another tag names a higher one that is numbered differently, Porthole reads the version that the image behind `latest` states. That is how `jellyfin/jellyfin:10.11.11` gets `12.4`. A pre-release, such as `2.1.0-dev`, doesn't count. If that version has no tag of its own, as in LinuxServer.io's Jellyfin, the settings say that no tag like yours has it; look for its name in the repository's tags or the release notes.
+- **New numbering:** when your tag is only a version and another tag names a higher one that is numbered differently, Porthole reads the version that the image behind `latest` states. That is how `jellyfin/jellyfin:10.11.11` gets `12.4`. A pre-release, such as `2.1.0-dev`, doesn't count. If that version has no tag of its own, as in LinuxServer.io's Jellyfin, the settings say that no tag like yours has it, and it shows no badge; look for its name in the repository's tags or the release notes.
 
 Known limits:
 
@@ -334,7 +334,7 @@ For multi-platform images the digest covers every platform. When only other plat
 When there is an update, the container's settings show where to read what changed, for each version:
 
 - **Release notes for 1.2.0** opens the new version's release on GitHub, if Porthole finds one tagged with that version, such as `1.2.0`, `v1.2.0` or `version/1.2.0`, or with the full version that the new image states in its `org.opencontainers.image.version` label or a variable, such as LinuxServer.io's `4.1.5-r0-ls378`. When the version isn't known, as for some rebuilt images, the link says **Release notes for this update**.
-- **Browse all releases** opens the project's list of releases, whose top entry may not be your update. You get it when none of those tags has a release, or when Porthole can't reach GitHub.
+- **Search all releases** opens the project's list of releases, whose top entry may not be your update. You get it when none of those tags has a release, or when Porthole can't reach GitHub.
 
 The project is the GitHub repository in the image's `org.opencontainers.image.source` label. For popular images without a usable one, such as `nginx` or `redis`, Porthole [knows the repository](../server/src/main/resources/releases.yml), whatever the image's own label says. Otherwise the settings say that no release notes were found. Some images name the repository that packages the app instead of the app's own: LinuxServer.io's releases say what changed in their image. Others inherit the label of the image they are built on, and link to that project. To link somewhere else, or when Porthole doesn't know the project, set the label on the container:
 
