@@ -5,13 +5,15 @@ import ContainerIcon from './ContainerIcon';
 import IconPicker from './IconPicker';
 import EditableTitle from './EditableTitle';
 import ProtocolSwitch from './ProtocolSwitch';
+import CopyButton from './CopyButton';
+import StatusLine from './StatusLine';
 import SaveErrors from './SaveErrors';
 import UpdateBadgePicker from './UpdateBadgePicker';
 import UrlField from './UrlField';
 import UpdatedNotice from './UpdatedNotice';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { imageSearchTerm } from '../utils/icons';
-import { realUpdates, shownUpdates, statusDetail } from '../utils/status';
+import { realUpdates, shownUpdates } from '../utils/status';
 import { EMPTY_URL, splitUrl } from '../utils/urls';
 import { NO_ENDPOINT_ID, endpointTag, groupEndpointsBySource, isValidCustomUrl } from '../utils/endpoints';
 import { imageTag, missingVariantNote, versionText } from '../utils/versions';
@@ -360,23 +362,6 @@ function ImageCard({ container }) {
     );
 }
 
-function StatusSection({ container, status }) {
-    const { tone, title, health, time, note } = statusDetail(container, status);
-
-    return (
-        <section className="settings-section">
-            <h3 className="settings-heading status-heading">Status</h3>
-            <output className={`status-row status-row--${tone}`}>
-                <span className={`status-row-dot dot-${status.dot}`} aria-hidden="true"></span>
-                <span className="status-row-title">{title}</span>
-                {health && <span className="status-row-health">· {health}</span>}
-                {time && <span className="status-row-time">{time}</span>}
-            </output>
-            {note && <p className="status-row-note">{note}</p>}
-        </section>
-    );
-}
-
 /** A switch saved on the server. `saving` is the state of its save. */
 function SavedToggle({ label, help, checked, onChange, saving, className = '' }) {
     const id = useId();
@@ -398,7 +383,7 @@ function SavedToggle({ label, help, checked, onChange, saving, className = '' })
 }
 
 function ContainerSettings({ container, sourceName, status, showUpdate, selectedEndpointId, onClose, onSelectEndpoint, icon, name, hiding, updateBadge, isSaving = false, saveError = null, refreshError = null }) {
-    const subtitle = [container.name, sourceName].filter(Boolean).join(' · ') + (container.project ? ` / ${container.project}` : '');
+    const location = (sourceName ? ` · ${sourceName}` : '') + (container.project ? ` / ${container.project}` : '');
     const [choosingIcon, setChoosingIcon] = useState(false);
     const notice = useUpdatedNotice();
     const iconButtonRef = useRef(null);
@@ -425,6 +410,9 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
         closeIconPicker();
     };
 
+    // A name typed the same as the automatic one stays automatic: saved, it would look like it and could not be reset.
+    const rename = value => name.rename(value === container.defaultName ? null : value, { onSaved: () => notice.announce('Name updated') });
+
     if (choosingIcon) {
         return (
             <Modal
@@ -434,7 +422,7 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
                         <ArrowLeft size={20} aria-hidden="true" />
                     </button>
                 )}
-                subtitle={subtitle}
+                subtitle={container.name + location}
                 onClose={onClose}
                 className="settings-modal"
             >
@@ -447,19 +435,27 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
         <Modal
             title={container.displayName}
             renderTitle={titleId => (
-                <EditableTitle titleId={titleId} name={container.displayName} placeholder={container.defaultName}
-                    isSaving={name.isSaving}
-                    onSave={value => name.rename(value === '' ? null : value, { onSaved: () => notice.announce('Name updated') })} />
+                <EditableTitle titleId={titleId} name={container.displayName} isSaving={name.isSaving}
+                    subtitle={notice.notice && !icon.refreshError && !name.refreshError
+                        ? <UpdatedNotice text={notice.notice} />
+                        : (
+                            <>
+                                <span className="docker-name">{container.name}</span>{' '}
+                                <CopyButton text={container.name} label={`Copy Docker name ${container.name}`} />
+                                {location}
+                            </>
+                        )}
+                    resetName={container.defaultName}
+                    onReset={container.displayName === container.defaultName ? null : () => rename(null)}
+                    onSave={rename} />
             )}
             icon={(
-                <button ref={iconButtonRef} type="button" className="icon-edit" aria-label={`Change icon for ${container.displayName}`} title="Change icon" onClick={openIconPicker}>
-                    <ContainerIcon container={container} status={status} showUpdate={showUpdate} size={44} />
+                <button ref={iconButtonRef} type="button" className={`icon-edit ${status.kind === 'stopped' ? 'icon-edit--stopped' : ''}`} aria-label={`Change icon for ${container.displayName}`} title="Change icon" onClick={openIconPicker}>
+                    <ContainerIcon container={container} status={status} showUpdate={showUpdate} size={48} />
                     <span className="icon-edit-pencil" aria-hidden="true"><Pencil size={9} strokeWidth={2.6} /></span>
                 </button>
             )}
-            subtitle={notice.notice && !icon.refreshError && !name.refreshError
-                ? <UpdatedNotice text={notice.notice} />
-                : subtitle}
+            details={<StatusLine container={container} status={status} />}
             onClose={onClose}
             className="settings-modal"
         >
@@ -472,9 +468,6 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
             {name.refreshError && (
                 <p role="alert" className="selection-error">Name saved, but containers could not be refreshed. Reload to see the change.</p>
             )}
-            <StatusSection container={container} status={status} />
-            <div className="settings-divider" />
-
             <EndpointSelection container={container} selectedEndpointId={selectedEndpointId}
                 onSelectEndpoint={onSelectEndpoint} isSaving={isSaving} saveError={saveError} refreshError={refreshError} />
             <div className="settings-divider" />

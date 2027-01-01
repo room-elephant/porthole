@@ -128,6 +128,11 @@ describe('Modal', () => {
     expect(screen.getByText('Sub text')).toHaveClass('modal-subtitle');
   });
 
+  it('renders details under the subtitle', () => {
+    render(<Modal {...defaultProps} subtitle="Sub text" details={<p>Running</p>} />);
+    expect(screen.getByText('Sub text').nextElementSibling).toBe(screen.getByText('Running'));
+  });
+
   it('renders a decorative drag handle', () => {
     const { container } = render(<Modal {...defaultProps} />);
 

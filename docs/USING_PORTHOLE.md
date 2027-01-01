@@ -71,9 +71,11 @@ To open a container's settings, use the **⋮** menu on its tile, or click its c
 
 <img src="images/container-settings.png" alt="Pi-hole's settings: its status, the URLs its tile can open, an available update, the choices for the update badge, and a switch for hiding" width="420">
 
+The top says what the container is: its name, its Docker name with a button that copies it, its host and stack, and its state. For a stopped container, the state includes the exit code and what it usually means. For example, 137 means that it was killed, often because it ran out of memory.
+
 #### Name and Icon
 
-Click the pencil next to the name to change it; clear it to go back to the default. The default is the Docker name without the Compose project and replica number: `smh-sonarr-1` in project `smh` shows as `sonarr`.
+Click the name, or the pencil next to it, to change it. While you edit a name you chose, **Reset to …** goes back to the default. The default is the Docker name without the Compose project and replica number: `smh-sonarr-1` in project `smh` shows as `sonarr`.
 
 Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, JPEG or SVG of up to 1 MB. A chosen icon stays until you change it, even if [the automatic one](#icons) changes. To go back to the automatic icon, use the API: `PATCH /api/entries/{id}` with `{"icon": null}`.
 

@@ -41,14 +41,14 @@ describe('ContainerSettings', () => {
     vi.clearAllMocks();
   });
 
-  it('separates Status, Tile opens, Image and hiding with dividers in order', () => {
+  it('separates Tile opens, Image and hiding with dividers in order', () => {
     render(<ContainerSettings {...defaultProps} />);
     const body = screen.getByRole('dialog').querySelector('.modal-body');
     const kids = [...body.children];
     const isDivider = el => el.classList.contains('settings-divider');
-    expect(body.querySelectorAll('.settings-divider')).toHaveLength(3);
+    expect(body.querySelectorAll('.settings-divider')).toHaveLength(2);
     expect(kids.map(el => (isDivider(el) ? 'divider' : el.tagName.toLowerCase()))).toEqual([
-      'section', 'divider', 'fieldset', 'divider', 'div', 'divider', 'div',
+      'fieldset', 'divider', 'div', 'divider', 'div',
     ]);
   });
 
@@ -178,10 +178,16 @@ describe('ContainerSettings', () => {
     expect(screen.getByText('Shown as a small chip instead of a tile')).toBeInTheDocument();
   });
 
-  it('shows the host and stack in the header', () => {
-    render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, name: 'test-container', project: 'smh' }} />);
+  const line2 = () => document.querySelector('.title-line');
 
-    expect(screen.getByText('test-container · Walker / smh')).toBeInTheDocument();
+  it.each([
+    ['base-traefik-1', 'traefik', 'base', 'base-traefik-1 · Walker / base'],
+    ['traefik', 'traefik', null, 'traefik · Walker'],
+  ])('shows the Docker name %s with a copy button under the title %s', (name, displayName, project, text) => {
+    render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, name, displayName, project }} />);
+    expect(line2()).toHaveTextContent(text);
+    expect(line2().querySelector('.docker-name')).toHaveTextContent(name);
+    expect(within(line2()).getByRole('button', { name: `Copy Docker name ${name}` })).toBeInTheDocument();
   });
 
   const renderVersion = version => render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, version }} />);
@@ -799,35 +805,21 @@ describe('ContainerSettings', () => {
     expect(screen.queryByText(/Could not save selection/)).not.toBeInTheDocument();
   });
 
-  describe('status section', () => {
-    it('is the first section, before Tile opens', () => {
-      render(<ContainerSettings {...defaultProps} />);
-      const status = screen.getByRole('heading', { name: 'Status' });
-      const tile = screen.getByText('Tile opens');
-      expect(status.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
+  describe('status', () => {
+    const header = () => document.querySelector('.modal-header');
 
-    it('shows title, health and uptime', () => {
-      const container = createMockContainer({ ...defaultProps.container, state: 'running', status: 'Up 3 days (healthy)' });
+    it('is the third line of the header, not a section', () => {
+      const container = { ...defaultProps.container, status: 'Up 3 days (healthy)' };
       render(<ContainerSettings {...defaultProps} container={container} />);
-      const row = screen.getByRole('status');
-      expect(row).toHaveTextContent('Running');
-      expect(row).toHaveTextContent('Healthy');
-      expect(row).toHaveTextContent('Up 3 days');
+      expect(header().querySelector('.status-line')).toHaveTextContent('Running · Healthy · up 3 days');
+      expect(screen.queryByRole('heading', { name: 'Status' })).not.toBeInTheDocument();
     });
 
-    it('shows a note for paused containers outside the status row', () => {
-      const container = createMockContainer({ ...defaultProps.container, state: 'paused', status: 'Up 1h (Paused)' });
-      render(<ContainerSettings {...defaultProps} container={container} status={{ kind: 'paused', dot: 'off', label: 'Paused', openable: false }} />);
-      const note = screen.getByText("Processes are frozen, so the tile won't open until it's resumed.");
-      expect(note).toBeInTheDocument();
-      expect(screen.getByRole('status')).not.toContainElement(note);
-    });
-
-    it('marks unhealthy rows with the bad tone', () => {
-      const container = createMockContainer({ ...defaultProps.container, state: 'running', status: 'Up 1h (unhealthy)' });
-      render(<ContainerSettings {...defaultProps} container={container} status={{ kind: 'unhealthy', dot: 'bad', label: 'Unhealthy', openable: true }} />);
-      expect(screen.getByRole('status')).toHaveClass('status-row--bad');
+    it.each([['stopped', true], ['paused', false], ['ok', false]])('with %s fades the icon: %s', (kind, faded) => {
+      render(<ContainerSettings {...defaultProps} status={{ kind, dot: 'off', label: '' }} />);
+      const icon = screen.getByRole('button', { name: 'Change icon for Nginx' });
+      expect(icon.classList.contains('icon-edit--stopped')).toBe(faded);
+      expect(icon.querySelector('.container-icon').style.getPropertyValue('--icon-size')).toBe('48px');
     });
   });
 

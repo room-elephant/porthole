@@ -59,13 +59,6 @@ describe('Renaming a container in its settings', () => {
     expect(screen.getByRole('button', { name: 'Change icon for TV' })).toBeInTheDocument();
   });
 
-  it('shows the default name as the placeholder', () => {
-    renderWithQuery(<ContainerSettings {...props()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Rename TV' }));
-    expect(input()).toHaveValue('TV');
-    expect(input()).toHaveAttribute('placeholder', 'sonarr');
-  });
-
   it('saves a typed name', () => {
     const name = nameActions();
     renderWithQuery(<ContainerSettings {...props({ name })} />);
@@ -73,18 +66,25 @@ describe('Renaming a container in its settings', () => {
     expect(name.rename).toHaveBeenCalledWith('Movies', { onSaved: expect.any(Function) });
   });
 
-  it('an empty name restores the default', () => {
+  it('resets to the default name, not the Docker name', () => {
     const name = nameActions();
     renderWithQuery(<ContainerSettings {...props({ name })} />);
-    rename('  ');
-    expect(name.rename).toHaveBeenCalledWith(null, { onSaved: expect.any(Function) });
+    fireEvent.click(screen.getByRole('button', { name: 'Rename TV' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to sonarr' }));
+    expect(name.rename).toHaveBeenCalledExactlyOnceWith(null, { onSaved: expect.any(Function) });
   });
 
-  it('keeps a typed default name as typed', () => {
+  it('offers no reset for a container that has its default name', () => {
+    renderWithQuery(<ContainerSettings {...props({ container: { ...container, displayName: 'sonarr' } })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Rename sonarr' }));
+    expect(screen.queryByRole('button', { name: /Reset/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the name automatic when the default name is typed', () => {
     const name = nameActions();
     renderWithQuery(<ContainerSettings {...props({ name })} />);
     rename('sonarr');
-    expect(name.rename).toHaveBeenCalledWith('sonarr', { onSaved: expect.any(Function) });
+    expect(name.rename).toHaveBeenCalledExactlyOnceWith(null, { onSaved: expect.any(Function) });
   });
 
   it('announces the new name for 4 seconds', async () => {
@@ -96,7 +96,7 @@ describe('Renaming a container in its settings', () => {
     expect(screen.getByText('Name updated')).toHaveRole('status');
     await act(async () => { vi.advanceTimersByTime(4000); });
     expect(screen.queryByText('Name updated')).not.toBeInTheDocument();
-    expect(screen.getByText(/smh-sonarr-1 · Walker/)).toBeInTheDocument();
+    expect(document.querySelector('.title-line')).toHaveTextContent('smh-sonarr-1 · Walker');
   });
 
   it('explains a failed save', () => {

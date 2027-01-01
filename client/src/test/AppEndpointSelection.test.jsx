@@ -141,7 +141,7 @@ describe('App protocol switch', () => {
     const save = holdSave();
     await user.click(https());
     await save.loseFocus();
-    await user.click(screen.getByRole('heading', { name: 'Status' }));
+    await user.click(screen.getByRole('heading', { name: 'Image' }));
     expect(document.querySelector('.modal-content')).toHaveFocus();
     await save.finish();
     await waitFor(() => expect(https()).toHaveAttribute('aria-pressed', 'true'));

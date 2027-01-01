@@ -464,7 +464,8 @@ input:checked + .toggle-slider::before {
 }
 
 .tile--dashed .tile-name { color: var(--text-2); }
-.tile--dashed .container-icon img {
+.tile--dashed .container-icon img,
+.icon-edit--stopped .container-icon img {
   filter: grayscale(1);
   opacity: 0.6;
 }
@@ -2116,7 +2117,7 @@ input:checked + .toggle-slider::before {
   .url-field .url-field-input { height: 50px; }
 }
 
-/* Container settings: status row */
+/* App settings: connections not known yet */
 .status-row {
   display: flex;
   align-items: center;
@@ -2132,59 +2133,11 @@ input:checked + .toggle-slider::before {
   font-size: 14px;
 }
 
-.status-row-dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
-.status-row-title { font-weight: 600; }
-.status-row-health { color: var(--text-muted); }
-
-.status-row-time {
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.status-row--warn .status-row-title { color: var(--warn-text); }
-
-.status-row--bad {
-  background: var(--bad-bg);
-  border-color: var(--bad-border);
-}
-
-.status-row--bad .status-row-title { color: var(--bad-text); }
-
-.status-row--off {
-  background: transparent;
-  border: 1px dashed var(--border-dashed);
-}
-
-.status-row-note {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
 @media (max-width: 639px) {
   .status-row {
     min-height: 44px;
     padding: 8px 12px;
   }
-
-  .status-heading {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-
-  .status-heading + .status-row { margin-top: 0; }
 
   .settings-modal .modal-body {
     gap: 22px;
@@ -2284,8 +2237,13 @@ input:checked + .toggle-slider::before {
 .icon-edit:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-2); }
 .icon-edit-pencil { position: absolute; left: -5px; bottom: -5px; width: 18px; height: 18px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid var(--surface); border-radius: 50%; background: var(--handle); color: var(--text); }
 .icon-edit:hover .icon-edit-pencil, .icon-edit:focus-visible .icon-edit-pencil { background: var(--primary); color: #fff; }
-.editable-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.editable-title-pencil, .editable-title-action { flex: 0 0 auto; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; }
+.editable-title { display: flex; align-items: center; gap: 0; min-width: 0; }
+.editable-title .modal-title { min-width: 0; margin-left: -6px; line-height: 28px; }
+.editable-title-name { display: block; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.editable-title-name:hover { background: var(--inset); }
+.editable-title:hover .editable-title-pencil:not([aria-disabled="true"]) { color: var(--text); }
+.editable-title-pencil, .editable-title-action { flex: 0 0 auto; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.editable-title-pencil { width: 28px; height: 28px; }
 .editable-title-pencil:hover:not([aria-disabled="true"]), .editable-title-pencil:focus-visible,
 .editable-title-action:hover, .editable-title-action:focus-visible { background: var(--handle); color: var(--text); }
 .editable-title-save { color: var(--ok-text); }
@@ -2294,10 +2252,35 @@ input:checked + .toggle-slider::before {
 /* Same box as the title, so starting to edit moves nothing. */
 .editable-title-form { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .editable-title-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.editable-title-input { flex: 1; min-width: 0; height: 27px; box-sizing: border-box; margin: 0 0 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--inset); color: var(--text); font: inherit; font-size: 18px; font-weight: 600; line-height: 27px; }
+.editable-title-input { flex: 1; min-width: 0; height: 28px; box-sizing: border-box; margin: 0 0 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--inset); color: var(--text); font: inherit; font-size: 18px; font-weight: 600; line-height: 28px; }
 .editable-title-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .editable-title-input[aria-invalid="true"] { box-shadow: 0 0 0 1px var(--bad); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.docker-name { font-family: 'IBM Plex Mono', monospace; font-size: 12px; line-height: 1; }
+.title-line .copy-button { vertical-align: top; }
+.title-line { min-height: 22px; line-height: 22px; }
+/* One line, whatever the name, so that nothing below it moves. */
+.title-line--editing { display: flex; gap: 4px; white-space: nowrap; }
+.title-error { color: var(--bad-text); }
+.title-reset { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--accent-3); font: inherit; cursor: pointer; }
+/* No room for both on a phone, where there is no Esc key and the buttons show. */
+@media (max-width: 639px) {
+  .title-hint:has(~ .title-reset), .title-hint:has(~ .title-reset) + .title-separator { display: none; }
+}
+.title-reset:hover { text-decoration: underline; }
+.title-reset:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.status-line { display: block; margin-top: 2px; color: var(--text-2); font-size: 13px; line-height: 20px; }
+.status-line-dot { display: inline-block; margin-right: 6px; width: 8px; height: 8px; border-radius: 50%; }
+.status-line-title { font-weight: 600; }
+.status-line--warn .status-line-title { color: var(--warn-text); }
+.status-line--bad .status-line-title { color: var(--bad-text); }
+.status-line code { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.status-line-note { margin: 2px 0 0; color: var(--text-muted); font-size: 13px; }
+.copy-button { flex: 0 0 auto; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.copy-button:hover { background: var(--handle); color: var(--text); }
+.copy-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.copy-button--copied, .copy-button--copied:hover { color: var(--ok-text); }
+.copy-button--failed, .copy-button--failed:hover { color: var(--bad-text); }
 .icon-updated { display: inline-flex; align-items: center; gap: 6px; color: var(--ok-text); }
 
 /* Link forms */
