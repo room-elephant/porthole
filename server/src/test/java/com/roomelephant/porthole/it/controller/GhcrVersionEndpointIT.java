@@ -112,6 +112,37 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
     }
 
     @Test
+    void aRebuildForAnotherPlatformIsNoUpdate() {
+        auth();
+        wireMockClient()
+                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/tags/list?n=100"))
+                        .willReturn(okJson("{\"tags\":[\"" + TAG + "\"]}")));
+        manifest(TAG, DIFFERENT, INDEX);
+        manifest(digest, digest, INDEX);
+        index(digest, "1");
+        index(DIFFERENT, "2");
+
+        VersionInfo version = fetchVersion(fixture);
+
+        assertThat(version.updates()).isEmpty();
+        assertThat(version.checked()).isTrue();
+    }
+
+    /** An index with the same images for the usual hosts, and another one for s390x. */
+    private void index(String reference, String other) {
+        String entry = "{\"digest\":\"sha256:%s\",\"platform\":{\"os\":\"linux\",\"architecture\":\"%s\"}}";
+        String entries = String.join(
+                ",",
+                entry.formatted("a".repeat(64), "amd64"),
+                entry.formatted("b".repeat(64), "arm64"),
+                entry.formatted(other.repeat(64), "s390x"));
+        wireMockClient()
+                .stubFor(get(urlEqualTo("/ghcr/v2/" + REPOSITORY + "/manifests/" + reference))
+                        .withHeader("Authorization", equalTo("Bearer ghcr-token"))
+                        .willReturn(okJson("{\"manifests\":[" + entries + "]}")));
+    }
+
+    @Test
     void pinnedGhcrImageNeverContactsAnyRegistry() {
         assertThat(fetchVersion(pinned).updates()).isEmpty();
         assertThat(wireMockClient().getAllServeEvents().stream()

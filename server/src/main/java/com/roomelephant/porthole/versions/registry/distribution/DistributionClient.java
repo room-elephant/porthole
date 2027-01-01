@@ -84,12 +84,19 @@ public final class DistributionClient {
         return RegistryRequests.read(image.registry() + "/" + image.repository() + " image " + digest, () -> {
             JsonNode manifest = readManifestBody(image, digest);
             if (manifest.path("manifests").isArray()) {
-                String entry = platformEntry(manifest.path("manifests"), os, architecture);
-                if (entry == null) return Optional.empty();
-                manifest = readManifestBody(image, entry);
+                List<String> entries = platformEntries(manifest.path("manifests"), os, architecture);
+                if (entries.isEmpty()) return Optional.empty();
+                manifest = readManifestBody(image, entries.getFirst());
             }
             return Optional.of(requireDigest(manifest.path("config").path("digest")));
         });
+    }
+
+    public RegistryLookup<Set<String>> readPlatformImages(
+            ImageReference image, String digest, String os, String architecture) {
+        return RegistryRequests.read(
+                image.registry() + "/" + image.repository() + " index " + digest,
+                () -> Set.copyOf(platformEntries(readManifestBody(image, digest).path("manifests"), os, architecture)));
     }
 
     public RegistryLookup<ImageMetadata> readConfig(ImageReference image, String configDigest) {
@@ -110,15 +117,15 @@ public final class DistributionClient {
                         .body(byte[].class)));
     }
 
-    private static @Nullable String platformEntry(
-            JsonNode entries, @Nullable String os, @Nullable String architecture) {
+    private static List<String> platformEntries(JsonNode entries, @Nullable String os, @Nullable String architecture) {
+        List<String> digests = new ArrayList<>();
         for (JsonNode entry : entries) {
             JsonNode platform = entry.path("platform");
             if (platform.path("os").asString("").equals(os)
                     && platform.path("architecture").asString("").equals(architecture))
-                return requireDigest(entry.path("digest"));
+                digests.add(requireDigest(entry.path("digest")));
         }
-        return null;
+        return digests;
     }
 
     private static String requireDigest(JsonNode value) {

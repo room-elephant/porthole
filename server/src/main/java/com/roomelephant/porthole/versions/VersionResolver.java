@@ -50,6 +50,9 @@ public class VersionResolver {
         if (releases instanceof RegistryLookup.Available<TagCatalogue>(TagCatalogue freshCatalogue)) {
             catalogue = freshCatalogue;
         }
+        if (policy.manifest(matching, manifest) == UpdatePolicy.Evidence.POSITIVE
+                && hasSamePlatformImage(reference.get(), manifest, installed))
+            manifest = manifest.withSamePlatformImage();
         UpdatePolicy.Evidence change = policy.manifest(matching, manifest);
         if (change == UpdatePolicy.Evidence.POSITIVE || change == UpdatePolicy.Evidence.NEGATIVE) {
             conclusive = manifest;
@@ -80,6 +83,29 @@ public class VersionResolver {
             if (link != null) links.put(update.kind(), link);
         }
         return observation.withReleases(links);
+    }
+
+    /**
+     * Whether the tag's new index holds the same images for the host's platform as the installed one. Docker doesn't say
+     * which variant the host runs, so all of them must be the same.
+     */
+    private boolean hasSamePlatformImage(
+            ImageReference reference, ManifestEvidence evidence, ImageInspection installed) {
+        String os = installed.os();
+        String architecture = installed.architecture();
+        if (os == null
+                || architecture == null
+                || !(evidence.tagged() instanceof RegistryLookup.Available<ManifestMetadata>(ManifestMetadata tagged))
+                || tagged.kind() != ManifestMetadata.Kind.INDEX) return false;
+        RegistryLookup<Set<String>> current = registry.readPlatformImages(reference, tagged.digest(), os, architecture);
+        if (!(current instanceof RegistryLookup.Available<Set<String>>(Set<String> images)) || images.isEmpty())
+            return false;
+        return evidence.installed().entrySet().stream()
+                .filter(entry -> entry.getValue()
+                                instanceof RegistryLookup.Available<ManifestMetadata>(ManifestMetadata manifest)
+                        && manifest.kind() == ManifestMetadata.Kind.INDEX)
+                .anyMatch(entry ->
+                        current.equals(registry.readPlatformImages(reference, entry.getKey(), os, architecture)));
     }
 
     /** Adds what {@code latest} states, when only that can tell whether there is a newer version. */

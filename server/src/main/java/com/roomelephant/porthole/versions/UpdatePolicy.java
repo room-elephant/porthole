@@ -15,7 +15,7 @@ public final class UpdatePolicy {
         if (!(evidence.tagged() instanceof RegistryLookup.Available<ManifestMetadata>(ManifestMetadata remote)))
             return Evidence.INCONCLUSIVE;
         if (remote.kind() == ManifestMetadata.Kind.UNKNOWN) return Evidence.INCONCLUSIVE;
-        if (installedDigests.contains(remote.digest())) return Evidence.NEGATIVE;
+        if (evidence.samePlatformImage() || installedDigests.contains(remote.digest())) return Evidence.NEGATIVE;
         for (String digest : installedDigests) {
             if (!digest.split(":", 2)[0].equals(remote.digest().split(":", 2)[0])) continue;
             if (evidence.installed().get(digest)

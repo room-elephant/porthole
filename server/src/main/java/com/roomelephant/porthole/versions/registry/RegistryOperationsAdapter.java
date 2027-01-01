@@ -24,6 +24,7 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
     private final Cache<ManifestKey, RegistryLookup<ManifestMetadata>> manifests;
     private final Cache<ImageKey, RegistryLookup<Optional<String>>> configDigests;
     private final Cache<ConfigKey, RegistryLookup<ImageMetadata>> configs;
+    private final Cache<ImageKey, RegistryLookup<Set<String>>> platformImages;
 
     public RegistryOperationsAdapter(List<RegistryClient> clients, RegistryProperties.Cache cache) {
         this(clients, cache, Ticker.systemTicker());
@@ -46,6 +47,7 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
                 .build();
         this.configDigests = immutableCache(ticker, shared);
         this.configs = immutableCache(ticker, shared);
+        this.platformImages = immutableCache(ticker, shared);
     }
 
     // What a digest names never changes, so a successful read is kept, even when the cache is invalidated: manifest
@@ -115,6 +117,16 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
         };
     }
 
+    @Override
+    public RegistryLookup<Set<String>> readPlatformImages(
+            ImageReference image, String digest, String os, String architecture) {
+        RegistryClient client = clientFor(image);
+        if (client == null) return new RegistryLookup.Unsupported<>();
+        return platformImages.get(
+                new ImageKey(image.canonicalRepository(), digest, os, architecture),
+                _ -> client.readPlatformImages(image, digest, os, architecture));
+    }
+
     private RegistryLookup<ManifestMetadata> readManifest(
             RegistryClient client, ImageReference image, String reference) {
         return manifests.get(
@@ -127,6 +139,7 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
         manifests.invalidateAll();
         dropFailures(configDigests);
         dropFailures(configs);
+        dropFailures(platformImages);
     }
 
     private record ManifestKey(String repository, String reference) {}

@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -152,6 +153,40 @@ class DistributionClientTest {
         blob().andRespond(withSuccess(IMAGE_CONFIG, MediaType.APPLICATION_OCTET_STREAM));
         assertEquals(METADATA, readImage());
         server.verify();
+    }
+
+    // 32-bit ARM has several, such as v6 and v7. Build records have an unknown platform.
+    @Test
+    void readsEveryImageOfAPlatform() {
+        String variant = "sha256:" + "b".repeat(64);
+        auth();
+        manifest(
+                DIGEST,
+                index(
+                        entry("sha256:" + "e".repeat(64), "linux", "amd64"),
+                        entry(CHILD, "linux", "arm"),
+                        entry(variant, "linux", "arm"),
+                        entry("sha256:" + "f".repeat(64), "unknown", "unknown")));
+        assertEquals(
+                new RegistryLookup.Available<>(Set.of(CHILD, variant)),
+                client.readPlatformImages(IMAGE, DIGEST, "linux", "arm"));
+        server.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"manifests\":[]}", "{\"config\":{}}"})
+    void aManifestWithoutThePlatformNamesNoImages(String body) {
+        auth();
+        manifest(DIGEST, body);
+        assertEquals(
+                new RegistryLookup.Available<>(Set.of()), client.readPlatformImages(IMAGE, DIGEST, "linux", "arm64"));
+    }
+
+    @Test
+    void anInvalidImageDigestInAnIndexIsUnavailable() {
+        auth();
+        manifest(DIGEST, index(entry("../../secret", "linux", "arm64")));
+        assertInstanceOf(RegistryLookup.Unavailable.class, client.readPlatformImages(IMAGE, DIGEST, "linux", "arm64"));
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -620,6 +621,74 @@ class VersionObservationTest {
 
         assertEquals("1.0.2", VersionInfos.only(info).version());
         assertFalse(VersionInfos.only(info).releases().exact());
+    }
+
+    /** The tag of nginx:1.0 moved from index A to index B, whose images for the host's platform are given. */
+    private void movedIndex(RegistryLookup<Set<String>> before, RegistryLookup<Set<String>> after) {
+        when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("1.0"))));
+        when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true));
+        when(registry.readPlatformImages(IMAGE, A, "linux", "arm64")).thenReturn(before);
+        when(registry.readPlatformImages(IMAGE, B, "linux", "arm64")).thenReturn(after);
+    }
+
+    private static RegistryLookup<Set<String>> images(String... digests) {
+        return new RegistryLookup.Available<>(Set.of(digests));
+    }
+
+    @Test
+    void aRebuildForAnotherPlatformIsNoUpdate() {
+        movedIndex(images("one", "two"), images("two", "one"));
+
+        assertEquals(VersionInfos.upToDate("1.0"), service.resolve(KEY, null).toVersionInfo());
+        verify(registry, never()).readImage(any(), any(), any(), any());
+    }
+
+    static List<List<RegistryLookup<Set<String>>>> platformsThatMayHaveChanged() {
+        return List.of(
+                List.of(images("one"), images("two")),
+                // One of several variants, which may be the host's.
+                List.of(images("one", "two"), images("one", "three")),
+                List.of(images("one"), images("one", "two")),
+                List.of(images(), images()),
+                List.of(images("one"), new RegistryLookup.Unavailable<>("offline")),
+                List.of(new RegistryLookup.Missing<>(), images("one")),
+                List.of(new RegistryLookup.Unavailable<>("offline"), new RegistryLookup.Unavailable<>("offline")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("platformsThatMayHaveChanged")
+    void anIndexThatMayHaveChangedForTheHostIsAnUpdate(List<RegistryLookup<Set<String>>> lookups) {
+        movedIndex(lookups.getFirst(), lookups.getLast());
+
+        assertEquals(
+                UpdateKind.CHANGED,
+                VersionInfos.only(service.resolve(KEY, null).toVersionInfo()).kind());
+    }
+
+    @Test
+    void platformsAreNotComparedForAnUnchangedTagOrAnUnknownHost() {
+        when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("1.0"))));
+        when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(false));
+        service.resolve(KEY, null);
+
+        when(docker.inspectImage("local", A))
+                .thenReturn(new ImageInspection(List.of("nginx@" + A), null, null, List.of(), Map.of()));
+        when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true));
+        assertEquals(
+                UpdateKind.CHANGED,
+                VersionInfos.only(service.resolve(KEY, null).toVersionInfo()).kind());
+
+        verify(registry, never()).readPlatformImages(any(), any(), any(), any());
+    }
+
+    // A failed check keeps the last answer, which was that nothing changed for the host.
+    @Test
+    void aFailedCheckDoesNotBringBackAnotherPlatformsRebuild() {
+        movedIndex(images("one"), images("one"));
+        VersionObservation first = service.resolve(KEY, null);
+        when(registry.readManifests(IMAGE, List.of(A))).thenReturn(unavailable());
+
+        assertEquals(VersionInfos.upToDate("1.0"), service.resolve(KEY, first).toVersionInfo());
     }
 
     private static final String TEN = "10.11.11";

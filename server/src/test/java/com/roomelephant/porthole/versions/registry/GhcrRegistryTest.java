@@ -198,6 +198,23 @@ class GhcrRegistryTest {
                 .andRespond(withSuccess("{\"" + field + "\":\"" + token + "\"}", MediaType.APPLICATION_JSON));
     }
 
+    @org.junit.jupiter.api.Test
+    void readsAPlatformsImagesFromGhcr() {
+        String index = "sha256:" + "c".repeat(64), child = "sha256:" + "d".repeat(64);
+        auth("token", "ghcr-token");
+        server.expect(requestTo("https://ghcr.io/v2/acme/app/manifests/" + index))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer ghcr-token"))
+                .andRespond(withSuccess(
+                        "{\"manifests\":[{\"digest\":\"" + child
+                                + "\",\"platform\":{\"os\":\"linux\",\"architecture\":\"arm64\"}}]}",
+                        MediaType.APPLICATION_JSON));
+        assertEquals(
+                new com.roomelephant.porthole.versions.RegistryLookup.Available<>(java.util.Set.of(child)),
+                service.readPlatformImages(ref(IMAGE), index, "linux", "arm64"));
+        server.verify();
+    }
+
     private void manifest(String reference, String digest, String type, String token) {
         server.expect(requestTo("https://ghcr.io/v2/acme/app/manifests/" + reference))
                 .andExpect(method(HttpMethod.HEAD))

@@ -166,6 +166,36 @@ class RegistryOperationsAdapterTest {
     }
 
     @Test
+    void aPlatformsImagesAreReadOncePerIndex() {
+        var hub = new Provider("docker.io", List.of());
+        var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE, clock::get);
+        assertEquals(hub.platformImages, adapter.readPlatformImages(ref("nginx"), B, "linux", "arm64"));
+        clock.addAndGet(Duration.ofHours(1).toNanos());
+        adapter.invalidateCache();
+        adapter.readPlatformImages(ref("nginx"), B, "linux", "arm64");
+        assertEquals(1, hub.indexes);
+        adapter.readPlatformImages(ref("nginx"), B, "linux", "amd64");
+        adapter.readPlatformImages(ref("nginx"), A, "linux", "arm64");
+        assertEquals(3, hub.indexes);
+        assertInstanceOf(
+                RegistryLookup.Unsupported.class,
+                adapter.readPlatformImages(ref("quay.io/acme/app"), B, "linux", "arm64"));
+    }
+
+    @Test
+    void aFailedReadOfAPlatformsImagesIsTriedAgain() {
+        var hub = new Provider("docker.io", List.of());
+        hub.platformImages = new RegistryLookup.Unavailable<>("offline");
+        var adapter = new RegistryOperationsAdapter(List.of(hub), CACHE, clock::get);
+        adapter.readPlatformImages(ref("nginx"), B, "linux", "arm64");
+        adapter.readPlatformImages(ref("nginx"), B, "linux", "arm64");
+        assertEquals(1, hub.indexes);
+        adapter.invalidateCache();
+        adapter.readPlatformImages(ref("nginx"), B, "linux", "arm64");
+        assertEquals(2, hub.indexes);
+    }
+
+    @Test
     void anImageWithoutTheInstalledPlatformStatesNothing() {
         var hub = new Provider("docker.io", List.of());
         hub.configDigest = new RegistryLookup.Available<>(Optional.empty());
@@ -207,6 +237,8 @@ class RegistryOperationsAdapterTest {
         private int manifests;
         private int images;
         private int configs;
+        private int indexes;
+        private RegistryLookup<Set<String>> platformImages = new RegistryLookup.Available<>(Set.of(A));
         private RegistryLookup<Optional<String>> configDigest = new RegistryLookup.Available<>(Optional.of(A));
         private RegistryLookup<ImageMetadata> image =
                 new RegistryLookup.Available<>(new ImageMetadata(List.of(), Map.of("version", "2.0")));
@@ -241,6 +273,13 @@ class RegistryOperationsAdapterTest {
                 ImageReference reference, String digest, @Nullable String os, @Nullable String architecture) {
             images++;
             return configDigest;
+        }
+
+        @Override
+        public RegistryLookup<Set<String>> readPlatformImages(
+                ImageReference reference, String digest, String os, String architecture) {
+            indexes++;
+            return platformImages;
         }
 
         @Override
