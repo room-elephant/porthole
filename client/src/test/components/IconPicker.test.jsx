@@ -189,6 +189,14 @@ describe('IconPicker library tab', () => {
     expect(screen.getByText('Drop an image here, or browse')).toBeInTheDocument();
   });
 
+  it('clears a failed save when Upload your own switches tab', async () => {
+    const { icon } = renderPicker({ container: container({ image: 'my-custom-app:1' }) });
+    const upload = await screen.findByRole('button', { name: 'Upload your own' });
+    icon.clearError.mockClear();
+    fireEvent.click(upload);
+    expect(icon.clearError).toHaveBeenCalledTimes(1);
+  });
+
   it('Clear search recovers from no matches', async () => {
     renderPicker({ container: container({ image: 'my-custom-app:1' }) });
     await screen.findByText('No icons match “my-custom-app”.');
@@ -237,6 +245,20 @@ describe('IconPicker saving', () => {
     expect(await tile('transmission-alt')).toHaveAttribute('aria-busy', 'true');
     expect(await tile('transmission')).toBeDisabled();
     expect(screen.getByRole('tab', { name: 'Upload' })).toBeDisabled();
+  });
+
+  it.each([
+    ['no icon matches', () => {}],
+    ['the library is unavailable', () => fetchIconLibrary.mockRejectedValue(new Error('offline'))],
+  ])('keeps track of a running save when %s, by not letting Upload your own leave it', async (_, prepare) => {
+    prepare();
+    const { icon } = renderPicker({ container: container({ image: 'my-custom-app:1' }), icon: iconActions({ isSaving: true }) });
+    const upload = await screen.findByRole('button', { name: 'Upload your own' });
+    icon.clearError.mockClear();
+    expect(upload).toBeDisabled();
+    fireEvent.click(upload);
+    expect(icon.clearError).not.toHaveBeenCalled();
+    expect(screen.getByRole('tab', { name: 'Library' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('reports a failed save, and Try again retries', async () => {
@@ -315,6 +337,24 @@ describe('IconPicker upload tab', () => {
     const { icon } = openUpload();
     choose(new File(['GIF89a'], 'logo.gif', { type: 'image/gif' }));
     expect(screen.getByRole('alert')).toHaveTextContent("logo.gif isn't supported. Use PNG, WebP, JPEG or SVG.");
+    expect(icon.uploadIcon).not.toHaveBeenCalled();
+  });
+
+  it('clears a failed save when switching tab', () => {
+    const { icon } = renderPicker();
+    icon.clearError.mockClear();
+    fireEvent.click(screen.getByRole('tab', { name: 'Upload' }));
+    expect(icon.clearError).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['type', new File(['GIF89a'], 'logo.gif', { type: 'image/gif' })],
+    ['size', new File([new Uint8Array(1024 * 1024 + 1)], 'big.png', { type: 'image/png' })],
+  ])('clears a failed save when the browser rejects a file for its %s', (_, file) => {
+    const { icon } = openUpload();
+    icon.clearError.mockClear();
+    choose(file);
+    expect(icon.clearError).toHaveBeenCalledTimes(1);
     expect(icon.uploadIcon).not.toHaveBeenCalled();
   });
 

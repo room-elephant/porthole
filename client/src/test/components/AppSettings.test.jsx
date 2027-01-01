@@ -20,6 +20,11 @@ describe('AppSettings', () => {
     vi.clearAllMocks();
   });
 
+  it('offers the version check as a secondary button', () => {
+    render(<AppSettings {...defaultProps} />);
+    expect(screen.getByRole('button', { name: 'Check versions now' })).toHaveAttribute('class', 'btn-secondary');
+  });
+
   it('starts a version check and prevents duplicate clicks while sending', async () => {
     let resolve;
     startVersionCheck.mockReturnValue(new Promise(done => { resolve = done; }));

@@ -207,7 +207,7 @@ function AppSettings({
             <section className="settings-block">
                 <h3 className="settings-heading-sm">Version updates</h3>
                 <p className="settings-description">Check all containers for updates now. Results appear automatically when ready.</p>
-                <button type="button" className="settings-btn-primary" onClick={checkVersions} disabled={refreshState === 'pending' || checking}>
+                <button type="button" className="btn-secondary" onClick={checkVersions} disabled={refreshState === 'pending' || checking}>
                     {(refreshState === 'pending' || checking) && <Loader2 size={16} className="status-spinner" aria-hidden="true" />}
                     {versionCheckLabel(refreshState, checking)}
                 </button>

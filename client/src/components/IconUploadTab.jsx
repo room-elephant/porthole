@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Upload } from 'lucide-react';
 import { validateIconFile } from '../utils/icons';
 
-function IconUploadTab({ iconUrl, iconChoice, onUpload, uploadingFile, isSaving }) {
+function IconUploadTab({ iconUrl, iconChoice, onUpload, onReject, uploadingFile, isSaving }) {
     const [rejection, setRejection] = useState(null);
     const uploaded = Boolean(iconChoice?.upload);
     const uploading = isSaving && uploadingFile;
@@ -14,7 +14,8 @@ function IconUploadTab({ iconUrl, iconChoice, onUpload, uploadingFile, isSaving 
         if (!file) return;
         const problem = validateIconFile(file);
         setRejection(problem);
-        if (!problem) onUpload(file);
+        if (problem) onReject();
+        else onUpload(file);
     };
 
     return (

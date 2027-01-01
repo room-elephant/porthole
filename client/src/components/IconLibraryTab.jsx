@@ -68,7 +68,7 @@ function IconLibraryTab({ iconChoice, query, startingSearch, searchRef, onQueryC
                     <output>Couldn't load the icon library.</output>
                     <div className="icon-empty-actions">
                         <button type="button" className="icon-empty-action" onClick={() => library.refetch()}>Retry</button>
-                        <button type="button" className="icon-empty-action icon-empty-action--primary" onClick={onUploadInstead}>Upload your own</button>
+                        <button type="button" className="icon-empty-action icon-empty-action--primary" disabled={isSaving} onClick={onUploadInstead}>Upload your own</button>
                     </div>
                 </div>
             )}
@@ -78,7 +78,7 @@ function IconLibraryTab({ iconChoice, query, startingSearch, searchRef, onQueryC
                     <output>No icons match “{query}”.</output>
                     <div className="icon-empty-actions">
                         <button type="button" className="icon-empty-action" onClick={() => changeQuery('')}>Clear search</button>
-                        <button type="button" className="icon-empty-action icon-empty-action--primary" onClick={onUploadInstead}>Upload your own</button>
+                        <button type="button" className="icon-empty-action icon-empty-action--primary" disabled={isSaving} onClick={onUploadInstead}>Upload your own</button>
                     </div>
                 </div>
             )}
