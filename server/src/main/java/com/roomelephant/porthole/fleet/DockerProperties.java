@@ -8,7 +8,6 @@ import org.hibernate.validator.constraints.time.DurationMin;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 @NullMarked
@@ -18,10 +17,10 @@ import org.springframework.validation.annotation.Validated;
 public record DockerProperties(
         @NotEmpty List<@Valid DockerConnectionProperties> connections,
 
-        @NotNull @DurationMin(nanos = 1, message = "Poll interval must be positive") @DefaultValue("30s")
+        @NotNull @DurationMin(nanos = 1, message = "Poll interval must be positive")
         Duration pollInterval,
 
-        @NotNull @DurationMin(nanos = 1, message = "Snapshot retention must be positive") @DefaultValue("24h")
+        @NotNull @DurationMin(nanos = 1, message = "Snapshot retention must be positive")
         Duration snapshotRetention) {
     public DockerProperties {
         connections = connections == null ? List.of() : List.copyOf(connections);

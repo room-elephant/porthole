@@ -40,6 +40,8 @@ porthole:
     unreferenced-icon-age: 1h
   # Docker configuration
   docker:
+    poll-interval: 30s
+    snapshot-retention: 24h
     connections:
       - id: local
         name: Local

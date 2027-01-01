@@ -9,11 +9,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.ClassPathResource;
 
 class DockerPropertiesTest {
     @ParameterizedTest
@@ -37,7 +37,10 @@ class DockerPropertiesTest {
                 });
     }
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(Config.class);
+    // Loads application.yml, which holds the defaults.
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withInitializer(new ConfigDataApplicationContextInitializer())
+            .withUserConfiguration(Config.class);
 
     private ApplicationContextRunner source() {
         return runner.withPropertyValues(
@@ -148,8 +151,6 @@ class DockerPropertiesTest {
         return runner.withUserConfiguration(DockerConfiguration.class).withInitializer(c -> {
             var loader = new YamlPropertySourceLoader();
             try {
-                for (var source : loader.load("packaged", new ClassPathResource("application.yml")))
-                    c.getEnvironment().getPropertySources().addLast(source);
                 for (var source : loader.load(
                         "mounted", new ByteArrayResource(yaml.getBytes(java.nio.charset.StandardCharsets.UTF_8))))
                     c.getEnvironment().getPropertySources().addFirst(source);
