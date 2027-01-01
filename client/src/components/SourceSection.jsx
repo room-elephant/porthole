@@ -70,10 +70,12 @@ function HostMeta({ section }) {
     );
   }
   if (status === 'DOWN' || status === 'ERROR') {
+    const alone = section.containers.length === 0;
     return (
-      <span className="section-meta meta-offline">
+      // Announced here only when there is no banner to do it.
+      <span className="section-meta meta-offline" role={alone ? 'alert' : undefined}>
         <span className="meta-dot" aria-hidden="true"></span>
-        <span>Unreachable{section.containers.length === 0 && <span className="meta-retry"> · Retrying automatically</span>}</span>
+        <span>Unreachable{alone && <span className="meta-retry"> · Retrying automatically</span>}</span>
       </span>
     );
   }

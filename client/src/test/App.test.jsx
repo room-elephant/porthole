@@ -125,8 +125,7 @@ describe('App', () => {
     const view = renderWithQuery(<App />);
     expect(screen.getByText('Test Container')).toBeInTheDocument();
     const down = screen.getByRole('region', { name: 'Mike' });
-    expect(down).toHaveTextContent('Unreachable · Retrying automatically');
-    expect(within(down).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(down).getByRole('alert')).toHaveTextContent(/^Unreachable · Retrying automatically$/);
     query({ sources: [walker, mike], containers: [createMockContainer({ sourceId: 'mike', displayName: 'Recovered' })] });
     view.rerender(<App />);
     expect(screen.getByText('Recovered')).toBeInTheDocument();
@@ -145,8 +144,7 @@ describe('App', () => {
     query({ sources: [walker, { ...mike, status: 'DOWN', error: 'gone' }], containers: [createMockContainer({ id: 'm1', sourceId: 'mike', state: 'exited', status: 'Exited (0) 2 hours ago' })] });
     renderWithQuery(<App />);
     const region = screen.getByRole('region', { name: 'Mike' });
-    expect(region).toHaveTextContent('Unreachable · Retrying automatically');
-    expect(within(region).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(region).getByRole('alert')).toHaveTextContent(/^Unreachable · Retrying automatically$/);
   });
 
   it('shows connected empty hosts with filter guidance', () => {
