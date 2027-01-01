@@ -43,3 +43,61 @@ describe('index.css', () => {
     expect(rules.match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\([^)]*\)|\b(?:white|black)\b(?!-)/gi) ?? []).toEqual([]);
   });
 });
+
+const root = css.slice(0, css.indexOf('\n}\n'));
+const tokens = Object.fromEntries([...root.matchAll(/^ {2}--([\w-]+): (.*);$/gm)].map(([, name, value]) => [name, value]));
+
+/** [red, green, blue, alpha] of the token's value in the light theme. */
+const lightColor = (name) => {
+  const color = tokens[name].match(/light-dark\((#\w+|rgba\([^)]*\))/)?.[1] ?? tokens[name];
+  if (color.startsWith('rgba')) return color.match(/[\d.]+/g).map(Number);
+  return [...color.match(/[0-9a-f]{2}/gi).map(pair => parseInt(pair, 16)), 1];
+};
+const over = ([r, g, b, alpha], below) => [r, g, b].map((channel, i) => channel * alpha + below[i] * (1 - alpha));
+const luminance = (color) => {
+  const [r, g, b] = color.map(channel => channel / 255).map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (text, background) => {
+  const [low, high] = [text, background].map(luminance).sort((a, b) => a - b);
+  return (high + 0.05) / (low + 0.05);
+};
+
+describe('themes', () => {
+  it('follows the system unless a theme is chosen', () => {
+    expect(root).toMatch(/^ {2}color-scheme: light dark;$/m);
+    expect(css).toContain(':root[data-theme="light"] { color-scheme: light; }');
+    expect(css).toContain(':root[data-theme="dark"] { color-scheme: dark; }');
+    // The build's fallback for older browsers works only when nothing else sets it.
+    expect(css.match(/color-scheme:/g)).toHaveLength(3);
+  });
+
+  it('gives every color a light and a dark value', () => {
+    const sameInBoth = ['primary', 'primary-hover', 'on-solid', 'danger'];
+    const single = Object.entries(tokens).filter(([, value]) => /#|rgba/.test(value) && !value.includes('light-dark(')).map(([name]) => name);
+    expect(single.sort()).toEqual(sameInBoth.sort());
+  });
+
+  // A translucent background is checked over each surface it can sit on.
+  it.each([
+    ['text', ['bg', 'surface', 'inset', 'hover', 'backdrop', 'selected', 'bad-bg', 'handle', 'tag-bg', 'accent-tint']],
+    ['text-strong', ['bg', 'surface', 'inset', 'hover', 'hover-strong']],
+    ['text-2', ['bg', 'surface', 'inset', 'hover', 'hover-strong', 'tag-bg']],
+    ['text-muted', ['bg', 'surface', 'inset', 'hover', 'selected', 'bad-bg', 'handle', 'tag-bg', 'hover-strong', 'update-bg', 'update-tint']],
+    ['accent-3', ['bg', 'surface', 'inset', 'hover', 'selected', 'accent-tag', 'accent-tint']],
+    ['ok-text', ['bg', 'surface', 'inset', 'hover', 'handle']],
+    ['warn-text', ['bg', 'surface', 'inset', 'hover']],
+    ['bad-text', ['bg', 'surface', 'inset', 'hover', 'bad-bg']],
+    ['bad-title', ['bad-bg', 'hover']],
+    ['update-text', ['surface', 'inset', 'update-bg', 'update-tint']],
+    ['update-title', ['surface', 'inset', 'update-bg', 'update-tint']],
+    ['link-badge-text', ['link-badge-bg']],
+    ['on-solid', ['primary', 'primary-hover', 'danger', 'update']],
+  ])('keeps %s readable in light', (text, backgrounds) => {
+    const low = backgrounds.flatMap(background => ['bg', 'surface', 'inset'].map((below) => {
+      const ratio = contrast(lightColor(text), over(lightColor(background), lightColor(below)));
+      return ratio < 4.5 ? `${background} over ${below}: ${ratio.toFixed(2)}` : null;
+    })).filter(Boolean);
+    expect(low).toEqual([]);
+  });
+});

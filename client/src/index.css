@@ -1,71 +1,70 @@
 :root {
-  --bg: #0b1120;
-  --surface: #131c2e;
-  --inset: #0f1729;
-  --hover: #17233a;
-  --backdrop: #060a14;
-  --border: #223049;
-  --divider: #1a2438;
-  --divider-dialog: #1f2a40;
-  --border-dashed: #2c3a55;
-  --text: #e2e8f0;
-  --text-2: #a3b1c6;
-  --text-muted: #8291a8;
-  --accent: #3b82f6;
-  --accent-2: #60a5fa;
-  --accent-3: #93c5fd;
-  --selected: #1d3a66;
-  --ok: #22c55e;
-  --warn: #f59e0b;
-  --bad: #f87171;
-  --off: #64748b;
-  --update: #8b5cf6;
-  --update-text: #c4b5fd;
-  --update-bg: rgba(139, 92, 246, 0.14);
-  --update-border: #4c3a80;
-  --bad-bg: #1f1720;
-  --bad-border: #5b2330;
-  --bad-text: #fca5a5;
+  --bg: light-dark(#f5f7fb, #0b1120);
+  --surface: light-dark(#ffffff, #131c2e);
+  --inset: light-dark(#eef2f7, #0f1729);
+  --hover: light-dark(#f0f4fa, #17233a);
+  --backdrop: light-dark(#e9eef5, #060a14);
+  --border: light-dark(#d9e1ec, #223049);
+  --divider: light-dark(#e6ebf2, #1a2438);
+  --divider-dialog: light-dark(#e6ebf2, #1f2a40);
+  --border-dashed: light-dark(#b8c4d6, #2c3a55);
+  --text: light-dark(#0f172a, #e2e8f0);
+  --text-2: light-dark(#475569, #a3b1c6);
+  --text-muted: light-dark(#566479, #8291a8);
+  --accent: light-dark(#2563eb, #3b82f6);
+  --accent-2: light-dark(#3b82f6, #60a5fa);
+  --accent-3: light-dark(#1d4ed8, #93c5fd);
+  --selected: light-dark(#dbe7fd, #1d3a66);
+  --ok: light-dark(#16a34a, #22c55e);
+  --warn: light-dark(#d97706, #f59e0b);
+  --bad: light-dark(#dc2626, #f87171);
+  --off: light-dark(#94a3b8, #64748b);
+  --update: light-dark(#7c3aed, #8b5cf6);
+  --update-text: light-dark(#6d28d9, #c4b5fd);
+  --update-bg: light-dark(rgba(124, 58, 237, 0.08), rgba(139, 92, 246, 0.14));
+  --update-border: light-dark(#c9b5f5, #4c3a80);
+  --bad-bg: light-dark(#fef2f2, #1f1720);
+  --bad-border: light-dark(#f5c2c2, #5b2330);
+  --bad-text: light-dark(#b91c1c, #fca5a5);
   --r-tile: 12px;
   --r-dialog: 16px;
   --r-control: 10px;
   --r-pill: 999px;
-  --focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.35);
+  --focus-ring: 0 0 0 3px light-dark(rgba(37, 99, 235, 0.25), rgba(96, 165, 250, 0.35));
 
-  /* Ruling R1: tokens for later tasks */
-  --selected-border: #2b4a7a;
-  --bad-title: #fecaca;
-  --ok-text: #86efac;
-  --update-title: #ddd6fe;
-  --handle: #334155;
-  --text-strong: #cbd5e1;
-  --accent-tint: rgba(59, 130, 246, 0.1);
-  --accent-tag: rgba(59, 130, 246, 0.16);
-  --update-tint: rgba(139, 92, 246, 0.12);
-  --header-bg: rgba(11, 17, 32, 0.94);
-  --backdrop-tint: rgba(6, 10, 20, 0.8);
-  --tag-bg: #1e293b;
-  --skeleton: #1a2438;
-  --skeleton-2: #151e31;
-  --warn-text: #fbbf24;
-  --hover-strong: rgba(255, 255, 255, 0.06);
+  --selected-border: light-dark(#9dbcf5, #2b4a7a);
+  --bad-title: light-dark(#991b1b, #fecaca);
+  --ok-text: light-dark(#166534, #86efac);
+  --update-title: light-dark(#5b21b6, #ddd6fe);
+  --handle: light-dark(#e2e8f0, #334155);
+  --text-strong: light-dark(#1e293b, #cbd5e1);
+  --accent-tint: light-dark(rgba(37, 99, 235, 0.07), rgba(59, 130, 246, 0.1));
+  --accent-tag: light-dark(rgba(37, 99, 235, 0.1), rgba(59, 130, 246, 0.16));
+  --update-tint: light-dark(rgba(124, 58, 237, 0.07), rgba(139, 92, 246, 0.12));
+  --header-bg: light-dark(rgba(245, 247, 251, 0.94), rgba(11, 17, 32, 0.94));
+  --backdrop-tint: light-dark(rgba(15, 23, 42, 0.35), rgba(6, 10, 20, 0.8));
+  --tag-bg: light-dark(#eef2f7, #1e293b);
+  --skeleton: light-dark(#e6ebf2, #1a2438);
+  --skeleton-2: light-dark(#eef2f7, #151e31);
+  --warn-text: light-dark(#9a4a08, #fbbf24);
+  --hover-strong: light-dark(rgba(15, 23, 42, 0.05), rgba(255, 255, 255, 0.06));
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
-  --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.5);
+  --shadow-dialog: 0 24px 64px light-dark(rgba(15, 23, 42, 0.14), rgba(0, 0, 0, 0.5));
   --on-solid: #ffffff;
   --danger: #dc2626;
-  --link-badge-bg: #334155;
-  --link-badge-text: #e2e8f0;
-  --spinner-track: rgba(147, 197, 253, 0.25);
-  --toggle-track: #334155;
-  --toggle-knob: #e2e8f0;
-  --border-hover: #334155;
+  --link-badge-bg: light-dark(#e2e8f0, #334155);
+  --link-badge-text: light-dark(#334155, #e2e8f0);
+  --spinner-track: light-dark(rgba(37, 99, 235, 0.2), rgba(147, 197, 253, 0.25));
+  --toggle-track: light-dark(#8593a8, #334155);
+  --toggle-knob: light-dark(#ffffff, #e2e8f0);
+  --border-hover: light-dark(#b8c4d6, #334155);
 
   font-family: 'IBM Plex Sans', system-ui, sans-serif;
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: dark;
+  color-scheme: light dark;
   color: var(--text);
   background-color: var(--bg);
 
@@ -74,6 +73,10 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* System has no data-theme, so the browser decides. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 body {
   margin: 0;
