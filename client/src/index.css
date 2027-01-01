@@ -124,7 +124,9 @@ body {
 }
 
 .filter {
-  flex: 1 1 260px;
+  /* Shrinks to its minimum before the host buttons start to scroll. */
+  flex: 1 100 260px;
+  min-width: 200px;
   max-width: 460px;
   display: flex;
   align-items: center;
@@ -174,7 +176,6 @@ body {
 
 .host-pills {
   min-width: 0;
-  max-width: 520px;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -2044,6 +2045,13 @@ input:checked + .toggle-slider::before {
 
 .version-refresh-error {
   color: var(--bad);
+}
+
+/* The host buttons scroll instead of dropping to a second row. */
+@media (min-width: 640px) {
+  .app-bar-inner {
+    flex-wrap: nowrap;
+  }
 }
 
 /* Phone layout (< 640px): stacked header, single-column tiles, bottom-sheet dialogs */

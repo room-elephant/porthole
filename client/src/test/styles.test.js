@@ -18,6 +18,15 @@ describe('index.css', () => {
     expect(css).toMatch(/^\.toggle-slider \{[^}]*pointer-events: none;[^}]*\}/m);
   });
 
+  // jsdom does no layout. With many hosts the search shrinks first, then the host buttons scroll, all in one row.
+  it('makes room for the host buttons by shrinking the search before they scroll', () => {
+    const rule = selector => css.match(new RegExp(`^${RegExp.escape(selector)} \\{([^}]*)\\}`, 'm'))[1];
+    expect(rule('.filter')).toMatch(/flex: 1 100 260px;/);
+    expect(rule('.filter')).toMatch(/min-width: 200px;/);
+    expect(rule('.host-pills')).not.toMatch(/max-width/);
+    expect(css).toMatch(/@media \(min-width: 640px\) \{\s*\.app-bar-inner \{\s*flex-wrap: nowrap;\s*\}\s*\}/);
+  });
+
   // A later rule wins, so the override must come after the animation it changes.
   it.each(['.modal-content', '.host-status .status-spinner', '.status-row .status-spinner', '.icon-spinner'])(
     'stops or slows the motion of %s when the browser asks for reduced motion', (selector) => {
