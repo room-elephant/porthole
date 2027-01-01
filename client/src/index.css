@@ -2189,6 +2189,7 @@ input:checked + .toggle-slider::before {
 .copy-button:hover { background: var(--handle); color: var(--text); }
 .copy-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .copy-button--copied, .copy-button--copied:hover { color: var(--ok-text); }
+.copy-button--failed, .copy-button--failed:hover { color: var(--bad-text); }
 .icon-updated { display: inline-flex; align-items: center; gap: 6px; color: var(--ok-text); }
 
 /* Link forms */

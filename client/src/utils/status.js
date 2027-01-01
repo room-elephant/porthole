@@ -28,10 +28,14 @@ const NOTES = {
 
 const EXIT_READINGS = {
   0: 'Exited cleanly.',
+  126: 'Its command could not run.',
+  127: 'Its command was not found.',
+  130: 'Interrupted, as Ctrl+C does.',
   137: 'Killed, often because it ran out of memory.',
   143: 'Stopped by a signal, as docker stop does.',
+  255: 'Exited with an error, or its host or Docker went down.',
 };
-const exitNote = code => `${EXIT_READINGS[code] ?? 'The app exited with an error; its logs say why.'} The tile won't open until it's started.`;
+const exitNote = code => `${EXIT_READINGS[code] ?? 'Exited with an error; its logs may say why.'} The tile won't open until it's started.`;
 
 /** Docker starts some times with a capital, as in "Up About a minute"; here they follow other words. */
 const lowerFirst = text => `${text[0].toLowerCase()}${text.slice(1)}`;

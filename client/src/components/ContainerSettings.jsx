@@ -198,7 +198,8 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
         closeIconPicker();
     };
 
-    const rename = value => name.rename(value, { onSaved: () => notice.announce('Name updated') });
+    // A name typed the same as the automatic one stays automatic: saved, it would look like it and could not be reset.
+    const rename = value => name.rename(value === container.defaultName ? null : value, { onSaved: () => notice.announce('Name updated') });
 
     if (choosingIcon) {
         return (
