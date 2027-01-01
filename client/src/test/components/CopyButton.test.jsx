@@ -6,7 +6,10 @@ import { copyText } from '../../utils/clipboard';
 vi.mock('../../utils/clipboard', () => ({ copyText: vi.fn() }));
 
 const button = () => screen.getByRole('button', { name: 'Copy Docker name web' });
-const click = () => act(async () => { fireEvent.click(button()); });
+const click = async () => {
+  fireEvent.click(button());
+  await act(() => Promise.resolve()); // Lets the copy finish.
+};
 const wait = ms => act(async () => { vi.advanceTimersByTime(ms); });
 
 describe('CopyButton', () => {
