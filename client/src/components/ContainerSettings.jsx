@@ -318,8 +318,8 @@ function ImageStatus({ container, highlighted }) {
         );
     }
     if (!version?.checked) {
-        // The tags can name a new major version even when the check for minor updates failed.
-        return <span className="image-status image-status--quiet">{updates.length > 0 ? 'Minor updates not checked' : 'Version unknown'}</span>;
+        // The tags can name a new major version even when another part of the check failed.
+        return <span className="image-status image-status--quiet">{updates.length > 0 ? 'Not fully checked' : 'Version unknown'}</span>;
     }
     return (
         <span className="image-status image-status--ok">
