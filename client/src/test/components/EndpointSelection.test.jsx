@@ -280,6 +280,45 @@ describe('EndpointSelection', () => {
       expect(sent).toHaveBeenCalledExactlyOnceWith(port443);
     });
 
+    it('keeps an edit of the saved URL when another row is chosen', async () => {
+      const { sent, user } = setup({ url: SAVED });
+      fireEvent.change(input(), { target: { value: 'new.example.com' } });
+      await user.click(other());
+      await released();
+      expect(sent).toHaveBeenCalledExactlyOnceWith(port443);
+      expect(input()).toHaveValue('new.example.com');
+    });
+
+    it('keeps an edit of the saved URL when something else is chosen in another browser', () => {
+      const { update } = setupUnanswered();
+      update({ container: { ...defaultProps.container, endpoints: [...PORTS, { ...custom(SAVED), selected: true }] }, selectedEndpointId: 'custom' });
+      fireEvent.change(input(), { target: { value: 'new.example.com' } });
+      update({ selectedEndpointId: 'published-port:443' });
+      expect(input()).toHaveValue('new.example.com');
+    });
+
+    it.each([['half-typed', 'new.ex'], ['cleared', '']])('does not save a %s URL when only the window loses focus', async (_, text) => {
+      const { sent } = setup({ url: SAVED });
+      input().focus();
+      fireEvent.change(input(), { target: { value: text } });
+      // The field stays the active element while another tab or window is in front.
+      fireEvent.blur(input(), { relatedTarget: null });
+      await released();
+      expect(sent).not.toHaveBeenCalled();
+      expect(input()).toHaveValue(text);
+    });
+
+    it.each(['contextMenu', 'dragEnd'])('still saves when leaving after a press that ended with %s', async (end) => {
+      const { sent, user } = setup();
+      await user.click(input());
+      fireEvent.mouseDown(input());
+      fireEvent[end](input());
+      fireEvent.change(input(), { target: { value: 'app.example.com' } });
+      act(() => screen.getByRole('button', { name: 'Close' }).focus());
+      await released();
+      expect(sent).toHaveBeenCalledExactlyOnceWith(custom('https://app.example.com'));
+    });
+
     it('waits for the mouse to be released, so that nothing moves away from under the click', async () => {
       const { sent } = setup();
       const heading = screen.getByRole('heading', { name: 'Image' });
