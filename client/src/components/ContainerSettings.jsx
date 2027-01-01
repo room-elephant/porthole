@@ -11,7 +11,7 @@ import UrlField from './UrlField';
 import UpdatedNotice from './UpdatedNotice';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { imageSearchTerm } from '../utils/icons';
-import { highlightedUpdates, statusDetail } from '../utils/status';
+import { shownUpdates, statusDetail } from '../utils/status';
 import { EMPTY_URL, splitUrl } from '../utils/urls';
 import { NO_ENDPOINT_ID, endpointTag, groupEndpointsBySource, isValidCustomUrl } from '../utils/endpoints';
 
@@ -298,15 +298,22 @@ function ReleaseNotes({ updates }) {
     );
 }
 
-function ImageStatus({ version, highlighted }) {
-    if (highlighted.length > 0) {
-        const onlyMajor = highlighted.every(update => update.kind === 'NEW_MAJOR_VERSION');
-        return <span className="image-status image-status--update">{onlyMajor ? 'New major version' : 'Update available'}</span>;
+function ImageStatus({ container, highlighted }) {
+    const { version, updateBadge } = container;
+    const updates = version?.updates ?? [];
+    // With no badge, an update is still named, because the container isn't up to date.
+    const named = updateBadge === 'none' ? updates : highlighted;
+    if (named.length > 0) {
+        const onlyMajor = named.every(update => update.kind === 'NEW_MAJOR_VERSION');
+        return (
+            <span className={`image-status image-status--${highlighted.length > 0 ? 'update' : 'quiet'}`}>
+                {onlyMajor ? 'New major version' : 'Update available'}
+            </span>
+        );
     }
     if (!version?.checked) {
         // The tags can name a new major version even when the check for minor updates failed.
-        const knowsMajor = version?.updates.length > 0;
-        return <span className="image-status image-status--unknown">{knowsMajor ? 'Minor updates not checked' : 'Version unknown'}</span>;
+        return <span className="image-status image-status--quiet">{updates.length > 0 ? 'Minor updates not checked' : 'Version unknown'}</span>;
     }
     return (
         <span className="image-status image-status--ok">
@@ -319,14 +326,14 @@ function ImageStatus({ version, highlighted }) {
 function ImageCard({ container }) {
     const { version } = container;
     const updates = version?.updates ?? [];
-    const highlighted = highlightedUpdates(container);
+    const highlighted = shownUpdates(container);
     const newVersions = updates.filter(update => update.kind in VERSION_LABELS);
     const changedImage = updates.find(update => update.kind in CHANGED_IMAGE_NOTES);
 
     return (
         <div className={`image-card ${highlighted.length > 0 ? 'image-card--update' : ''}`}>
             <div className="image-card-header">
-                <ImageStatus version={version} highlighted={highlighted} />
+                <ImageStatus container={container} highlighted={highlighted} />
             </div>
             <div className="image-card-body">
                 <span className="image-name">{container.image}</span>

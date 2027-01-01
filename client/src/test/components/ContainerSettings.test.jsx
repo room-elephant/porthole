@@ -304,12 +304,24 @@ describe('ContainerSettings', () => {
       expect(box('New major')).toHaveClass('version-box--latest');
     });
 
-    it('still highlights every update with none, which only turns the badge off', () => {
+    it('names and lists the updates without highlighting them with none', () => {
       renderChoice('none', MINOR, MAJOR);
-      expect(screen.getByText('Update available')).toBeInTheDocument();
-      expect(card()).toHaveClass('image-card--update');
-      expect(box('Latest')).toHaveClass('version-box--latest');
-      expect(box('New major')).toHaveClass('version-box--latest');
+      expect(screen.getByText('Update available')).toHaveClass('image-status--quiet');
+      expect(card()).not.toHaveClass('image-card--update');
+      expect(box('Latest')).toHaveTextContent('17.12-alpine');
+      expect(box('Latest')).not.toHaveClass('version-box--latest');
+      expect(box('New major')).toHaveTextContent('19.0-alpine');
+      expect(box('New major')).not.toHaveClass('version-box--latest');
+    });
+
+    it('names a new major version quietly with none', () => {
+      renderChoice('none', MAJOR);
+      expect(screen.getByText('New major version')).toHaveClass('image-status--quiet');
+    });
+
+    it('is up to date with none when there is no update', () => {
+      renderChoice('none');
+      expect(screen.getByText('Up to date')).toBeInTheDocument();
     });
   });
 

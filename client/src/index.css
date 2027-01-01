@@ -1078,7 +1078,7 @@ input:checked + .toggle-slider::before {
   color: var(--ok-text);
 }
 
-.image-status--unknown {
+.image-status--quiet {
   color: var(--text-2);
 }
 

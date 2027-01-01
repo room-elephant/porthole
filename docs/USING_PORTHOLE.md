@@ -94,7 +94,7 @@ To go back to automatic selection, use the API: `PATCH /api/entries/{id}` with `
 - **Only minor**: every update except a new major version, so rebuilt images and patches count. Choose it for a container that you keep on its major version, such as a database.
 - **None**: no badge.
 
-The settings list every update whatever you choose, and checks continue. With **Only minor**, a new major version is listed without being highlighted, and a container with no other update is **Up to date**, or **Minor updates not checked** if that check failed.
+Checks continue whatever you choose. The settings list every update, but highlight only those that show the badge. With **Only minor**, a container whose only update is a new major version is **Up to date**, or **Minor updates not checked** if the check for the others failed.
 
 #### Hiding Containers
 
