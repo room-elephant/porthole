@@ -5,7 +5,7 @@ import { Link, Loader2, Plus } from 'lucide-react';
 import AddLink from './AddLink';
 import HiddenContainerRow from './HiddenContainerRow';
 import Modal from './Modal';
-import { ASSETS, GROUP_BY, RELEASES_URL } from '../constants';
+import { ASSETS, GROUP_BY, RELEASES_URL, THEME } from '../constants';
 import { plural } from '../utils/containers';
 import { byDisplayName, DASHBOARD_KEY, notShownReason } from '../utils/dashboard';
 import { checkedTime, sinceTime } from '../utils/times';
@@ -28,11 +28,32 @@ const versionCheckText = (checking, lastCompletedAt) => {
     return lastCompletedAt && `Last checked ${checkedTime(lastCompletedAt)}`;
 };
 
+const THEME_OPTIONS = [
+    { value: THEME.SYSTEM, label: 'System' },
+    { value: THEME.LIGHT, label: 'Light' },
+    { value: THEME.DARK, label: 'Dark' },
+];
+
 const GROUP_OPTIONS = [
     { value: GROUP_BY.HOST_STACK, label: 'Host › Stack' },
     { value: GROUP_BY.HOST, label: 'Host' },
     { value: GROUP_BY.STACK, label: 'Stack' },
 ];
+
+function SegmentedSetting({ label, options, value, onChange }) {
+    return (
+        <div className="segmented-field">
+            <span>{label}</span>
+            <fieldset aria-label={label} className="segmented">
+                {options.map(option => (
+                    <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
+                        {option.label}
+                    </button>
+                ))}
+            </fieldset>
+        </div>
+    );
+}
 
 function ToggleSetting({ label, help, checked, onChange }) {
     const id = useId();
@@ -114,6 +135,8 @@ function AppSettings({
     showAll,
     onToggleShowStopped,
     onToggleShowAll,
+    theme,
+    onThemeChange,
     groupBy,
     onGroupByChange,
     counts = {},
@@ -178,16 +201,8 @@ function AppSettings({
 
             <section ref={dashboardRef} className="settings-block" tabIndex={-1}>
                 <h3 className="settings-heading-sm">Dashboard</h3>
-                <div className="segmented-field">
-                    <span>Group by</span>
-                    <fieldset aria-label="Group by" className="segmented">
-                        {GROUP_OPTIONS.map(option => (
-                            <button key={option.value} type="button" aria-pressed={groupBy === option.value} onClick={() => onGroupByChange(option.value)}>
-                                {option.label}
-                            </button>
-                        ))}
-                    </fieldset>
-                </div>
+                <SegmentedSetting label="Theme" options={THEME_OPTIONS} value={theme} onChange={onThemeChange} />
+                <SegmentedSetting label="Group by" options={GROUP_OPTIONS} value={groupBy} onChange={onGroupByChange} />
                 <ToggleSetting label="Show stopped containers" help="Dashed, after running ones." checked={showStopped} onChange={onToggleShowStopped} />
                 <ToggleSetting label="Show containers without a web UI" help="As chips under their group." checked={showAll} onChange={onToggleShowAll} />
                 {hiddenContainers.length > 0 && (

@@ -1383,8 +1383,9 @@ input:checked + .toggle-slider::before {
 
 .segmented-field {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   font-size: 14px;
 }
 
@@ -2063,6 +2064,12 @@ input:checked + .toggle-slider::before {
 
   .modal-body {
     overflow-y: auto;
+  }
+
+  .segmented-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
   }
 
   .segmented {

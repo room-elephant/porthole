@@ -9,6 +9,7 @@ import ContainerSettingsHost from './components/ContainerSettingsHost';
 import { useDashboard } from './hooks/useDashboard';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useSettingsFocus } from './hooks/useSettingsFocus';
+import { useTheme } from './hooks/useTheme';
 import { EXTERNAL, STORAGE_KEYS, GROUP_BY } from './constants';
 import { buildSections, hiddenMatches } from './utils/containers';
 import { stackOptions } from './utils/links';
@@ -79,6 +80,7 @@ function App() {
   const [showStopped, setShowStopped] = useLocalStorage(STORAGE_KEYS.SHOW_STOPPED, false);
   const [storedGroupBy, setGroupBy] = useLocalStorage(STORAGE_KEYS.GROUP_BY, GROUP_BY.HOST_STACK);
   const groupBy = Object.values(GROUP_BY).includes(storedGroupBy) ? storedGroupBy : GROUP_BY.HOST_STACK;
+  const [theme, setTheme] = useTheme();
   const { data: fetched, isLoading, error } = useDashboard();
   const data = fetched ?? EMPTY;
   const { links } = data;
@@ -169,6 +171,8 @@ function App() {
           showAll={showAll}
           onToggleShowStopped={setShowStopped}
           onToggleShowAll={setShowAll}
+          theme={theme}
+          onThemeChange={setTheme}
           groupBy={groupBy}
           onGroupByChange={setGroupBy}
           counts={counts}
