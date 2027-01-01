@@ -1,4 +1,4 @@
-import { compareNames } from './names';
+import { compareNames, compareNamesExactly } from './names';
 
 /** The dashboard query's key; every write refreshes it. */
 export const DASHBOARD_KEY = ['dashboard'];
@@ -65,5 +65,10 @@ export const notShownReason = (container, { showAll, showStopped, showSelf }) =>
 /** The server sends every container; the browser decides which ones to show. */
 export const isShown = (container, settings) => !container.hidden && notShownReason(container, settings) === null;
 
-/** Containers in the order lists of hidden ones use. */
-export const byDisplayName = (a, b) => compareNames(a.displayName, b.displayName);
+/** Containers by display name. Host order and container name settle ties, so Docker's listing order never shows. */
+export const byDisplayName = (sources) => {
+  const hostOrder = new Map(sources.map((source, index) => [source.id, index]));
+  return (a, b) => compareNames(a.displayName, b.displayName)
+    || hostOrder.get(a.sourceId) - hostOrder.get(b.sourceId)
+    || compareNamesExactly(a.name, b.name);
+};

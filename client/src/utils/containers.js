@@ -25,13 +25,9 @@ const orderedProjects = keys => {
  return unique.has(null) ? [null, ...projects] : projects;
 };
 
-/** Running before stopped, then by display name. Host order and container name settle ties, so Docker's listing order never shows. */
-const inDisplayOrder = sources => {
- const hostOrder = new Map(sources.map((source, index) => [source.id, index]));
- return (a, b) => isStopped(a) - isStopped(b)
-  || byDisplayName(a, b)
-  || hostOrder.get(a.sourceId) - hostOrder.get(b.sourceId)
-  || compareNamesExactly(a.name, b.name);
+const runningFirst = sources => {
+ const byName = byDisplayName(sources);
+ return (a, b) => isStopped(a) - isStopped(b) || byName(a, b);
 };
 
 const externalSection = (links, mode) => {
@@ -48,7 +44,7 @@ export const buildSections = ({ sources, containers, links = [], groupBy: mode, 
  const visible = containers.filter(container => {
   const source = sourceById.get(container.sourceId);
   return source && matchesFilter(container, query, source.name);
- }).sort(inDisplayOrder(visibleSources));
+ }).sort(runningFirst(visibleSources));
  const showLinks = hostFilter === 'all' || hostFilter === EXTERNAL.ID;
  const visibleLinks = showLinks ? sortLinks(links.filter(link => matchesLinkFilter(link, query))) : [];
  const filtering = query.trim() !== '';
@@ -100,7 +96,7 @@ export const hiddenMatches = ({ sources, containers, hostFilter, query }) => {
  const names = new Map(sources.filter(source => hostFilter === 'all' || source.id === hostFilter).map(source => [source.id, source.name]));
  return containers
   .filter(container => container.hidden && names.has(container.sourceId) && matchesFilter(container, query, names.get(container.sourceId)))
-  .sort(byDisplayName);
+  .sort(byDisplayName(sources));
 };
 
 export const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;

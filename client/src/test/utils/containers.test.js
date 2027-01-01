@@ -145,6 +145,12 @@ describe('hidden matches', () => {
   expect(names({hostFilter:'walker'})).toEqual(['web-b']);
   expect(names({hostFilter:'_external'})).toEqual([]);
  });
+ it('orders equal names by configured host, then container name, whatever order Docker lists', () => {
+  const same=[{...make('db','mike'),name:'a'},{...make('db','walker'),name:'b'},{...make('DB','walker'),name:'a'}];
+  const order=list=>hiddenMatches({sources,containers:list,hostFilter:'all',query:'db'}).map(c=>`${c.sourceId}:${c.name}`);
+  expect(order(same)).toEqual(['walker:a','walker:b','mike:a']);
+  expect(order(same.toReversed())).toEqual(['walker:a','walker:b','mike:a']);
+ });
 });
 
 describe('container order', () => {
