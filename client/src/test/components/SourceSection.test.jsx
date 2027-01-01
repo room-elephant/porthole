@@ -78,6 +78,7 @@ describe('source sections', () => {
   renderSection([], { sources: [{ ...source, status, error: 'Could not retrieve containers' }] });
   expect(document.querySelector('.banner-offline')).toBeNull();
   expect(screen.getByRole('alert').textContent).toBe('Unreachable · Retrying automatically');
+  expect(screen.getByRole('alert')).toHaveAttribute('title', 'Could not retrieve containers');
   expect(document.querySelector('.empty-state')).toBeNull();
  });
 
