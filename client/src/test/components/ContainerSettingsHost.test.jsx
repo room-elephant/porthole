@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import ContainerSettingsHost from '../../components/ContainerSettingsHost';
 import { renameEntry, setEntryShowUpdateBadge } from '../../api';
-import { createMockContainer, publishedEndpoint, renderInventory, renderWithQuery } from '../testUtils';
+import { createMockContainer, publishedEndpoint, renderInventory, renderWithQuery, createVersion } from '../testUtils';
 
 vi.mock('../../api', () => ({ renameEntry: vi.fn(), setEntryShowUpdateBadge: vi.fn(), selectContainerEndpoint: vi.fn() }));
 
@@ -35,12 +35,12 @@ describe('ContainerSettingsHost', () => {
   });
 
   it('follows changes to the container while open', () => {
-    const version = { currentVersion: '1.0', latestVersion: null, update: 'CHANGED' };
+    const version = createVersion('1.0', { kind: 'CHANGED', version: null, tag: 'latest' });
     const ambiguous = createMockContainer({ version, endpoints: [publishedEndpoint(80, false), publishedEndpoint(443, false)] });
     const view = renderWithQuery(<ContainerSettingsHost container={ambiguous} source={source} open onClose={vi.fn()} />);
     expect(screen.getByRole('radio', { name: 'No web UI' })).not.toBeChecked();
     expect(screen.getByText('The image behind this tag was updated')).toBeInTheDocument();
-    view.rerender(<ContainerSettingsHost container={{ ...ambiguous, hasWebUi: false, version: { ...version, update: 'REBUILT' } }} source={source} open onClose={vi.fn()} />);
+    view.rerender(<ContainerSettingsHost container={{ ...ambiguous, hasWebUi: false, version: createVersion('1.0', { kind: 'REBUILT', version: null, tag: 'latest' }) }} source={source} open onClose={vi.fn()} />);
     expect(screen.getByRole('radio', { name: 'No web UI' })).toBeChecked();
     expect(screen.getByText('Same version, rebuilt image')).toBeInTheDocument();
   });
@@ -73,7 +73,7 @@ describe('ContainerSettingsHost', () => {
   });
 
   it('still lists the new version when the badge is off', () => {
-    const version = { currentVersion: '1.0', latestVersion: '1.1', update: 'NEWER_VERSION' };
+    const version = createVersion('1.0', { version: '1.1' });
     const host = overrides => <ContainerSettingsHost container={createMockContainer({ version, ...overrides })} source={source} open onClose={vi.fn()} />;
     const view = renderWithQuery(host());
     expect(document.querySelector('.icon-edit .update-badge')).toBeInTheDocument();

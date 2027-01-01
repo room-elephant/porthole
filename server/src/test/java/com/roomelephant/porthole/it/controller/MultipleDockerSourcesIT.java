@@ -16,6 +16,8 @@ import com.roomelephant.porthole.it.infra.PortholeContainer;
 import com.roomelephant.porthole.versions.ReleaseLink;
 import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionInfo;
+import com.roomelephant.porthole.versions.VersionInfos;
+import com.roomelephant.porthole.versions.VersionUpdate;
 import java.time.Duration;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -132,9 +134,9 @@ class MultipleDockerSourcesIT {
             var containers = inventory().containers();
             assertThat(containers).allSatisfy(c -> assertThat(c.version()).isNotNull());
             assertThat(containers.get(0).version().currentVersion()).isEqualTo("1.0");
-            assertThat(containers.get(0).version().update()).isEqualTo(UpdateKind.CHANGED);
+            assertThat(VersionInfos.only(containers.get(0).version()).kind()).isEqualTo(UpdateKind.CHANGED);
             assertThat(containers.get(1).version().currentVersion()).isEqualTo("2.0");
-            assertThat(containers.get(1).version().update()).isNull();
+            assertThat(containers.get(1).version().updates()).isEmpty();
         });
         walker.verify(getRequestedFor(urlPathMatching("/(?:v[0-9.]+/)?images/image-walker/json")));
         mike.verify(getRequestedFor(urlPathMatching("/(?:v[0-9.]+/)?images/image-mike/json")));
@@ -142,7 +144,7 @@ class MultipleDockerSourcesIT {
     }
 
     @ParameterizedTest
-    @CsvSource({"1.0, , REBUILT", "2.0, 2.0, NEWER_VERSION", ", , CHANGED"})
+    @CsvSource({"1.0, , REBUILT", "2.0, 2.0, NEW_MAJOR_VERSION", ", , CHANGED"})
     @NoNewHints
     void aMovedTagSaysWhatIsBehindIt(String replacement, String latest, UpdateKind expected) {
         String child = "sha256:" + "c".repeat(64);
@@ -168,9 +170,14 @@ class MultipleDockerSourcesIT {
             assertThat(inventory().containers().getFirst().version())
                     .isEqualTo(new VersionInfo(
                             "1.0",
-                            latest,
-                            expected,
-                            new ReleaseLink("https://github.com/nginx/nginx/releases", false)));
+                            true,
+                            List.of(new VersionUpdate(
+                                    expected,
+                                    latest,
+                                    "latest",
+                                    false,
+                                    null,
+                                    new ReleaseLink("https://github.com/nginx/nginx/releases", false)))));
         });
     }
 

@@ -166,3 +166,17 @@ export const inventoryWithSelection = (inventory, { entryId, selectedEndpoint })
     return { ...container, endpoints, hasEndpoints: endpoints.length > 0, hasWebUi: selectedEndpoint.source !== 'none' && endpoints.length > 0 };
   }),
 });
+
+/** One available update as the API reports it. */
+export const createUpdate = (update = {}) => ({
+  kind: 'NEWER_VERSION',
+  version: '1.1',
+  tag: update.version ?? '1.1',
+  variantChanged: false,
+  newestVersion: null,
+  releases: null,
+  ...update,
+});
+
+/** A checked version with the given updates. */
+export const createVersion = (currentVersion, ...updates) => ({ currentVersion, checked: true, updates: updates.map(createUpdate) });

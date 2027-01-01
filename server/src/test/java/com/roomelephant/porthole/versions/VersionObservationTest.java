@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 import com.roomelephant.porthole.fleet.*;
 import com.roomelephant.porthole.shared.ImageReference;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -41,32 +42,54 @@ class VersionObservationTest {
         return new ManifestEvidence(new RegistryLookup.Unavailable<>("offline"), Map.of());
     }
 
-    @ParameterizedTest
-    @CsvSource({
-        "lscr.io/linuxserver/transmission:4.0.5, 4.0.5, 4.0.5 4.1.5 2021.11.18, 4.1.5, true",
-        "lscr.io/linuxserver/sonarr:4.0.20, 4.0.20, 4.0.19 4.0.20 5.14, 4.0.20, false",
-        "acme/app:latest, 4.0.5, 4.1.5 5.14 2021.11.18, 4.1.5, false",
-        "nginx:1.25, 1.25.3, 1.25 1.26 1.27.1, 1.26, true",
-        "cloudflare/cloudflared:2026.12.1, 2026.12.1, 2026.12.2 9.9.9, 2026.12.2, true",
-        "acme/app:1.0.0, 1.0.0, 2.0, , false",
-        "lscr.io/linuxserver/jellyfin:version-12.4ubu2604, 12.4ubu2604-ls64, 2021.12.16, , false",
-        "acme/app:latest, 0.9.0-amd64, 0.10.0 2021.12.16, 0.10.0, false"
-    })
-    void latestReleaseIsNumberedLikeTheInstalledOne(
-            String image, String current, String tags, String latest, boolean update) {
-        var observation = new VersionObservation(
+    private static VersionObservation observed(
+            String image, String current, @Nullable String tags, ManifestEvidence manifests) {
+        return new VersionObservation(
                 image,
                 A,
                 current,
                 List.of(A),
-                new TagCatalogue(List.of(tags.split(" "))),
-                manifest(false),
+                tags == null ? null : new TagCatalogue(List.of(tags.split(" "))),
+                manifests,
                 null,
                 null,
-                null);
+                null,
+                Map.of());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "lscr.io/linuxserver/transmission:4.0.5, 4.0.5, 4.0.5 4.1.5 2021.11.18, NEWER_VERSION 4.1.5 4.1.5",
+        "postgres:17.2-alpine, 17.2, 17.12-alpine 19.0-alpine, NEWER_VERSION 17.12 17.12-alpine; NEW_MAJOR_VERSION 19.0 19.0-alpine",
+        "mongo:7.0.50-jammy, 7.0.50, 7.0.50-jammy 9.0.9, NEW_MAJOR_VERSION 9.0.9 null",
+        "cloudflare/cloudflared:2026.12.1, 2026.12.1, 2026.12.2 2027.1.0 9.9.9, NEWER_VERSION 2027.1.0 2027.1.0",
+        // The digest says whether such a tag has an update.
+        "acme/app:latest, 4.0.5, 4.1.5 5.14, ''"
+    })
+    void listsTheUpdatesThatTheTagsOffer(String image, String current, String tags, String updates) {
+        VersionInfo info = observed(image, current, tags, manifest(false)).toVersionInfo();
+        assertEquals(updates, VersionInfos.summary(info));
+        assertTrue(info.checked());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "nginx:1.25, 1.25, true, true",
+        "nginx:1.25, 1.25, false, true",
+        "nginx:1.25, , true, false",
+        "nginx:latest, , true, true",
+        "nginx:latest, 1.25, false, false",
+        // Only the digest shows updates within a single number.
+        "postgres:17, 17, true, true",
+        "postgres:17, 17, false, false",
+        "postgres:17, , true, false",
+        "'', 1.25, true, false"
+    })
+    void saysWhetherTheAnswerIsKnown(String image, @Nullable String tags, boolean digestsKnown, boolean checked) {
         assertEquals(
-                new VersionInfo(current, latest, update ? UpdateKind.NEWER_VERSION : null, null),
-                observation.toVersionInfo());
+                new VersionInfo("1", checked, List.of()),
+                observed(image, "1", tags, digestsKnown ? manifest(false) : unavailable())
+                        .toVersionInfo());
     }
 
     @ParameterizedTest
@@ -74,6 +97,8 @@ class VersionObservationTest {
         // image, running label, new label, tags, shown as running, latest, kind
         "lscr.io/linuxserver/transmission:4.1.5, 4.1.5-r0-ls377, 4.1.5-r0-ls378, 4.1.5, 4.1.5, , REBUILT",
         "acme/app:latest, 1.25.3, 1.26.0, 1.25.3 1.26.0 1.27.0, 1.25.3, 1.26.0, NEWER_VERSION",
+        "acme/app:latest, 1.9.0, 2.0.0, 1.9.0 2.0.0, 1.9.0, 2.0.0, NEW_MAJOR_VERSION",
+        "acme/app:latest, 2026.12.1, 2027.1.0, 2026.12.1 2027.1.0, 2026.12.1, 2027.1.0, NEWER_VERSION",
         "acme/app:latest, 0.11.1-amd64, 0.11.1, 0.11.1, 0.11.1-amd64, , REBUILT",
         "nginx:1.25, 1.25.3, 1.25.5, 1.25, 1.25.3, 1.25.5, NEWER_VERSION",
         "nginx:1.25, 1.25.3-r1, 1.25.5-r0, 1.25, 1.25.3, 1.25.5, NEWER_VERSION",
@@ -122,8 +147,42 @@ class VersionObservationTest {
         when(registry.readImage(reference, B, "linux", "arm64"))
                 .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), labels(replacement))));
         assertEquals(
-                new VersionInfo(current, latest, kind, null),
+                new VersionInfo(
+                        current,
+                        true,
+                        List.of(new VersionUpdate(kind, latest, reference.lookupTag(), false, null, null))),
                 service.resolve(KEY, null).toVersionInfo());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // A rebuild that can be pulled wins over a version that can't.
+        "8.2.1-alpine, 8.2.1, 8.2.1, 8.2.1-alpine 9.0.0-alpine, REBUILT null 8.2.1-alpine; NEW_MAJOR_VERSION 9.0.0 9.0.0-alpine, ",
+        "7.0.50-jammy, 7.0.50, 7.0.50, 7.0.50-jammy 7.0.51, REBUILT null 7.0.50-jammy, 7.0.51",
+        "17.2-alpine, 17.2, 17.2, 17.2-alpine 17.12-alpine, NEWER_VERSION 17.12 17.12-alpine, ",
+        // The tag itself moved to a new major version: one is enough, and one that can be pulled wins.
+        "3, 3.9.0, 4.0.1, 3 3.9.0 4 4.0.1, NEW_MAJOR_VERSION 4 4, ",
+        "3-slim, 3.9.0, 4.0.1, 3-slim 3.9.0 4 4.0.1, NEW_MAJOR_VERSION 4.0.1 3-slim, ",
+        "3-slim, 3.9.0, 4.0.1, 3-slim 3.9.0 4 4.0.1 5 5.0.0, NEW_MAJOR_VERSION 4.0.1 3-slim, 5"
+    })
+    void aChangedImageShowsNextToWhatTheTagsOffer(
+            String tag, String label, String replacement, String tags, String updates, @Nullable String newest) {
+        var image = ImageReference.tryParse("acme/app:" + tag).orElseThrow();
+        when(docker.inspectContainer(KEY))
+                .thenReturn(new ContainerInspection("acme/app:" + tag, A, List.of(), labels(label)));
+        when(docker.inspectImage("local", A))
+                .thenReturn(new ImageInspection(List.of("acme/app@" + A), "linux", "arm64", List.of(), labels(label)));
+        when(registry.listTags(image))
+                .thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of(tags.split(" ")))));
+        when(registry.readManifests(any(), any())).thenReturn(unavailable());
+        when(registry.readManifests(image, List.of(A))).thenReturn(manifest(true));
+        when(registry.readImage(image, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), labels(replacement))));
+
+        VersionInfo info = service.resolve(KEY, null).toVersionInfo();
+
+        assertEquals(updates, VersionInfos.summary(info));
+        assertEquals(newest, info.updates().getFirst().newestVersion());
     }
 
     @Test
@@ -146,7 +205,10 @@ class VersionObservationTest {
                 .thenReturn(new RegistryLookup.Available<>(
                         new ImageMetadata(List.of("VERSION=docker"), labels("1.42.2-ls2"))));
         assertEquals(
-                new VersionInfo("docker", "1.42.2", UpdateKind.NEWER_VERSION, null),
+                new VersionInfo(
+                        "docker",
+                        true,
+                        List.of(new VersionUpdate(UpdateKind.NEWER_VERSION, "1.42.2", "latest", false, null, null))),
                 service.resolve(KEY, null).toVersionInfo());
     }
 
@@ -161,7 +223,8 @@ class VersionObservationTest {
         when(registry.readImage(IMAGE, B, "linux", "arm64"))
                 .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), labels("1.0.3"))));
         assertEquals(
-                UpdateKind.REBUILT, service.resolve(KEY, null).toVersionInfo().update());
+                UpdateKind.REBUILT,
+                VersionInfos.only(service.resolve(KEY, null).toVersionInfo()).kind());
     }
 
     @Test
@@ -176,7 +239,8 @@ class VersionObservationTest {
         when(registry.readImage(image, B, "linux", "arm64"))
                 .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), labels("1.0"))));
         assertEquals(
-                UpdateKind.CHANGED, service.resolve(KEY, null).toVersionInfo().update());
+                UpdateKind.CHANGED,
+                VersionInfos.only(service.resolve(KEY, null).toVersionInfo()).kind());
     }
 
     private static Map<String, String> labels(String version) {
@@ -189,7 +253,8 @@ class VersionObservationTest {
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true));
         when(registry.readImage(IMAGE, B, "linux", "arm64")).thenReturn(new RegistryLookup.Unavailable<>("offline"));
         assertEquals(
-                new VersionInfo("1.0", null, UpdateKind.CHANGED, null),
+                new VersionInfo(
+                        "1.0", true, List.of(new VersionUpdate(UpdateKind.CHANGED, null, "1.0", false, null, null))),
                 service.resolve(KEY, null).toVersionInfo());
     }
 
@@ -197,7 +262,7 @@ class VersionObservationTest {
     void theReplacementIsReadOnlyWhenItDecidesTheKind() {
         when(registry.listTags(IMAGE))
                 .thenReturn(
-                        new RegistryLookup.Available<>(new TagCatalogue(List.of("2.0"))),
+                        new RegistryLookup.Available<>(new TagCatalogue(List.of("1.1"))),
                         new RegistryLookup.Available<>(new TagCatalogue(List.of("1.0"))));
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true), manifest(false));
         service.resolve(KEY, null);
@@ -209,7 +274,7 @@ class VersionObservationTest {
     void catalogueFailureDoesNotBlockChangedImage() {
         when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Unavailable<>("offline"));
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true));
-        assertNotNull(service.resolve(KEY, null).toVersionInfo().update());
+        assertFalse(service.resolve(KEY, null).toVersionInfo().updates().isEmpty());
     }
 
     @Test
@@ -217,8 +282,7 @@ class VersionObservationTest {
         when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("2.0"))));
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(unavailable());
         assertEquals(
-                new VersionInfo("1.0", "2.0", UpdateKind.NEWER_VERSION, null),
-                service.resolve(KEY, null).toVersionInfo());
+                VersionInfos.newMajor("1.0", "2.0"), service.resolve(KEY, null).toVersionInfo());
     }
 
     @Test
@@ -232,8 +296,8 @@ class VersionObservationTest {
         var first = service.resolve(KEY, null);
         var second = service.resolve(KEY, first);
         var third = service.resolve(KEY, second);
-        assertNotNull(second.toVersionInfo().update());
-        assertEquals(new VersionInfo("1.0", "1.0", null, null), third.toVersionInfo());
+        assertFalse(second.toVersionInfo().updates().isEmpty());
+        assertEquals(VersionInfos.upToDate("1.0"), third.toVersionInfo());
     }
 
     @Test
@@ -244,7 +308,7 @@ class VersionObservationTest {
                         new RegistryLookup.Available<>(new TagCatalogue(List.of("1.0"))));
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true), unavailable());
         var first = service.resolve(KEY, null);
-        assertNotNull(service.resolve(KEY, first).toVersionInfo().update());
+        assertFalse(service.resolve(KEY, first).toVersionInfo().updates().isEmpty());
     }
 
     @Test
@@ -258,9 +322,7 @@ class VersionObservationTest {
         when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection("nginx:1.0", B, List.of(), Map.of()));
         when(docker.inspectImage("local", B))
                 .thenReturn(new ImageInspection(List.of("nginx@" + A), "linux", "arm64", List.of(), Map.of()));
-        assertEquals(
-                new VersionInfo("1.0", null, null, null),
-                service.resolve(KEY, first).toVersionInfo());
+        assertEquals(VersionInfos.unknown("1.0"), service.resolve(KEY, first).toVersionInfo());
     }
 
     @Test
@@ -269,7 +331,7 @@ class VersionObservationTest {
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(true));
         var first = service.resolve(KEY, null);
         when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection("nginx:1.0", null, List.of(), Map.of()));
-        assertNull(service.resolve(KEY, first).toVersionInfo().update());
+        assertEquals(List.of(), service.resolve(KEY, first).toVersionInfo().updates());
     }
 
     @Test
@@ -304,7 +366,7 @@ class VersionObservationTest {
                         .header("Content-Type", "bad-type")
                         .header("Docker-Content-Digest", A));
         assertEquals(
-                new VersionInfo("1.0", "2.0", UpdateKind.NEWER_VERSION, null),
+                VersionInfos.newMajor("1.0", "2.0"),
                 new VersionResolver(docker, adapter, links).resolve(KEY, null).toVersionInfo());
         server.verify();
     }
@@ -322,7 +384,7 @@ class VersionObservationTest {
 
         assertEquals(
                 new ReleaseLink("https://github.com/acme/app/releases/tag/2.0", true),
-                service.resolve(KEY, null).toVersionInfo().releases());
+                VersionInfos.only(service.resolve(KEY, null).toVersionInfo()).releases());
     }
 
     @Test
@@ -333,7 +395,7 @@ class VersionObservationTest {
 
         assertEquals(
                 new ReleaseLink("https://github.com/acme/app/releases", false),
-                service.resolve(KEY, null).toVersionInfo().releases());
+                VersionInfos.only(service.resolve(KEY, null).toVersionInfo()).releases());
         verifyNoInteractions(pages);
     }
 
@@ -343,7 +405,7 @@ class VersionObservationTest {
         when(registry.listTags(IMAGE)).thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("1.0"))));
         when(registry.readManifests(IMAGE, List.of(A))).thenReturn(manifest(false));
 
-        assertNull(service.resolve(KEY, null).toVersionInfo().releases());
+        assertEquals(List.of(), service.resolve(KEY, null).toVersionInfo().updates());
         verifyNoInteractions(pages);
     }
 
@@ -381,7 +443,7 @@ class VersionObservationTest {
 
         assertEquals(
                 new ReleaseLink("https://github.com/acme/app/releases/tag/2.0.0.11-ls3", true),
-                service.resolve(KEY, null).toVersionInfo().releases());
+                VersionInfos.only(service.resolve(KEY, null).toVersionInfo()).releases());
     }
 
     // Such as Ubuntu's 24.04, inherited from the base image.
@@ -390,17 +452,23 @@ class VersionObservationTest {
         newerImageStates("24.04");
         when(pages.find(new GitHubRepository("acme", "app"), "24.04")).thenReturn(ReleasePages.Answer.FOUND);
 
-        assertFalse(service.resolve(KEY, null).toVersionInfo().releases().exact());
+        assertFalse(VersionInfos.only(service.resolve(KEY, null).toVersionInfo())
+                .releases()
+                .exact());
     }
 
     @Test
     void aNewerImageThatCannotBeReadLinksToTheList() {
         newerImageStates("2.0.0");
         when(registry.readImage(NEWER, B, "linux", "arm64")).thenReturn(new RegistryLookup.Unavailable<>("offline"));
-        assertFalse(service.resolve(KEY, null).toVersionInfo().releases().exact());
+        assertFalse(VersionInfos.only(service.resolve(KEY, null).toVersionInfo())
+                .releases()
+                .exact());
 
         when(registry.readManifests(NEWER, List.of(A))).thenReturn(unavailable());
-        assertFalse(service.resolve(KEY, null).toVersionInfo().releases().exact());
+        assertFalse(VersionInfos.only(service.resolve(KEY, null).toVersionInfo())
+                .releases()
+                .exact());
     }
 
     @ParameterizedTest
@@ -416,7 +484,10 @@ class VersionObservationTest {
         when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.FOUND);
 
         assertEquals(
-                exact, service.resolve(KEY, null).toVersionInfo().releases().exact());
+                exact,
+                VersionInfos.only(service.resolve(KEY, null).toVersionInfo())
+                        .releases()
+                        .exact());
     }
 
     private static final ReleaseLink BUILD_THREE =
@@ -426,7 +497,7 @@ class VersionObservationTest {
         newerImageStates("2.0.0-ls3");
         when(pages.find(new GitHubRepository("acme", "app"), "2.0.0-ls3")).thenReturn(ReleasePages.Answer.FOUND);
         VersionObservation first = service.resolve(KEY, null);
-        assertEquals(BUILD_THREE, first.toVersionInfo().releases());
+        assertEquals(BUILD_THREE, VersionInfos.only(first.toVersionInfo()).releases());
         return first;
     }
 
@@ -435,7 +506,9 @@ class VersionObservationTest {
         VersionObservation first = linkedToBuildThree();
         when(registry.readManifests(NEWER, List.of(A))).thenReturn(unavailable());
 
-        assertEquals(BUILD_THREE, service.resolve(KEY, first).toVersionInfo().releases());
+        assertEquals(
+                BUILD_THREE,
+                VersionInfos.only(service.resolve(KEY, first).toVersionInfo()).releases());
     }
 
     // The tag moved to a build whose release isn't published yet.
@@ -445,7 +518,9 @@ class VersionObservationTest {
         when(registry.readImage(NEWER, B, "linux", "arm64"))
                 .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), stated("2.0.0-ls4"))));
 
-        assertFalse(service.resolve(KEY, first).toVersionInfo().releases().exact());
+        assertFalse(VersionInfos.only(service.resolve(KEY, first).toVersionInfo())
+                .releases()
+                .exact());
     }
 
     @Test
@@ -455,7 +530,9 @@ class VersionObservationTest {
         when(registry.readManifests(ImageReference.tryParse("nginx:3.0").orElseThrow(), List.of(A)))
                 .thenReturn(unavailable());
 
-        assertFalse(service.resolve(KEY, first).toVersionInfo().releases().exact());
+        assertFalse(VersionInfos.only(service.resolve(KEY, first).toVersionInfo())
+                .releases()
+                .exact());
     }
 
     // As official images do. Their label, if any, can be the base image's.
@@ -470,7 +547,7 @@ class VersionObservationTest {
 
         assertEquals(
                 new ReleaseLink("https://github.com/acme/app/releases/tag/v2.0.7", true),
-                service.resolve(KEY, null).toVersionInfo().releases());
+                VersionInfos.only(service.resolve(KEY, null).toVersionInfo()).releases());
     }
 
     @Test
@@ -480,7 +557,7 @@ class VersionObservationTest {
 
         assertEquals(
                 new ReleaseLink("https://github.com/acme/app/releases/tag/v2.0.7", true),
-                service.resolve(KEY, null).toVersionInfo().releases());
+                VersionInfos.only(service.resolve(KEY, null).toVersionInfo()).releases());
     }
 
     // The base version's notes don't describe a pre-release.
@@ -489,7 +566,9 @@ class VersionObservationTest {
         newerImageStates("2.0.7-beta.1");
         when(pages.find(new GitHubRepository("acme", "app"), "v2.0.7")).thenReturn(ReleasePages.Answer.FOUND);
 
-        assertFalse(service.resolve(KEY, null).toVersionInfo().releases().exact());
+        assertFalse(VersionInfos.only(service.resolve(KEY, null).toVersionInfo())
+                .releases()
+                .exact());
     }
 
     @ParameterizedTest
@@ -516,7 +595,10 @@ class VersionObservationTest {
         when(pages.find(new GitHubRepository("acme", "app"), label)).thenReturn(ReleasePages.Answer.FOUND);
 
         assertEquals(
-                exact, service.resolve(KEY, null).toVersionInfo().releases().exact());
+                exact,
+                VersionInfos.only(service.resolve(KEY, null).toVersionInfo())
+                        .releases()
+                        .exact());
     }
 
     // The variable decides which version is shown, so a label with another one isn't about this update.
@@ -536,7 +618,175 @@ class VersionObservationTest {
 
         VersionInfo info = service.resolve(KEY, null).toVersionInfo();
 
-        assertEquals("1.0.2", info.latestVersion());
-        assertFalse(info.releases().exact());
+        assertEquals("1.0.2", VersionInfos.only(info).version());
+        assertFalse(VersionInfos.only(info).releases().exact());
+    }
+
+    private static final String TEN = "10.11.11";
+
+    /** A container pinned to 10.11.11 in a repository whose newer releases have two numbers. */
+    private ImageReference renumbered(String repository, String tags) {
+        ImageReference image = ImageReference.tryParse(repository + ":" + TEN).orElseThrow();
+        when(docker.inspectContainer(KEY))
+                .thenReturn(new ContainerInspection(repository + ":" + TEN, A, List.of(), SOURCE));
+        when(docker.inspectImage("local", A))
+                .thenReturn(new ImageInspection(List.of(repository + "@" + A), "linux", "arm64", List.of(), Map.of()));
+        when(registry.listTags(image))
+                .thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of(tags.split(" ")))));
+        when(registry.readManifests(any(), any())).thenReturn(unavailable());
+        when(registry.readManifests(image, List.of(A))).thenReturn(manifest(false));
+        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.MISSING);
+        return ImageReference.tryParse(repository + ":latest").orElseThrow();
+    }
+
+    private void latestStates(ImageReference latest, String version) {
+        when(registry.readManifests(latest, List.of(A))).thenReturn(manifest(true));
+        when(registry.readImage(latest, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), stated(version))));
+    }
+
+    @Test
+    void latestLeadsToTheTagOfARenumberedRelease() {
+        latestStates(renumbered("jellyfin/jellyfin", "10.11.11 12 12.4 latest"), "12.4");
+        when(registry.readManifests(
+                        ImageReference.tryParse("jellyfin/jellyfin:12.4").orElseThrow(), List.of(A)))
+                .thenReturn(unavailable());
+
+        VersionInfo info = service.resolve(KEY, null).toVersionInfo();
+
+        assertEquals("NEW_MAJOR_VERSION 12.4 12.4", VersionInfos.summary(info));
+        assertTrue(info.checked());
+    }
+
+    @Test
+    void aRenumberedReleaseWithoutAPlainTagLinksToWhatLatestStates() {
+        latestStates(
+                renumbered("lscr.io/linuxserver/jellyfin", "10.11.11 version-12.4ubu2604 12.4ubu2604-ls66 latest"),
+                "12.4ubu2604-ls66");
+        when(pages.find(new GitHubRepository("acme", "app"), "12.4ubu2604-ls66"))
+                .thenReturn(ReleasePages.Answer.FOUND);
+
+        VersionInfo info = service.resolve(KEY, null).toVersionInfo();
+
+        assertEquals("NEW_MAJOR_VERSION 12.4 null", VersionInfos.summary(info));
+        assertEquals(
+                new ReleaseLink("https://github.com/acme/app/releases/tag/12.4ubu2604-ls66", true),
+                VersionInfos.only(info).releases());
+    }
+
+    @Test
+    void latestIsNotReadWithoutAReason() {
+        ImageReference latest = renumbered("acme/app", "10.11.11 10.11.12 10.11 latest");
+        service.resolve(KEY, null);
+        verify(registry, never()).readManifests(eq(latest), any());
+    }
+
+    @Test
+    void aLatestThatSaysNothingIsAnAnswer() {
+        ImageReference latest = renumbered("acme/app", "10.11.11 12.4 latest");
+        latestStates(latest, "nightly");
+        assertEquals(VersionInfos.upToDate(TEN), service.resolve(KEY, null).toVersionInfo());
+
+        when(registry.readManifests(latest, List.of(A)))
+                .thenReturn(new ManifestEvidence(new RegistryLookup.Missing<>(), Map.of()));
+        assertEquals(VersionInfos.upToDate(TEN), service.resolve(KEY, null).toVersionInfo());
+    }
+
+    @Test
+    void aFailedReadOfLatestKeepsWhatItSaidBefore() {
+        ImageReference latest = renumbered("acme/app", "10.11.11 12.4 latest");
+        when(registry.readManifests(latest, List.of(A))).thenReturn(unavailable());
+        assertEquals(VersionInfos.unknown(TEN), service.resolve(KEY, null).toVersionInfo());
+
+        latestStates(latest, "12.4");
+        when(registry.readManifests(ImageReference.tryParse("acme/app:12.4").orElseThrow(), List.of(A)))
+                .thenReturn(unavailable());
+        VersionObservation known = service.resolve(KEY, null);
+        when(registry.readManifests(latest, List.of(A))).thenReturn(unavailable());
+
+        assertEquals(known.toVersionInfo(), service.resolve(KEY, known).toVersionInfo());
+        assertEquals(1, known.toVersionInfo().updates().size());
+    }
+
+    /** A container of acme/app:17.2-alpine with a newer minor and a newer major version. */
+    private ImageReference twoUpdates() {
+        String name = "acme/app:17.2-alpine";
+        ImageReference image = ImageReference.tryParse(name).orElseThrow();
+        when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection(name, A, List.of(), SOURCE));
+        when(docker.inspectImage("local", A))
+                .thenReturn(new ImageInspection(List.of("acme/app@" + A), "linux", "arm64", List.of(), Map.of()));
+        when(registry.listTags(image))
+                .thenReturn(new RegistryLookup.Available<>(
+                        new TagCatalogue(List.of("17.2-alpine", "17.12-alpine", "19.0-alpine"))));
+        when(registry.readManifests(any(), any())).thenReturn(unavailable());
+        when(registry.readManifests(image, List.of(A))).thenReturn(manifest(false));
+        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.MISSING);
+        return image;
+    }
+
+    private static List<String> links(VersionInfo info) {
+        return info.updates().stream()
+                .map(update -> update.releases().url().replace("https://github.com/acme/app/releases", ""))
+                .toList();
+    }
+
+    @Test
+    void eachUpdateLinksToItsOwnRelease() {
+        twoUpdates();
+        when(pages.find(new GitHubRepository("acme", "app"), "v17.12")).thenReturn(ReleasePages.Answer.FOUND);
+        when(pages.find(new GitHubRepository("acme", "app"), "v19.0")).thenReturn(ReleasePages.Answer.FOUND);
+
+        assertEquals(
+                List.of("/tag/v17.12", "/tag/v19.0"),
+                links(service.resolve(KEY, null).toVersionInfo()));
+    }
+
+    @Test
+    void aVariantsReleaseIsReadFromItsOwnImage() {
+        twoUpdates();
+        ImageReference variant =
+                ImageReference.tryParse("acme/app:17.12-alpine").orElseThrow();
+        when(registry.readManifests(variant, List.of(A))).thenReturn(manifest(true));
+        when(registry.readImage(variant, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), stated("17.12.3-ls4"))));
+        when(pages.find(new GitHubRepository("acme", "app"), "17.12.3-ls4")).thenReturn(ReleasePages.Answer.FOUND);
+
+        assertEquals(
+                List.of("/tag/17.12.3-ls4", ""),
+                links(service.resolve(KEY, null).toVersionInfo()));
+    }
+
+    @Test
+    void aFailedTagListKeepsBothUpdatesAndTheirLinks() {
+        ImageReference image = twoUpdates();
+        when(pages.find(new GitHubRepository("acme", "app"), "v17.12")).thenReturn(ReleasePages.Answer.FOUND);
+        when(pages.find(new GitHubRepository("acme", "app"), "v19.0")).thenReturn(ReleasePages.Answer.FOUND);
+        VersionObservation first = service.resolve(KEY, null);
+        when(registry.listTags(image)).thenReturn(new RegistryLookup.Unavailable<>("offline"));
+
+        VersionInfo second = service.resolve(KEY, first).toVersionInfo();
+
+        assertEquals(first.toVersionInfo(), second);
+        assertEquals(2, second.updates().size());
+    }
+
+    // Debian's, which says nothing about the app.
+    @Test
+    void aSingleNumbersReleaseIsNotTheBaseImages() {
+        when(docker.inspectContainer(KEY)).thenReturn(new ContainerInspection("nginx:17", A, List.of(), SOURCE));
+        ImageReference pinned = ImageReference.tryParse("nginx:17").orElseThrow();
+        ImageReference newer = ImageReference.tryParse("nginx:19").orElseThrow();
+        when(registry.listTags(pinned))
+                .thenReturn(new RegistryLookup.Available<>(new TagCatalogue(List.of("17", "19"))));
+        when(registry.readManifests(pinned, List.of(A))).thenReturn(manifest(false));
+        when(registry.readManifests(newer, List.of(A))).thenReturn(manifest(true));
+        when(registry.readImage(newer, B, "linux", "arm64"))
+                .thenReturn(new RegistryLookup.Available<>(new ImageMetadata(List.of(), stated("13.2"))));
+        when(pages.find(any(), any())).thenReturn(ReleasePages.Answer.MISSING);
+        when(pages.find(new GitHubRepository("acme", "app"), "13.2")).thenReturn(ReleasePages.Answer.FOUND);
+
+        assertFalse(VersionInfos.only(service.resolve(KEY, null).toVersionInfo())
+                .releases()
+                .exact());
     }
 }

@@ -658,31 +658,59 @@ components:
     VersionInfo:
       type: object
       properties:
+        checked:
+          type: boolean
+          description: "Whether the registry's answer is known, so that no updates\
+            \ means the container is up to date"
         currentVersion:
           type:
           - string
           - "null"
-        latestVersion:
+        updates:
+          type: array
+          description: "The available updates: at most one within the major version,\
+            \ then at most one with a higher major version. A version that starts\
+            \ with a year has no major version"
+          items:
+            $ref: "#/components/schemas/VersionUpdate"
+    VersionUpdate:
+      type: object
+      properties:
+        kind:
+          type: string
+          description: "What the update is: a newer version, a new major version,\
+            \ the same version rebuilt, or a changed image whose version is unknown,\
+            \ lower or not comparable"
+          enum:
+          - NEWER_VERSION
+          - NEW_MAJOR_VERSION
+          - REBUILT
+          - CHANGED
+        newestVersion:
           type:
           - string
           - "null"
-          description: "Version to update to, or the highest known one when there\
-            \ is no update; null when unknown, and for an update other than NEWER_VERSION"
+          description: "A higher version, within the major version or above it like\
+            \ this update, that has no tag like the container's; null when there is\
+            \ none"
         releases:
           description: Where the image's GitHub repository describes the update; null
-            when there is no update or its repository isn't known
+            when its repository isn't known
           oneOf:
           - $ref: "#/components/schemas/ReleaseLink"
           - type: "null"
-        update:
+        tag:
           type:
           - string
           - "null"
-          description: "What the available update is: a newer version, the same version\
-            \ rebuilt, or a changed image whose version is unknown, lower or not comparable;\
-            \ null when there is none"
-          enum:
-          - NEWER_VERSION
-          - REBUILT
-          - CHANGED
-          - null
+          description: "Tag to use: the container's own when only its image changed,\
+            \ and null when no tag like it has this version"
+        variantChanged:
+          type: boolean
+          description: "Whether the tag changes more than the version, as from pg17\
+            \ to pg18; build numbers don't count"
+        version:
+          type:
+          - string
+          - "null"
+          description: Version to update to; null for REBUILT and CHANGED

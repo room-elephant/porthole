@@ -20,8 +20,8 @@ class VersionTrackerTest {
     private final ManualExecutor workers = new ManualExecutor();
     private final ManualExecutor coordinators = new ManualExecutor();
     private final MutableClock clock = new MutableClock();
-    private final VersionInfo old = new VersionInfo("1.0", "2.0", UpdateKind.NEWER_VERSION, null);
-    private final VersionInfo fresh = new VersionInfo("1.0", "3.0", UpdateKind.NEWER_VERSION, null);
+    private final VersionInfo old = VersionInfos.newMajor("1.0", "2.0");
+    private final VersionInfo fresh = VersionInfos.newMajor("1.0", "3.0");
     private VersionTracker service;
 
     @BeforeEach
@@ -76,9 +76,9 @@ class VersionTrackerTest {
     }
 
     private static VersionObservation observation(VersionInfo info) {
-        String a = "sha256:" + "a".repeat(64), b = "sha256:" + "b".repeat(64);
+        String a = "sha256:" + "a".repeat(64);
         var metadata = new com.roomelephant.porthole.versions.ManifestMetadata(
-                info.update() != null ? b : a, com.roomelephant.porthole.versions.ManifestMetadata.Kind.INDEX);
+                a, com.roomelephant.porthole.versions.ManifestMetadata.Kind.INDEX);
         var manifests = new com.roomelephant.porthole.versions.ManifestEvidence(
                 new com.roomelephant.porthole.versions.RegistryLookup.Available<>(metadata),
                 Map.of(
@@ -90,13 +90,15 @@ class VersionTrackerTest {
                 a,
                 info.currentVersion(),
                 List.of(a),
-                info.latestVersion() == null
+                info.updates().isEmpty()
                         ? null
-                        : new com.roomelephant.porthole.versions.TagCatalogue(List.of(info.latestVersion())),
+                        : new com.roomelephant.porthole.versions.TagCatalogue(
+                                List.of(info.updates().getFirst().tag())),
                 manifests,
                 null,
                 null,
-                null);
+                null,
+                Map.of());
     }
 
     private void resolves(ContainerKey key, VersionInfo... results) {
@@ -341,7 +343,7 @@ class VersionTrackerTest {
     void sameContainerIdOnTwoSourcesHasIndependentVersions() {
         var mike = new ContainerKey("mike", "a");
         resolves(A, old);
-        resolves(mike, new VersionInfo("9", null, null, null));
+        resolves(mike, VersionInfos.unknown("9"));
         service.onSnapshot(up("local", "a"));
         service.onSnapshot(up("mike", "a"));
         workers.runAll();

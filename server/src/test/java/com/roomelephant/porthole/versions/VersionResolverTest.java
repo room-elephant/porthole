@@ -90,10 +90,12 @@ class VersionResolverTest {
                 })
         void pinnedOrInvalidImagesDoNotQueryRegistry(String image) {
             setupContainerWithImage(image);
-            assertNull(versionResolver
-                    .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
-                    .toVersionInfo()
-                    .update());
+            assertEquals(
+                    List.of(),
+                    versionResolver
+                            .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
+                            .toVersionInfo()
+                            .updates());
             verifyNoInteractions(registryService);
             verify(dockerClient, never()).inspectImageCmd(anyString());
         }
@@ -107,10 +109,13 @@ class VersionResolverTest {
             when(registryService.listTags(ref(image))).thenReturn(catalogue("2.0"));
             when(registryService.readManifests(ref(image), List.of(LOCAL_DIGEST)))
                     .thenReturn(evidence(false));
-            assertNotNull(versionResolver
-                    .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
-                    .toVersionInfo()
-                    .update());
+            assertEquals(
+                    1,
+                    versionResolver
+                            .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
+                            .toVersionInfo()
+                            .updates()
+                            .size());
         }
 
         @org.junit.jupiter.params.ParameterizedTest
@@ -136,8 +141,9 @@ class VersionResolverTest {
                                             new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"),
                                             null)
                                     .toVersionInfo()
-                                    .update()
-                            != null);
+                                    .updates()
+                                    .size()
+                            == 1);
         }
 
         @Test
@@ -178,8 +184,9 @@ class VersionResolverTest {
                                             new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"),
                                             null)
                                     .toVersionInfo()
-                                    .update()
-                            != null);
+                                    .updates()
+                                    .size()
+                            == 1);
             if (!eligible) verifyNoInteractions(registryService);
         }
 
@@ -221,10 +228,12 @@ class VersionResolverTest {
             setupContainerWithImage("nginx:1.25");
             setupRemoteImage();
             when(inspectImageResponse.getRepoDigests()).thenReturn(List.of("ghcr.io/acme/nginx@" + LOCAL_DIGEST));
-            assertNull(versionResolver
-                    .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
-                    .toVersionInfo()
-                    .update());
+            assertEquals(
+                    List.of(),
+                    versionResolver
+                            .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
+                            .toVersionInfo()
+                            .updates());
             verifyNoInteractions(registryService);
         }
 
@@ -264,8 +273,7 @@ class VersionResolverTest {
                     .toVersionInfo();
 
             assertNull(result.currentVersion());
-            assertNull(result.latestVersion());
-            assertNull(result.update());
+            assertEquals(List.of(), result.updates());
         }
 
         @Test
@@ -281,8 +289,7 @@ class VersionResolverTest {
                     .toVersionInfo();
 
             assertNull(result.currentVersion());
-            assertNull(result.latestVersion());
-            assertNull(result.update());
+            assertEquals(List.of(), result.updates());
         }
 
         @Test
@@ -301,8 +308,7 @@ class VersionResolverTest {
                     .toVersionInfo();
 
             assertEquals("1.25", result.currentVersion());
-            assertNull(result.latestVersion());
-            assertNull(result.update());
+            assertEquals(List.of(), result.updates());
         }
 
         @Test
@@ -321,7 +327,7 @@ class VersionResolverTest {
                     .toVersionInfo();
 
             assertEquals("1.25.0", result.currentVersion());
-            assertEquals("1.26.0", result.latestVersion());
+            assertTrue(result.checked());
         }
 
         @Test
@@ -391,7 +397,7 @@ class VersionResolverTest {
                     .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
                     .toVersionInfo();
 
-            assertNotNull(result.update());
+            assertEquals(1, result.updates().size());
         }
 
         @Test
@@ -409,7 +415,7 @@ class VersionResolverTest {
                     .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
                     .toVersionInfo();
 
-            assertNull(result.update());
+            assertEquals(List.of(), result.updates());
         }
 
         @Test
@@ -427,7 +433,7 @@ class VersionResolverTest {
                     .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
                     .toVersionInfo();
 
-            assertNotNull(result.update());
+            assertEquals(1, result.updates().size());
         }
 
         @Test
@@ -460,7 +466,7 @@ class VersionResolverTest {
                     .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
                     .toVersionInfo();
 
-            assertNull(result.update());
+            assertEquals(List.of(), result.updates());
         }
 
         @Test
@@ -473,7 +479,7 @@ class VersionResolverTest {
                     .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
                     .toVersionInfo();
 
-            assertEquals(new VersionInfo("1.25", null, null, null), result);
+            assertEquals(VersionInfos.unknown("1.25"), result);
         }
 
         @Test
@@ -523,8 +529,7 @@ class VersionResolverTest {
                     .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
                     .toVersionInfo();
 
-            assertNull(result.update());
-            assertNull(result.latestVersion());
+            assertEquals(List.of(), result.updates());
         }
 
         @Test
@@ -542,7 +547,7 @@ class VersionResolverTest {
                     .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
                     .toVersionInfo();
 
-            assertNull(result.update());
+            assertEquals(List.of(), result.updates());
         }
 
         @Test
@@ -555,12 +560,14 @@ class VersionResolverTest {
             when(registryService.listTags(ref("nginx:1.25"))).thenReturn(catalogue("1.26.0"));
             when(registryService.readManifests(eq(ref("nginx:1.25")), anyList()))
                     .thenReturn(evidence(false));
+            when(registryService.readManifests(eq(ref("nginx:latest")), anyList()))
+                    .thenReturn(new ManifestEvidence(new RegistryLookup.Missing<>(), Map.of()));
 
             VersionInfo result = versionResolver
                     .resolve(new com.roomelephant.porthole.fleet.ContainerKey("local", "container1"), null)
                     .toVersionInfo();
 
-            assertNull(result.update());
+            assertEquals(List.of(), result.updates());
         }
 
         @Test

@@ -231,73 +231,114 @@ function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, is
     );
 }
 
-const UPDATE_NOTES = {
+const CHANGED_IMAGE_NOTES = {
     REBUILT: 'Same version, rebuilt image',
     CHANGED: 'The image behind this tag was updated',
 };
+const VERSION_LABELS = { NEWER_VERSION: 'Latest', NEW_MAJOR_VERSION: 'New major' };
+
+const unavailable = version => `${version} is available, but no tag like yours has it`;
+
+/** The tag to change to. One that doesn't name the version, such as latest, says less than the version does. */
+const versionText = ({ tag, version }) => tag?.includes(version) ? tag : version;
+
+function NewVersion({ update }) {
+    return (
+        <div className="version-box version-box--latest">
+            <span className="version-label">{VERSION_LABELS[update.kind]}</span>
+            <span className="version-value">{versionText(update)}</span>
+            {update.tag === null && <span className="version-note">No tag like yours has this version</span>}
+            {update.newestVersion && <span className="version-note">{unavailable(update.newestVersion)}</span>}
+            {update.variantChanged && <span className="version-note">This tag changes more than the version</span>}
+        </div>
+    );
+}
+
+function ChangedImage({ update }) {
+    return (
+        <>
+            <p className="version-note">{CHANGED_IMAGE_NOTES[update.kind]}</p>
+            {update.newestVersion && <p className="version-note">{unavailable(update.newestVersion)}</p>}
+        </>
+    );
+}
+
+const updateName = update => update.version ?? 'this update';
 
 /** The list of releases gets a warning, because its top entry is easily taken for the update. */
-function ReleaseNotes({ releases, latestVersion }) {
+function ReleaseNotes({ updates }) {
     const noteId = useId();
-    const update = latestVersion ?? 'this update';
-    if (!releases) return <p className="version-note">No release notes found for {update}.</p>;
-    if (releases.exact) {
-        return (
-            <a className="release-link" href={releases.url} target="_blank" rel="noopener">
-                Release notes for {update} <span aria-hidden="true">↗</span>
-            </a>
-        );
-    }
+    const described = updates.filter(update => update.releases?.exact);
+    const others = updates.filter(update => !update.releases?.exact);
+    // Every update has the same repository, so one link leads to the list.
+    const list = others[0]?.releases;
     return (
-        <div className="release-list">
-            <p id={noteId} className="version-note">
-                No release notes found for {update}. The top release may be a different version.
-            </p>
-            <a className="release-link" href={releases.url} target="_blank" rel="noopener" aria-describedby={noteId}>
-                Browse all releases <span aria-hidden="true">↗</span>
-            </a>
-        </div>
+        <>
+            {described.map(update => (
+                <a key={update.kind} className="release-link" href={update.releases.url} target="_blank" rel="noopener">
+                    Release notes for {updateName(update)} <span aria-hidden="true">↗</span>
+                </a>
+            ))}
+            {others.length > 0 && (
+                <div className="release-list">
+                    <p id={noteId} className="version-note">
+                        No release notes found for {others.map(updateName).join(' or ')}.
+                        {list && ' The top release may be a different version.'}
+                    </p>
+                    {list && (
+                        <a className="release-link" href={list.url} target="_blank" rel="noopener" aria-describedby={noteId}>
+                            Browse all releases <span aria-hidden="true">↗</span>
+                        </a>
+                    )}
+                </div>
+            )}
+        </>
+    );
+}
+
+function ImageStatus({ version, updates }) {
+    if (updates.length > 0) {
+        const onlyMajor = updates.every(update => update.kind === 'NEW_MAJOR_VERSION');
+        return <span className="image-status image-status--update">{onlyMajor ? 'New major version' : 'Update available'}</span>;
+    }
+    if (!version?.checked) return <span className="image-status image-status--unknown">Version unknown</span>;
+    return (
+        <span className="image-status image-status--ok">
+            <Check size={16} aria-hidden="true" />
+            Up to date
+        </span>
     );
 }
 
 function ImageCard({ container }) {
     const { version } = container;
-    const updateAvailable = Boolean(version?.update);
-    const newerVersion = version?.update === 'NEWER_VERSION';
-    const note = UPDATE_NOTES[version?.update];
-    const versionKnown = Boolean(version) && version.latestVersion != null;
+    const updates = version?.updates ?? [];
+    const newVersions = updates.filter(update => update.kind in VERSION_LABELS);
+    const changedImage = updates.find(update => update.kind in CHANGED_IMAGE_NOTES);
 
     return (
-        <div className={`image-card ${updateAvailable ? 'image-card--update' : ''}`}>
+        <div className={`image-card ${updates.length > 0 ? 'image-card--update' : ''}`}>
             <div className="image-card-header">
-                {updateAvailable && <span className="image-status image-status--update">Update available</span>}
-                {!updateAvailable && versionKnown && (
-                    <span className="image-status image-status--ok">
-                        <Check size={16} aria-hidden="true" />
-                        Up to date
-                    </span>
-                )}
-                {!versionKnown && !updateAvailable && <span className="image-status image-status--unknown">Version unknown</span>}
+                <ImageStatus version={version} updates={updates} />
             </div>
             <div className="image-card-body">
                 <span className="image-name">{container.image}</span>
-                <div className={`version-row ${newerVersion ? 'version-row--update' : ''}`}>
+                <div className={`version-row ${newVersions.length > 0 ? 'version-row--update' : ''}`}>
                     <div className="version-box">
                         <span className="version-label">Running</span>
                         <span className="version-value">{version?.currentVersion || 'unknown'}</span>
                     </div>
-                    {newerVersion && (
+                    {newVersions.length > 0 && (
                         <>
                             <ArrowRight size={18} className="version-arrow" aria-hidden="true" />
-                            <div className="version-box version-box--latest">
-                                <span className="version-label">Latest</span>
-                                <span className="version-value">{version.latestVersion}</span>
+                            <div className="version-list">
+                                {newVersions.map(update => <NewVersion key={update.kind} update={update} />)}
                             </div>
                         </>
                     )}
                 </div>
-                {note && <p className="version-note">{note}</p>}
-                {updateAvailable && <ReleaseNotes releases={version.releases} latestVersion={version.latestVersion} />}
+                {changedImage && <ChangedImage update={changedImage} />}
+                {updates.length > 0 && <ReleaseNotes updates={updates} />}
             </div>
         </div>
     );

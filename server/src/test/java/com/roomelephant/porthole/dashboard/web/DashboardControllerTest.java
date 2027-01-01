@@ -80,9 +80,15 @@ class DashboardControllerTest {
                 .andExpect(jsonPath("$.entries[0].container.self").value(false))
                 .andExpect(jsonPath("$.entries[0].container.version.currentVersion")
                         .value("4.0.1"))
-                .andExpect(
-                        jsonPath("$.entries[0].container.version.latestVersion").value("4.0.2"))
-                .andExpect(jsonPath("$.entries[0].container.version.update").value("NEWER_VERSION"))
+                .andExpect(jsonPath("$.entries[0].container.version.checked").value(true))
+                .andExpect(jsonPath("$.entries[0].container.version.updates.length()")
+                        .value(1))
+                .andExpect(jsonPath("$.entries[0].container.version.updates[0].kind")
+                        .value("NEWER_VERSION"))
+                .andExpect(jsonPath("$.entries[0].container.version.updates[0].version")
+                        .value("4.0.2"))
+                .andExpect(jsonPath("$.entries[0].container.version.updates[0].tag")
+                        .value("4.0.2"))
                 .andExpect(jsonPath("$.entries[1].id").value(WebFixtures.ROUTER.id()))
                 .andExpect(jsonPath("$.entries[1].kind").value("link"))
                 .andExpect(jsonPath("$.entries[1].icon.url").value("/api/icons/" + UPLOAD))
@@ -226,6 +232,7 @@ class DashboardControllerTest {
 
         mockMvc.perform(get("/api/dashboard"))
                 .andExpect(jsonPath("$.entries[0].container.showUpdateBadge").value(false))
-                .andExpect(jsonPath("$.entries[0].container.version.update").value("NEWER_VERSION"));
+                .andExpect(jsonPath("$.entries[0].container.version.updates[0].kind")
+                        .value("NEWER_VERSION"));
     }
 }

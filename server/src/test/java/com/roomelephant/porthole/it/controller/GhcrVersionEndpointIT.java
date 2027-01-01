@@ -8,6 +8,8 @@ import com.roomelephant.porthole.shared.ImageReference;
 import com.roomelephant.porthole.versions.ReleaseLink;
 import com.roomelephant.porthole.versions.UpdateKind;
 import com.roomelephant.porthole.versions.VersionInfo;
+import com.roomelephant.porthole.versions.VersionInfos;
+import com.roomelephant.porthole.versions.VersionUpdate;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -87,9 +89,9 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
                         .willReturn(okJson("{}")));
         var version = fetchVersion(fixture);
         assertThat(version.currentVersion()).isEqualTo(INSTALLED);
-        assertThat(version.latestVersion()).isEqualTo("2.0.0");
-        assertThat(version.update()).isEqualTo(UpdateKind.NEWER_VERSION);
-        assertThat(version.releases())
+        assertThat(VersionInfos.only(version).version()).isEqualTo("2.0.0");
+        assertThat(VersionInfos.only(version).kind()).isEqualTo(UpdateKind.NEW_MAJOR_VERSION);
+        assertThat(VersionInfos.only(version).releases())
                 .isEqualTo(new ReleaseLink("https://github.com/acme/app/releases/tag/v2.0.0", true));
     }
 
@@ -104,12 +106,14 @@ class GhcrVersionEndpointIT extends IntegrationTestBase {
         if (!remote.equals("same")) {
             manifest(digest, digest, compatible ? INDEX : "application/vnd.oci.image.manifest.v1+json");
         }
-        assertThat(fetchVersion(fixture).update()).isEqualTo(expected);
+        assertThat(fetchVersion(fixture).updates())
+                .extracting(VersionUpdate::kind)
+                .isEqualTo(expected == null ? List.of() : List.of(expected));
     }
 
     @Test
     void pinnedGhcrImageNeverContactsAnyRegistry() {
-        assertThat(fetchVersion(pinned).update()).isNull();
+        assertThat(fetchVersion(pinned).updates()).isEmpty();
         assertThat(wireMockClient().getAllServeEvents().stream()
                         .filter(event -> event.getRequest().getUrl().contains(REPOSITORY)))
                 .isEmpty();

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { screen, fireEvent } from '@testing-library/react';
 import ContainerChip from '../../components/ContainerChip';
-import { renderWithQuery, createMockContainer } from '../testUtils';
+import { renderWithQuery, createMockContainer, createVersion } from '../testUtils';
 
 const headless = (overrides) => createMockContainer({ hasEndpoints: false, endpoints: [], ...overrides });
 
@@ -34,7 +34,7 @@ describe('ContainerChip', () => {
   });
 
   describe('update badge', () => {
-    const version = { currentVersion: '1.0', latestVersion: '2.0', update: 'NEWER_VERSION' };
+    const version = createVersion('1.0', { version: '1.1' });
 
     it('shows a badge after the name instead of a word and announces it', () => {
       renderWithQuery(<ContainerChip container={headless({ version })} />);

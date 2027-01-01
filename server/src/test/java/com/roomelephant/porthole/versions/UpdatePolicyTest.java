@@ -3,7 +3,6 @@ package com.roomelephant.porthole.versions;
 import static com.roomelephant.porthole.versions.UpdatePolicy.Evidence.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.roomelephant.porthole.shared.ImageReference;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,17 +49,11 @@ class UpdatePolicyTest {
                                 Map.of())));
     }
 
-    @Test
-    void independentPositiveEvidenceWins() {
-        assertEquals(UpdateKind.NEWER_VERSION, policy.kind(POSITIVE, INCONCLUSIVE, null, null));
-        assertEquals(UpdateKind.CHANGED, policy.kind(INCONCLUSIVE, POSITIVE, null, null));
-        assertNull(policy.kind(NEGATIVE, INCONCLUSIVE, null, null));
-        assertNull(policy.kind(INAPPLICABLE, NEGATIVE, null, null));
-    }
-
     @ParameterizedTest
     @CsvSource({
         "1.25.3, 1.25.5, NEWER_VERSION",
+        "1.25.3, 2.0.0, NEW_MAJOR_VERSION",
+        "2026.12.1, 2027.1.0, NEWER_VERSION",
         "4.1.5, 4.1.5, REBUILT",
         "4.1, 4.1.0, REBUILT",
         "4.1.5-r0-ls377, v4.1.5-r1-ls378, REBUILT",
@@ -75,29 +68,12 @@ class UpdatePolicyTest {
         ", , CHANGED"
     })
     void aChangedImageIsClassifiedByWhatBothImagesDeclare(String running, String replacement, UpdateKind expected) {
-        assertEquals(expected, policy.kind(NEGATIVE, POSITIVE, version(running), version(replacement)));
-        assertEquals(expected, policy.kind(INAPPLICABLE, POSITIVE, version(running), version(replacement)));
-        assertEquals(UpdateKind.NEWER_VERSION, policy.kind(POSITIVE, POSITIVE, version(running), version(replacement)));
-        assertNull(policy.kind(NEGATIVE, NEGATIVE, version(running), version(replacement)));
+        assertEquals(expected, policy.kind(POSITIVE, version(running), version(replacement)));
+        assertNull(policy.kind(NEGATIVE, version(running), version(replacement)));
+        assertNull(policy.kind(INCONCLUSIVE, version(running), version(replacement)));
     }
 
     private static DeclaredVersion version(String value) {
         return DeclaredVersion.tryParse(value).orElse(null);
-    }
-
-    @Test
-    void releasePolicyPreservesNumericEligibility() {
-        var catalogue = new RegistryLookup.Available<>(new TagCatalogue(List.of("2.0")));
-        assertEquals(
-                POSITIVE, policy.release(ImageReference.tryParse("nginx:1.0").orElseThrow(), "1.0", catalogue));
-        assertEquals(
-                NEGATIVE, policy.release(ImageReference.tryParse("nginx:1.0").orElseThrow(), "2.0", catalogue));
-        assertEquals(
-                INAPPLICABLE,
-                policy.release(ImageReference.tryParse("nginx:latest").orElseThrow(), "1.0", catalogue));
-        assertEquals(
-                INCONCLUSIVE,
-                policy.release(
-                        ImageReference.tryParse("nginx:1.0").orElseThrow(), "1.0", new RegistryLookup.Missing<>()));
     }
 }

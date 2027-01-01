@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { publishedEndpoint, createMockContainer } from '../testUtils';
+import { publishedEndpoint, createMockContainer, createVersion } from '../testUtils';
 import ContainerSettings from '../../components/ContainerSettings';
 
 describe('ContainerSettings', () => {
@@ -180,107 +180,156 @@ describe('ContainerSettings', () => {
     expect(screen.getByText('test-container · Walker / smh')).toBeInTheDocument();
   });
 
+  const renderVersion = version => render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, version }} />);
+  const renderUpdates = (...updates) => renderVersion(createVersion('17.2', ...updates));
+  const MINOR = { version: '17.12', tag: '17.12-alpine' };
+  const MAJOR = { kind: 'NEW_MAJOR_VERSION', version: '19.0', tag: '19.0-alpine' };
+  const LIST = { url: 'https://github.com/acme/app/releases', exact: false };
+  const release = tag => ({ url: `https://github.com/acme/app/releases/tag/${tag}`, exact: true });
+  const box = label => screen.getByText(label, { selector: '.version-label' }).closest('.version-box');
+
   it('shows Up to date with the running version', () => {
-    const version = { currentVersion: '1.2', latestVersion: '1.2', update: null };
-    render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, version }} />);
+    renderVersion(createVersion('1.2'));
 
     expect(screen.getByText('Up to date')).toBeInTheDocument();
     expect(screen.getByText('1.2')).toBeInTheDocument();
     expect(screen.queryByText('Latest')).not.toBeInTheDocument();
   });
 
-  it('shows Running and Latest when an update exists', () => {
-    const version = { currentVersion: '4.0.5', latestVersion: '4.0.6', update: 'NEWER_VERSION' };
-    render(<ContainerSettings {...defaultProps} showUpdate container={{ ...defaultProps.container, version }} />);
+  it('shows the newest version within the major one and the newest major version', () => {
+    renderUpdates(MINOR, MAJOR);
 
     expect(screen.getByText('Update available')).toBeInTheDocument();
-    expect(screen.getByText('4.0.5')).toBeInTheDocument();
-    expect(screen.getByText('4.0.6')).toBeInTheDocument();
-    expect(screen.getByText('Latest')).toBeInTheDocument();
+    expect(box('Running')).toHaveTextContent('17.2');
+    expect(box('Latest')).toHaveTextContent('17.12-alpine');
+    expect(box('New major')).toHaveTextContent('19.0-alpine');
+  });
+
+  it('says that the only update is a new major version', () => {
+    renderUpdates(MAJOR);
+
+    expect(screen.getByText('New major version')).toBeInTheDocument();
+    expect(box('New major')).toHaveTextContent('19.0-alpine');
+    expect(screen.queryByText('Latest')).not.toBeInTheDocument();
+    expect(screen.queryByText('Update available')).not.toBeInTheDocument();
+  });
+
+  it('shows the version when the tag to use does not name it', () => {
+    renderUpdates({ version: '17.2.1', tag: 'latest' });
+
+    expect(box('Latest')).toHaveTextContent('17.2.1');
+    expect(screen.queryByText('latest')).not.toBeInTheDocument();
+  });
+
+  it('says that no similar tag has the version', () => {
+    renderUpdates({ ...MAJOR, tag: null });
+
+    expect(box('New major')).toHaveTextContent('19.0');
+    expect(box('New major')).toHaveTextContent('No tag like yours has this version');
+  });
+
+  it('names a higher version that the variant does not have', () => {
+    renderUpdates({ ...MAJOR, newestVersion: '19.4' });
+
+    expect(box('New major')).toHaveTextContent('19.4 is available, but no tag like yours has it');
+  });
+
+  it('says when the tag changes more than the version', () => {
+    renderUpdates(MINOR, { ...MAJOR, variantChanged: true });
+
+    expect(box('New major')).toHaveTextContent('This tag changes more than the version');
+    expect(box('Latest')).not.toHaveTextContent('This tag changes more than the version');
   });
 
   it.each([
     ['REBUILT', 'Same version, rebuilt image'],
     ['CHANGED', 'The image behind this tag was updated'],
-  ])('explains a %s image instead of naming a latest version', (update, note) => {
-    const version = { currentVersion: '4.1.5', latestVersion: null, update };
-    render(<ContainerSettings {...defaultProps} showUpdate container={{ ...defaultProps.container, version }} />);
+  ])('explains a %s image instead of naming a latest version', (kind, note) => {
+    renderUpdates({ kind, version: null, tag: '17.2-alpine', newestVersion: '17.12' });
 
     expect(screen.getByText('Update available')).toBeInTheDocument();
-    expect(screen.getByText('4.1.5')).toBeInTheDocument();
+    expect(screen.getByText('17.2')).toBeInTheDocument();
     expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.getByText('17.12 is available, but no tag like yours has it')).toBeInTheDocument();
     expect(screen.queryByText('Latest')).not.toBeInTheDocument();
   });
 
-  it('does not explain a newer version as a changed image', () => {
-    const version = { currentVersion: '4.0.5', latestVersion: '4.0.6', update: 'NEWER_VERSION' };
-    render(<ContainerSettings {...defaultProps} showUpdate container={{ ...defaultProps.container, version }} />);
+  it('shows a new major version next to a rebuilt image', () => {
+    renderUpdates({ kind: 'REBUILT', version: null, tag: '17.2-alpine' }, MAJOR);
 
-    expect(screen.queryByText(/rebuilt image|image behind this tag/)).not.toBeInTheDocument();
+    expect(screen.getByText('Update available')).toBeInTheDocument();
+    expect(screen.getByText('Same version, rebuilt image')).toBeInTheDocument();
+    expect(box('New major')).toHaveTextContent('19.0-alpine');
   });
 
-  const renderReleases = version => render(<ContainerSettings {...defaultProps} showUpdate container={{ ...defaultProps.container, version }} />);
+  it('does not explain a newer version as a changed image', () => {
+    renderUpdates(MINOR);
 
-  it('links to the release notes of the new version by name', () => {
-    const url = 'https://github.com/acme/app/releases/tag/v4.0.6';
-    renderReleases({ currentVersion: '4.0.5', latestVersion: '4.0.6', update: 'NEWER_VERSION', releases: { url, exact: true } });
+    expect(screen.queryByText(/rebuilt image|image behind this tag|variant|more than the version/)).not.toBeInTheDocument();
+  });
 
-    const link = screen.getByRole('link', { name: 'Release notes for 4.0.6' });
-    expect(link).toHaveAttribute('href', url);
+  it('links to the release notes of each version by name', () => {
+    renderUpdates({ ...MINOR, releases: release('v17.12') }, { ...MAJOR, releases: release('v19.0') });
+
+    const link = screen.getByRole('link', { name: 'Release notes for 17.12' });
+    expect(link).toHaveAttribute('href', release('v17.12').url);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener');
+    expect(screen.getByRole('link', { name: 'Release notes for 19.0' })).toHaveAttribute('href', release('v19.0').url);
     expect(screen.queryByText(/top release/)).not.toBeInTheDocument();
   });
 
   it('links to the release notes of a rebuilt image without naming a version', () => {
-    const url = 'https://github.com/acme/app/releases/tag/4.0.5-ls2';
-    renderReleases({ currentVersion: '4.0.5', latestVersion: null, update: 'REBUILT', releases: { url, exact: true } });
+    renderUpdates({ kind: 'REBUILT', version: null, tag: '17.2', releases: release('17.2-ls2') });
 
-    expect(screen.getByRole('link', { name: 'Release notes for this update' })).toHaveAttribute('href', url);
+    expect(screen.getByRole('link', { name: 'Release notes for this update' })).toHaveAttribute('href', release('17.2-ls2').url);
   });
 
   it.each([
-    ['NEWER_VERSION', '4.0.6', 'No release notes found for 4.0.6. The top release may be a different version.'],
-    ['REBUILT', null, 'No release notes found for this update. The top release may be a different version.'],
-  ])('warns that the list of releases may not start with a %s update', (update, latestVersion, hint) => {
-    const url = 'https://github.com/acme/app/releases';
-    renderReleases({ currentVersion: '4.0.5', latestVersion, update, releases: { url, exact: false } });
+    [[MINOR], 'No release notes found for 17.12. The top release may be a different version.'],
+    [[MINOR, MAJOR], 'No release notes found for 17.12 or 19.0. The top release may be a different version.'],
+    [[{ kind: 'REBUILT', version: null }], 'No release notes found for this update. The top release may be a different version.'],
+  ])('links once to the list of releases, which may not start with the update', (updates, hint) => {
+    renderUpdates(...updates.map(update => ({ ...update, releases: LIST })));
 
     const link = screen.getByRole('link', { name: 'Browse all releases' });
-    expect(link).toHaveAttribute('href', url);
+    expect(link).toHaveAttribute('href', LIST.url);
     expect(link).toHaveAccessibleDescription(hint);
     expect(screen.queryByRole('link', { name: /release notes/i })).not.toBeInTheDocument();
   });
 
+  it('links to the list only for the update without release notes', () => {
+    renderUpdates({ ...MINOR, releases: release('v17.12') }, { ...MAJOR, releases: LIST });
+
+    expect(screen.getByRole('link', { name: 'Release notes for 17.12' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse all releases' })).toHaveAccessibleDescription(/found for 19\.0\./);
+  });
+
   it.each([
-    ['NEWER_VERSION', '4.0.6', 'No release notes found for 4.0.6.'],
-    ['CHANGED', null, 'No release notes found for this update.'],
-  ])('says that a %s update has no release notes when the image names no repository', (update, latestVersion, text) => {
-    renderReleases({ currentVersion: '4.0.5', latestVersion, update, releases: null });
+    [[MINOR, MAJOR], 'No release notes found for 17.12 or 19.0.'],
+    [[{ kind: 'CHANGED', version: null }], 'No release notes found for this update.'],
+  ])('says that updates have no release notes when the image names no repository', (updates, text) => {
+    renderUpdates(...updates);
 
     expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /release/i })).not.toBeInTheDocument();
   });
 
   it('says nothing about release notes without an update', () => {
-    renderReleases({ currentVersion: '4.0.5', latestVersion: '4.0.5', update: null, releases: null });
+    renderUpdates();
 
     expect(screen.queryByText(/release notes/i)).not.toBeInTheDocument();
   });
 
-  it('says Version unknown without version info', () => {
-    render(<ContainerSettings {...defaultProps} />);
-
-    expect(screen.getByText('Version unknown')).toBeInTheDocument();
-    expect(screen.queryByText('Latest')).not.toBeInTheDocument();
-  });
-
-  it('says Version unknown when the latest version cannot be resolved', () => {
-    const version = { currentVersion: '1.2', latestVersion: null, update: null };
-    render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, version }} />);
+  it.each([
+    ['without version info', null],
+    ['when the registry gave no answer', { currentVersion: '1.2', checked: false, updates: [] }],
+  ])('says Version unknown %s', (_, version) => {
+    renderVersion(version);
 
     expect(screen.getByText('Version unknown')).toBeInTheDocument();
     expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+    expect(screen.queryByText('Latest')).not.toBeInTheDocument();
   });
 
   it('checks No web UI when the container has no endpoints', () => {

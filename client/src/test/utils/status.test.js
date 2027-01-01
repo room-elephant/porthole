@@ -31,11 +31,11 @@ describe('containerStatus', () => {
 });
 
 describe('updateShown', () => {
-  const update = { currentVersion: '1.0', latestVersion: '1.1', update: 'NEWER_VERSION' };
+  const update = { currentVersion: '1.0', checked: true, updates: [{ kind: 'NEWER_VERSION', version: '1.1' }] };
   it.each([
     [{ version: update, showUpdateBadge: true }, true],
     [{ version: update, showUpdateBadge: false }, false],
-    [{ version: { ...update, update: null }, showUpdateBadge: true }, false],
+    [{ version: { ...update, updates: [] }, showUpdateBadge: true }, false],
     [{ version: null, showUpdateBadge: true }, false],
   ])('for %o is %s', (o, expected) => {
     expect(updateShown(c(o))).toBe(expected);

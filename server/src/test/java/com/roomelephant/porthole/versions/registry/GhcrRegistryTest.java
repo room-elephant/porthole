@@ -212,8 +212,12 @@ class GhcrRegistryTest {
     private String latest(String image) {
         var result = service.listTags(ref(image));
         var available = assertInstanceOf(com.roomelephant.porthole.versions.RegistryLookup.Available.class, result);
-        return new com.roomelephant.porthole.versions.ReleasePolicy()
-                .latest(ref(image), null, (com.roomelephant.porthole.versions.TagCatalogue) available.value());
+        return ((com.roomelephant.porthole.versions.TagCatalogue) available.value())
+                .tags().stream()
+                        .filter(tag -> com.roomelephant.porthole.versions.NumericVersion.tryParse(tag)
+                                .isPresent())
+                        .max(java.util.Comparator.naturalOrder())
+                        .orElse(null);
     }
 
     private boolean changed(String image, List<String> digests) {

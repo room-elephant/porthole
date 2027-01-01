@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { MoreVertical } from 'lucide-react';
 import { useContainerCard } from '../hooks/useContainerCard';
 import ContainerIcon from './ContainerIcon';
-import { getHealthStatus } from '../utils/status';
+import { getHealthStatus, updateShown } from '../utils/status';
 
 const arraysEqual = (a, b) =>
     a.length === b.length && a.every((v, i) => v.id === b[i].id && v.source === b[i].source && v.url === b[i].url && v.selected === b[i].selected);
@@ -73,10 +73,7 @@ export default memo(ContainerTile, (prevProps, nextProps) => {
         prev.iconUrl === next.iconUrl &&
         prev.hasEndpoints === next.hasEndpoints &&
         prev.hasWebUi === next.hasWebUi &&
-        prev.version?.currentVersion === next.version?.currentVersion &&
-        prev.version?.latestVersion === next.version?.latestVersion &&
-        prev.version?.update === next.version?.update &&
-        prev.showUpdateBadge === next.showUpdateBadge &&
+        updateShown(prev) === updateShown(next) &&
         arraysEqual(prev.endpoints, next.endpoints)
     );
 });
