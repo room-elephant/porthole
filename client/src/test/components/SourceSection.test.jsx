@@ -32,15 +32,21 @@ describe('source sections', () => {
   expect(screen.getByRole('region', { name: 'Walker' }).querySelector('.section-meta').textContent).toBe('1 container · Connected');
  });
 
- it('labels stacks in small caps with counts and puts standalone first', () => {
-  renderSection([mk({ id: 'a', project: 'smh', displayName: 'A' }), mk({ id: 'b', project: 'smh', displayName: 'B' }), mk({ id: 's', displayName: 'Solo' })]);
+ it('labels a single stack without a count and puts standalone first', () => {
+  renderSection([mk({ id: 'a', name: 'a', project: 'smh', displayName: 'A' }), mk({ id: 'b', name: 'b', project: 'smh', displayName: 'B' }), mk({ id: 's', name: 's', displayName: 'Solo' })]);
   const label = document.querySelector('.stack-label');
   expect(label).toHaveTextContent('smh');
-  expect(label.querySelector('.stack-count')).toHaveTextContent('2');
+  expect(label.querySelector('.stack-count')).toBeNull();
+  expect(screen.getByText('3 containers · 1 stack · Connected')).toBeInTheDocument();
   expect(document.querySelectorAll('.stack-label')).toHaveLength(1);
   const groups = document.querySelectorAll('.stack-group');
   expect(groups[0]).toHaveTextContent('Solo');
   expect(groups[1]).toHaveTextContent('smh');
+ });
+
+ it('counts the containers of each stack when the host has several', () => {
+  renderSection([mk({ id: 'a', name: 'a', project: 'smh' }), mk({ id: 'b', name: 'b', project: 'smh' }), mk({ id: 'c', name: 'c', project: 'media' })]);
+  expect([...document.querySelectorAll('.stack-label')].map(label => label.textContent)).toEqual(['media1', 'smh2']);
  });
 
  it('renders containers without a web UI as chips after the tiles', () => {
@@ -57,20 +63,23 @@ describe('source sections', () => {
  it('shows an offline banner and last-known containers as offline tiles', () => {
   const down = { ...source, status: 'DOWN', error: 'Docker is not reachable' };
   renderSection([mk()], { sources: [down] });
+  // Only the banner announces it, not the subtitle too.
   const alert = screen.getByRole('alert');
   expect(alert).toHaveTextContent("Can't reach Walker");
   expect(alert).toHaveTextContent('Docker is not reachable');
   expect(alert).toHaveTextContent('Retrying automatically.');
-  expect(screen.getByRole('region', { name: 'Walker' })).toHaveTextContent('Unreachable');
+  expect(document.querySelector('.section-meta').textContent).toBe('Unreachable');
   expect(screen.getByText('Offline')).toBeInTheDocument();
   expect(screen.queryByRole('link')).not.toBeInTheDocument();
   expect(screen.getByText('Test Container')).toBeInTheDocument();
  });
 
- it('shows the banner for an ERROR host with no containers and no empty state', () => {
-  renderSection([], { sources: [{ ...source, status: 'ERROR', error: 'Could not retrieve containers' }] });
-  expect(screen.getByRole('alert')).toHaveTextContent('Could not retrieve containers');
-  expect(screen.queryByText('No containers found')).not.toBeInTheDocument();
+ it.each(['DOWN', 'ERROR'])('takes one line for a %s host with no containers', (status) => {
+  renderSection([], { sources: [{ ...source, status, error: 'Could not retrieve containers' }] });
+  expect(document.querySelector('.banner-offline')).toBeNull();
+  expect(screen.getByRole('alert').textContent).toBe('Unreachable · Retrying automatically');
+  expect(screen.getByRole('alert')).toHaveAttribute('title', 'Could not retrieve containers');
+  expect(document.querySelector('.empty-state')).toBeNull();
  });
 
  it('shows checking text while a host is being checked', () => {
@@ -105,6 +114,14 @@ describe('source sections', () => {
   expect(link).toHaveAttribute('rel', 'noopener');
  });
 
+ it('leaves the illustration out of an empty host when there are several', () => {
+  renderSection([], { sources: [source, mike] });
+  expect(screen.getByRole('heading', { name: 'Nothing running on Walker yet' })).toBeInTheDocument();
+  expect(screen.getByText(/Start a container and it shows up here/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Add more Docker hosts' })).toBeInTheDocument();
+  expect(document.querySelector('.empty-state img')).toBeNull();
+ });
+
  it('says so when a connected host looks empty only because its containers are hidden', () => {
   renderWithQuery(<SourceSection section={buildSections({ sources: [source], containers: [], groupBy: GROUP_BY.HOST_STACK })[0]} sourcesById={{ walker: source }} hiddenCount={2} />);
   expect(screen.getByRole('heading', { name: 'Nothing shown on Walker' })).toBeInTheDocument();
@@ -117,14 +134,21 @@ describe('source sections', () => {
   expect(screen.getByRole('region', { name: 'smh' }).querySelector('.section-meta')).toHaveTextContent('2 containers · Walker, Mike');
  });
 
- it('tags tiles with their host in stack grouping', () => {
-  renderSection([mk({ id: '1', project: 'smh' })], { groupBy: GROUP_BY.STACK });
-  expect(screen.getByText('Walker')).toHaveClass('tile-tag');
- });
+ describe.each([['a stack', 'smh'], ['Standalone', null]])('in Stack view, for %s', (_, project) => {
+  const headless = { hasEndpoints: false, endpoints: [] };
+  const onMike = overrides => createMockContainer({ sourceId: 'mike', project, ...overrides });
 
- it('tags chips with their host in stack grouping', () => {
-  renderSection([mk({ id: '1', project: 'smh', hasEndpoints: false, endpoints: [] })], { groupBy: GROUP_BY.STACK });
-  expect(screen.getByRole('button', { name: 'Test Container settings' })).toHaveTextContent('Test Container · Walker');
+  it('has no host tags when everything is on one host', () => {
+   renderSection([mk({ id: '1', project }), mk({ id: '2', name: 'chip', displayName: 'Chip', project, ...headless })], { sources: [source, mike], groupBy: GROUP_BY.STACK });
+   expect(document.querySelector('.tile-tag')).toBeNull();
+   expect(screen.getByRole('button', { name: 'Chip settings' })).toHaveTextContent(/^Chip$/);
+  });
+
+  it('tags tiles and chips with their host when it spans several', () => {
+   renderSection([mk({ id: '1', project }), onMike({ id: '2', name: 'chip', displayName: 'Chip', ...headless })], { sources: [source, mike], groupBy: GROUP_BY.STACK });
+   expect(screen.getByText('Walker')).toHaveClass('tile-tag');
+   expect(screen.getByRole('button', { name: 'Chip settings' })).toHaveTextContent(/^Chip · Mike$/);
+  });
  });
 
  it('does not throw when storage is blocked', () => {
@@ -196,9 +220,14 @@ describe('links in sections', () => {
   expect(screen.getByText('1 link')).toBeInTheDocument();
  });
 
- it('counts links in a stack label', () => {
-  renderLinks({ links: [router, { ...router, id: 'x'.repeat(32), name: 'Second' }] });
-  expect(document.querySelector('.stack-label')).toHaveTextContent('base2');
+ it('counts links in the labels of several stacks', () => {
+  renderLinks({ links: [router, { ...router, id: 'x'.repeat(32), name: 'Second' }, nas] });
+  expect([...document.querySelectorAll('.stack-label')].map(label => label.textContent)).toEqual(['base2', 'home1']);
+ });
+
+ it('has no count in the label of a single stack', () => {
+  renderLinks({ links: [router] });
+  expect(document.querySelector('.stack-label').textContent).toBe('base');
  });
 
  it('describes a mixed Stack section as items, naming External', () => {
@@ -217,6 +246,12 @@ describe('links in sections', () => {
   const tiles = [...document.querySelectorAll('.tile-grid .tile-name')].map(el => el.textContent);
   expect(tiles).toEqual(['web', 'Router']);
   expect(screen.getByText('External')).toHaveClass('tile-tag');
+  expect(screen.getByText('Walker')).toHaveClass('tile-tag');
+ });
+
+ it('has no host tag in a Stack section holding only links', () => {
+  renderLinks({ links: [router], groupBy: GROUP_BY.STACK });
+  expect(document.querySelector('.tile-tag')).toBeNull();
  });
 
  it('has no host tag in the External section', () => {

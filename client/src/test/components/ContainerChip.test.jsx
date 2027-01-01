@@ -46,11 +46,11 @@ describe('ContainerChip', () => {
       expect(chip).toHaveTextContent(/^Test Container$/);
     });
 
-    it('keeps the host suffix before the badge and the health label after it', () => {
+    it('puts the badge next to the name, then the status and the host', () => {
       renderWithQuery(<ContainerChip container={headless({ version, status: 'Up 2 hours (unhealthy)' })} hostTag="Walker" />);
       const chip = screen.getByRole('button', { name: 'Test Container settings, update available' });
-      expect(chip).toHaveTextContent('Test Container · Walker · Unhealthy');
-      expect([...chip.children].map(el => el.className.split(' ')[0])).toEqual(['status-dot', 'chip-name', 'chip-suffix', 'chip-update-badge', 'chip-suffix']);
+      expect(chip).toHaveTextContent('Test Container · Unhealthy · Walker');
+      expect([...chip.children].map(el => el.className.split(' ')[0])).toEqual(['status-dot', 'chip-name', 'chip-update-badge', 'chip-suffix', 'chip-suffix']);
     });
 
     it('shows no badge for a version that exists only in another variant', () => {

@@ -124,7 +124,8 @@ describe('App', () => {
     query({ sources: [walker, { ...mike, status: 'DOWN', error: 'Docker is not reachable' }], containers: [createMockContainer({ sourceId: 'walker' })] });
     const view = renderWithQuery(<App />);
     expect(screen.getByText('Test Container')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Mike' })).getByRole('alert')).toHaveTextContent("Can't reach Mike");
+    const down = screen.getByRole('region', { name: 'Mike' });
+    expect(within(down).getByRole('alert')).toHaveTextContent(/^Unreachable · Retrying automatically$/);
     query({ sources: [walker, mike], containers: [createMockContainer({ sourceId: 'mike', displayName: 'Recovered' })] });
     view.rerender(<App />);
     expect(screen.getByText('Recovered')).toBeInTheDocument();
@@ -139,6 +140,13 @@ describe('App', () => {
     expect(within(region).getByRole('alert')).toHaveTextContent("Can't reach Mike");
   });
 
+  it('takes one line for a host that went down when its containers are not shown', () => {
+    query({ sources: [walker, { ...mike, status: 'DOWN', error: 'gone' }], containers: [createMockContainer({ id: 'm1', sourceId: 'mike', state: 'exited', status: 'Exited (0) 2 hours ago' })] });
+    renderWithQuery(<App />);
+    const region = screen.getByRole('region', { name: 'Mike' });
+    expect(within(region).getByRole('alert')).toHaveTextContent(/^Unreachable · Retrying automatically$/);
+  });
+
   it('shows connected empty hosts with filter guidance', () => {
     query({ sources: [walker], containers: [] });
     renderWithQuery(<App />);
@@ -149,8 +157,10 @@ describe('App', () => {
   it('shows all unavailable hosts without inventing an empty success', () => {
     query({ sources: [{ ...walker, status: 'DOWN' }, { ...mike, status: 'DOWN' }], containers: [] });
     renderWithQuery(<App />);
-    expect(screen.getAllByRole('alert')).toHaveLength(2);
-    expect(screen.queryByText('No containers found')).not.toBeInTheDocument();
+    for (const name of ['Walker', 'Mike']) {
+      expect(screen.getByRole('region', { name })).toHaveTextContent('Unreachable · Retrying automatically');
+    }
+    expect(document.querySelector('.empty-state')).toBeNull();
   });
 
   it('filters by host pill', () => {

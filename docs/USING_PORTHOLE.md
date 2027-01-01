@@ -22,7 +22,7 @@ Each container with a web page has a tile. Click it to open the page.
 1. **Icon**, [found automatically](#icons) or chosen by you.
 2. **Update badge**, when the image has an [update](#version-checks).
 3. **Name**.
-4. **Host**, only when you group by stack.
+4. **Host**, only when you group by stack and what is grouped spans several hosts. External counts as one.
 5. **⋮** opens the [container's settings](#container-settings).
 6. **Status dot**.
 7. **State**, only when it needs your attention.
