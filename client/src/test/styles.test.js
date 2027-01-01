@@ -28,7 +28,7 @@ describe('index.css', () => {
   });
 
   // A later rule wins, so the override must come after the animation it changes.
-  it.each(['.modal-content', '.host-status .status-spinner', '.status-row .status-spinner', '.icon-spinner'])(
+  it.each(['.modal-content', '.host-row .status-spinner', '.status-row .status-spinner', '.icon-spinner'])(
     'stops or slows the motion of %s when the browser asks for reduced motion', (selector) => {
       const animated = css.search(new RegExp(`^${RegExp.escape(selector)} \\{[^}]*animation:`, 'm'));
       expect(animated).toBeGreaterThan(-1);

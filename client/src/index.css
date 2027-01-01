@@ -1285,10 +1285,6 @@ input:checked + .toggle-slider::before {
   color: var(--accent-3);
 }
 
-.app-settings-modal .btn-secondary {
-  align-self: flex-start;
-}
-
 .app-settings-modal .modal-header > img {
   width: 40px;
   height: 40px;
@@ -1312,17 +1308,22 @@ input:checked + .toggle-slider::before {
   background: var(--divider-dialog);
 }
 
+.host-list {
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  background: var(--inset);
+}
+
 .host-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 52px;
-  box-sizing: border-box;
   padding: 10px 14px;
-  background: var(--inset);
-  border: 1px solid var(--border);
-  border-radius: var(--r-control);
   font-size: 14px;
+}
+
+.host-row + .host-row {
+  border-top: 1px solid var(--divider-dialog);
 }
 
 .host-dot {
@@ -1350,22 +1351,15 @@ input:checked + .toggle-slider::before {
 }
 
 .host-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   font-size: 13px;
-  color: var(--ok-text);
+  color: var(--text-2);
 }
 
 .host-status--bad {
   color: var(--bad-text);
 }
 
-.host-status--checking {
-  color: var(--text-2);
-}
-
-.host-status .status-spinner {
+.host-row .status-spinner {
   animation: spin 1s linear infinite;
 }
 
@@ -1459,7 +1453,7 @@ input:checked + .toggle-slider::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .host-status .status-spinner,
+  .host-row .status-spinner,
   .status-row .status-spinner {
     animation: none;
   }
@@ -1597,11 +1591,6 @@ input:checked + .toggle-slider::before {
   border: 1px solid var(--border-dashed);
   background: var(--surface);
   color: var(--text);
-}
-
-.btn-secondary:disabled {
-  opacity: 0.6;
-  cursor: wait;
 }
 
 .btn-ghost {
@@ -1899,7 +1888,47 @@ input:checked + .toggle-slider::before {
   border-radius: 4px;
 }
 
-.version-refresh-error {
+.version-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.version-check .settings-heading-sm {
+  margin: 0;
+}
+
+.version-check-text {
+  flex: 1;
+  min-width: max-content;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.version-check-button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--accent-3);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.version-check-button:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.version-check-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.app-settings-modal .version-check-error {
   color: var(--bad);
 }
 

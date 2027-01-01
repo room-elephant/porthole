@@ -7,18 +7,25 @@ import Modal from './Modal';
 import { ASSETS, GROUP_BY, RELEASES_URL } from '../constants';
 import { plural } from '../utils/containers';
 import { byDisplayName, notShownReason } from '../utils/dashboard';
+import { checkedTime, sinceTime } from '../utils/times';
 
 const NO_CHECKS = { running: false, lastCompletedAt: null };
 const NONE = [];
 
-/** The version-check button's label: starting a check wins over one already running. */
-const versionCheckLabel = (refreshState, checking) => {
-    if (refreshState === 'pending') return 'Starting check…';
-    if (checking) return 'Checking versions…';
-    return 'Check versions now';
+/** What is wrong with a host, or null when it is connected. */
+const hostProblem = ({ status, lastSuccessAt }) => {
+    if (status === 'UP') return null;
+    if (status === 'CHECKING') return 'Checking…';
+    if (status === 'ERROR') return 'Error';
+    if (status === 'DOWN') return lastSuccessAt ? `Unreachable since ${sinceTime(lastSuccessAt)}` : 'Unreachable';
+    return 'Unknown';
 };
 
-const STATUS_TEXT = { UP: 'Connected', DOWN: 'Unreachable', ERROR: 'Error', CHECKING: 'Checking…' };
+const versionCheckText = (checking, lastCompletedAt) => {
+    if (checking) return 'Checking…';
+    return lastCompletedAt ? `Last checked ${checkedTime(lastCompletedAt)}` : 'Not checked yet';
+};
+
 const GROUP_OPTIONS = [
     { value: GROUP_BY.HOST_STACK, label: 'Host › Stack' },
     { value: GROUP_BY.HOST, label: 'Host' },
@@ -44,16 +51,14 @@ function ToggleSetting({ label, help, checked, onChange }) {
 
 function HostRow({ source, count }) {
     const checking = source.status === 'CHECKING';
-    const up = source.status === 'UP';
-    let statusClass = '';
-    if (checking) statusClass = 'host-status--checking';
-    else if (!up) statusClass = 'host-status--bad';
+    const problem = hostProblem(source);
     return (
         <div className="host-row">
-            {checking ? <Loader2 size={14} className="status-spinner" aria-hidden="true" /> : <span className={`host-dot${up ? '' : ' host-dot--bad'}`} />}
+            {checking ? <Loader2 size={14} className="status-spinner" aria-hidden="true" /> : <span className={`host-dot${problem ? ' host-dot--bad' : ''}`} />}
             <span className="host-name">{source.name}</span>
-            <span className="host-count">{plural(count, 'container')}</span>
-            <span className={`host-status ${statusClass}`}>{STATUS_TEXT[source.status] ?? 'Unknown'}</span>
+            {problem
+                ? <span className={`host-status${checking ? '' : ' host-status--bad'}`}>{problem}</span>
+                : <span className="host-count">{plural(count, 'container')}</span>}
         </div>
     );
 }
@@ -145,22 +150,17 @@ function AppSettings({
         focusAdd.current = true;
         setAdding(false);
     };
-    const [refreshState, setRefreshState] = useState('idle');
-    // The completion time seen when this dialog started a check; a newer one means that check finished.
-    const [startedAfter, setStartedAfter] = useState(null);
-    const checking = versionChecks.running;
+    const [startState, setStartState] = useState('idle');
+    const checking = versionChecks.running || startState === 'pending';
     const checkVersions = async () => {
-        if (refreshState === 'pending' || checking) return;
-        setRefreshState('pending');
-        setStartedAfter(versionChecks.lastCompletedAt);
+        setStartState('pending');
         try {
             await startVersionCheck();
-            setRefreshState('started');
+            setStartState('idle');
         } catch {
-            setRefreshState('error');
+            setStartState('error');
         }
     };
-    const startedShown = refreshState === 'started' && versionChecks.lastCompletedAt === startedAfter;
     if (adding) {
         return <AddLink stacks={stacks} onCancel={closeForm} onClose={onClose} onAdded={closeForm} onIconFailed={onLinkIconFailed} />;
     }
@@ -169,8 +169,10 @@ function AppSettings({
             <section className="settings-block">
                 <h3 className="settings-heading-sm">Hosts</h3>
                 {sources.length === 0 && <div className="status-row"><Loader2 size={14} className="status-spinner" aria-hidden="true" /><span>Connections: Unknown</span></div>}
-                {sources.map(source => <HostRow key={source.id} source={source} count={counts[source.id] ?? 0} />)}
-                <ExternalRow linkCount={linkCount} unavailable={linksUnavailable} addRef={addRef} onAdd={() => setAdding(true)} />
+                <div className="host-list">
+                    {sources.map(source => <HostRow key={source.id} source={source} count={counts[source.id] ?? 0} />)}
+                    <ExternalRow linkCount={linkCount} unavailable={linksUnavailable} addRef={addRef} onAdd={() => setAdding(true)} />
+                </div>
             </section>
 
             <div className="settings-divider" />
@@ -205,17 +207,12 @@ function AppSettings({
             <div className="settings-divider" />
 
             <section className="settings-block">
-                <h3 className="settings-heading-sm">Version updates</h3>
-                <p className="settings-description">Check all containers for updates now. Results appear automatically when ready.</p>
-                <button type="button" className="btn-secondary" onClick={checkVersions} disabled={refreshState === 'pending' || checking}>
-                    {(refreshState === 'pending' || checking) && <Loader2 size={16} className="status-spinner" aria-hidden="true" />}
-                    {versionCheckLabel(refreshState, checking)}
-                </button>
-                {startedShown && <output className="settings-description">Version check started.</output>}
-                {versionChecks.lastCompletedAt && !checking && (
-                    <p className="settings-description">Last checked {new Date(versionChecks.lastCompletedAt).toLocaleString()}</p>
-                )}
-                {refreshState === 'error' && <p className="settings-description version-refresh-error" role="alert">Could not start version check. Please try again.</p>}
+                <div className="version-check">
+                    <h3 className="settings-heading-sm">Version updates</h3>
+                    <output className="version-check-text">{versionCheckText(checking, versionChecks.lastCompletedAt)}</output>
+                    <button type="button" className="version-check-button" onClick={checkVersions} disabled={checking}>Check now</button>
+                </div>
+                {startState === 'error' && <p className="settings-description version-check-error" role="alert">Could not start version check. Please try again.</p>}
             </section>
 
             <div className="settings-divider" />

@@ -20,59 +20,50 @@ describe('AppSettings', () => {
     vi.clearAllMocks();
   });
 
-  it('offers the version check as a secondary button', () => {
-    render(<AppSettings {...defaultProps} />);
-    expect(screen.getByRole('button', { name: 'Check versions now' })).toHaveAttribute('class', 'btn-secondary');
-  });
+  describe('Version updates', () => {
+    const checkNow = () => screen.getByRole('button', { name: 'Check now' });
+    const text = () => screen.getByRole('status');
+    const todayAt = (hours, minutes) => { const date = new Date(); date.setHours(hours, minutes, 0, 0); return date.toISOString(); };
 
-  it('starts a version check and prevents duplicate clicks while sending', async () => {
-    let resolve;
-    startVersionCheck.mockReturnValue(new Promise(done => { resolve = done; }));
-    render(<AppSettings {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Check versions now' }));
-    expect(screen.getByRole('button', { name: 'Starting check…' })).toBeDisabled();
-    expect(startVersionCheck).toHaveBeenCalledTimes(1);
-    await act(async () => resolve());
-    expect(screen.getByRole('status')).toHaveTextContent('Version check started');
-    expect(screen.getByRole('button', { name: 'Check versions now' })).toBeEnabled();
-  });
+    it('says when the last check finished', () => {
+      render(<AppSettings {...defaultProps} versionChecks={{ running: false, lastCompletedAt: todayAt(14, 2) }} />);
+      expect(text()).toHaveTextContent(/^Last checked today at 14:02$/);
+      expect(checkNow()).toBeEnabled();
+    });
 
-  it('shows a retryable error when starting the check fails', async () => {
-    startVersionCheck.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
-    render(<AppSettings {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Check versions now' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not start version check');
-    fireEvent.click(screen.getByRole('button', { name: 'Check versions now' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Version check started');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
+    it('says when nothing was checked yet', () => {
+      render(<AppSettings {...defaultProps} versionChecks={{ running: false, lastCompletedAt: null }} />);
+      expect(text()).toHaveTextContent(/^Not checked yet$/);
+      expect(checkNow()).toBeEnabled();
+    });
 
-  it('shows a running check and blocks starting another', () => {
-    render(<AppSettings {...defaultProps} versionChecks={{ running: true, lastCompletedAt: null }} />);
-    const button = screen.getByRole('button', { name: 'Checking versions…' });
-    expect(button).toBeDisabled();
-    fireEvent.click(button);
-    expect(startVersionCheck).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Last checked/)).not.toBeInTheDocument();
-  });
+    it('starts a check and prevents duplicate clicks while sending', async () => {
+      let resolve;
+      startVersionCheck.mockReturnValue(new Promise(done => { resolve = done; }));
+      render(<AppSettings {...defaultProps} />);
+      fireEvent.click(checkNow());
+      expect(text()).toHaveTextContent(/^Checking…$/);
+      expect(checkNow()).toBeDisabled();
+      expect(startVersionCheck).toHaveBeenCalledTimes(1);
+      await act(async () => resolve());
+      expect(checkNow()).toBeEnabled();
+    });
 
-  it('shows when the last check finished', () => {
-    const lastCompletedAt = '2026-11-08T09:00:00Z';
-    render(<AppSettings {...defaultProps} versionChecks={{ running: false, lastCompletedAt }} />);
-    expect(screen.getByText(`Last checked ${new Date(lastCompletedAt).toLocaleString()}`)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Check versions now' })).toBeEnabled();
-  });
+    it('shows a running check and blocks starting another', () => {
+      render(<AppSettings {...defaultProps} versionChecks={{ running: true, lastCompletedAt: todayAt(9, 0) }} />);
+      expect(text()).toHaveTextContent(/^Checking…$/);
+      expect(checkNow()).toBeDisabled();
+    });
 
-  it('drops the started notice once the check it started completes', async () => {
-    startVersionCheck.mockResolvedValue(undefined);
-    const { rerender } = render(<AppSettings {...defaultProps} versionChecks={{ running: false, lastCompletedAt: null }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Check versions now' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Version check started');
-    rerender(<AppSettings {...defaultProps} versionChecks={{ running: true, lastCompletedAt: null }} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Version check started');
-    rerender(<AppSettings {...defaultProps} versionChecks={{ running: false, lastCompletedAt: '2026-11-08T09:00:00Z' }} />);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.getByText(/Last checked/)).toBeInTheDocument();
+    it('shows a retryable error when starting the check fails', async () => {
+      startVersionCheck.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
+      render(<AppSettings {...defaultProps} />);
+      fireEvent.click(checkNow());
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not start version check. Please try again.');
+      expect(checkNow()).toBeEnabled();
+      await act(async () => { fireEvent.click(checkNow()); });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
   });
 
   it('renders Show Porthole itself checked and calls its handler', () => {
@@ -111,36 +102,28 @@ describe('AppSettings', () => {
   });
 
   describe('Hosts', () => {
-    const hosts = [
-      { id: 'walker', name: 'Walker', status: 'UP' },
-      { id: 'mike', name: 'Mike', status: 'DOWN' },
-    ];
+    const row = source => {
+      render(<AppSettings {...defaultProps} sources={[{ id: 'lab', name: 'Lab', lastSuccessAt: null, ...source }]} counts={{ lab: 5 }} />);
+      return document.querySelector('.host-row').textContent;
+    };
+    const todayAt = (hours, minutes) => { const date = new Date(); date.setHours(hours, minutes, 0, 0); return date.toISOString(); };
 
-    it('lists hosts with container counts and status', () => {
-      render(<AppSettings {...defaultProps} sources={hosts} counts={{ walker: 3 }} />);
-      const rows = document.querySelectorAll('.host-row:not(.host-row--external)');
-      expect(rows).toHaveLength(2);
-      expect(rows[0]).toHaveTextContent('Walker');
-      expect(rows[0]).toHaveTextContent('3 containers');
-      expect(rows[0]).toHaveTextContent('Connected');
-      expect(rows[1]).toHaveTextContent('Mike');
-      expect(rows[1]).toHaveTextContent('0 containers');
-      expect(screen.getByText('Unreachable')).toBeInTheDocument();
+    it.each([
+      ['only the count of a connected host', { status: 'UP', lastSuccessAt: todayAt(14, 0) }, 'Lab5 containers'],
+      ['since when a host is unreachable', { status: 'DOWN', lastSuccessAt: todayAt(13, 40) }, 'LabUnreachable since 13:40'],
+      ['a host that was never reached', { status: 'DOWN' }, 'LabUnreachable'],
+      ['an error', { status: 'ERROR', lastSuccessAt: todayAt(13, 40) }, 'LabError'],
+      ['a host being checked', { status: 'CHECKING' }, 'LabChecking…'],
+    ])('shows %s', (_, source, text) => expect(row(source)).toBe(text));
+
+    it('lists the hosts and the links together', () => {
+      render(<AppSettings {...defaultProps} sources={[{ id: 'a', name: 'A', status: 'UP' }, { id: 'b', name: 'B', status: 'UP' }]} linkCount={2} />);
+      expect([...document.querySelector('.host-list').children].map(item => item.textContent)).toEqual(['A0 containers', 'B0 containers', 'External2 links']);
     });
 
     it('singularises a host with one container', () => {
       render(<AppSettings {...defaultProps} counts={{ local: 1 }} />);
       expect(document.querySelector('.host-count')).toHaveTextContent(/^1 container$/);
-    });
-
-    it.each([
-      ['UP', 'Connected'],
-      ['DOWN', 'Unreachable'],
-      ['ERROR', 'Error'],
-      ['CHECKING', 'Checking…'],
-    ])('shows %s as %s', (status, label) => {
-      render(<AppSettings {...defaultProps} sources={[{ id: 'local', name: 'Local', status }]} counts={{}} />);
-      expect(screen.getByText(label)).toBeInTheDocument();
     });
 
     it('keeps the unknown connection row when there are no sources', () => {

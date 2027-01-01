@@ -275,7 +275,7 @@ When a URL can't be worked out from the labels, set a custom one in the containe
 
 Porthole compares each container's image with its registry and shows a badge when there is an update. Checks run in the background for every container, including stopped and hidden ones, and never delay the dashboard.
 
-- **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, Porthole checks every container once per `PORTHOLE_VERSIONS_REFRESHINTERVAL`. **Settings → Check versions now** checks everything at once.
+- **When:** a container is checked as soon as Porthole first sees it, and when its image changes. After that, Porthole checks every container once per `PORTHOLE_VERSIONS_REFRESHINTERVAL`. **Settings → Check now** checks everything at once.
 - **Failures:** a failed check keeps the last known result and is tried again at the next interval. Porthole logs a warning naming the image and the reason, such as `Could not read tags of docker.io/library/nginx: Registry responded 429`, unless the registry says that the tag or repository doesn't exist.
 - **Restarts:** results are kept in memory, so a restart checks everything again.
 
