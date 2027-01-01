@@ -285,12 +285,12 @@ Not checked: private images, other registries, images pinned by digest, and imag
 
 ### What Counts as an Update
 
-A container can have two updates: one that keeps your major version, the first number, and one to a higher major version, which may break something or need a migration. The settings show both: the first as **Update**, the second as **New major**.
+A container can have two updates: one that keeps your major version, the first number, and one to a higher major version, which may break something or need a migration. The settings show both: the first as **Update**, the second as **New major**. A version that has no tag like yours isn't an update, and they show it as **Newer version**.
 
 | Update | Reported when | In the API |
 | --- | --- | --- |
-| Newer version | The registry has a higher version with the same first number as yours | `NEWER_VERSION` |
-| New major version | The registry has a version with a higher first number | `NEW_MAJOR_VERSION` |
+| Update | The registry has a higher version with the same first number as yours | `NEWER_VERSION` |
+| New major | The registry has a version with a higher first number | `NEW_MAJOR_VERSION` |
 | Same version, rebuilt image | The tag points to a new image that states the same version | `REBUILT` |
 | The image behind the tag was updated | The tag points to a new image whose version is unknown, lower or not comparable | `CHANGED` |
 
@@ -300,7 +300,7 @@ A version that starts with a year, such as `2026.12.3`, has no major version, so
 
 **Higher versions.** Porthole looks for a version in your tag, and for the highest one among the repository's tags like it:
 
-| Your tag | Newer version | New major version |
+| Your tag | Update | New major |
 | --- | --- | --- |
 | `17.2-alpine` | `17.12-alpine` | `19.0-alpine` |
 | `17-alpine` | (the image behind the tag changes) | `19-alpine` |
