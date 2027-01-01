@@ -1,3 +1,5 @@
+import { compareNames } from './names';
+
 /** The dashboard query's key; every write refreshes it. */
 export const DASHBOARD_KEY = ['dashboard'];
 
@@ -61,4 +63,4 @@ export const notShownReason = (container, { showAll, showStopped, showSelf }) =>
 export const isShown = (container, settings) => !container.hidden && notShownReason(container, settings) === null;
 
 /** Containers in the order lists of hidden ones use. */
-export const byDisplayName = (a, b) => a.displayName.localeCompare(b.displayName);
+export const byDisplayName = (a, b) => compareNames(a.displayName, b.displayName);

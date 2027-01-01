@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { compareNamesExactly } from '../utils/names';
 
 const NONE = 'none';
 const NEW = 'new';
@@ -28,7 +29,7 @@ export default function StackSelect({ id, value, options, ariaLabel, describedBy
     openedInput.current = false;
   }, [adding]);
 
-  const names = adding || value === null || options.includes(value) ? options : [...options, value].sort((a, b) => a.localeCompare(b));
+  const names = adding || value === null || options.includes(value) ? options : [...options, value].sort(compareNamesExactly);
   let selected = value === null ? NONE : optionValue(value);
   if (adding) selected = NEW;
 

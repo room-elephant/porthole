@@ -2,6 +2,7 @@ import {EXTERNAL,GROUP_BY} from '../constants';
 import {matchesFilter,matchesLinkFilter} from './filter';
 import {sortLinks} from './links';
 import {byDisplayName} from './dashboard';
+import {compareNamesExactly} from './names';
 
 const groupBy = (containers, keyOf) => {
  const groups = new Map();
@@ -15,7 +16,7 @@ const groupBy = (containers, keyOf) => {
 export const groupByProject = containers => groupBy(containers, container => container.project || null);
 export const groupBySource = containers => groupBy(containers, container => container.sourceId);
 
-const sortedProjects = projects => [...projects].sort((a, b) => a.localeCompare(b));
+const sortedProjects = projects => [...projects].sort(compareNamesExactly);
 
 /** Standalone (null) first, then stacks by name. */
 const orderedProjects = keys => {
