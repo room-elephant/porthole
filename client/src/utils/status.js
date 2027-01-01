@@ -52,5 +52,8 @@ const BADGE_SHOWS = {
   none: () => false,
 };
 
-/** Whether the update badge shows: there is an update of the kinds that the user wants it for. */
-export const updateShown = container => (container.version?.updates ?? []).some(BADGE_SHOWS[container.updateBadge]);
+/** The updates of the kinds that the user wants the badge for. Settings list the others without highlighting them. */
+export const shownUpdates = container => (container.version?.updates ?? []).filter(BADGE_SHOWS[container.updateBadge]);
+
+/** Whether the update badge shows. */
+export const updateShown = container => shownUpdates(container).length > 0;

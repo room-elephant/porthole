@@ -79,7 +79,7 @@ describe('ContainerSettingsHost', () => {
     expect(document.querySelector('.icon-edit .update-badge')).toBeInTheDocument();
     view.rerender(host({ updateBadge: 'none' }));
     expect(document.querySelector('.icon-edit .update-badge')).toBeNull();
-    expect(screen.getByText('Update available')).toHaveClass('image-status--update');
+    expect(screen.getByText('Update available')).toHaveClass('image-status--quiet');
     expect(screen.getByText('1.0')).toBeInTheDocument();
     expect(screen.getByText('1.1')).toBeInTheDocument();
   });

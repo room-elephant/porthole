@@ -11,7 +11,7 @@ import UrlField from './UrlField';
 import UpdatedNotice from './UpdatedNotice';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { imageSearchTerm } from '../utils/icons';
-import { statusDetail } from '../utils/status';
+import { shownUpdates, statusDetail } from '../utils/status';
 import { EMPTY_URL, splitUrl } from '../utils/urls';
 import { NO_ENDPOINT_ID, endpointTag, groupEndpointsBySource, isValidCustomUrl } from '../utils/endpoints';
 
@@ -237,17 +237,23 @@ const CHANGED_IMAGE_NOTES = {
     REBUILT: 'Same version, rebuilt image',
     CHANGED: 'The image behind this tag was updated',
 };
-const VERSION_LABELS = { NEWER_VERSION: 'Latest', NEW_MAJOR_VERSION: 'New major' };
+const VERSION_KINDS = new Set(['NEWER_VERSION', 'NEW_MAJOR_VERSION']);
+
+/** A newer version is the latest one only when there is no new major version too. */
+const versionLabel = (update, newVersions) => {
+    if (update.kind === 'NEW_MAJOR_VERSION') return 'New major';
+    return newVersions.length > 1 ? 'New minor' : 'Latest';
+};
 
 const unavailable = version => `${version} is available, but no tag like yours has it`;
 
 /** The tag to change to. One that doesn't name the version, such as latest, says less than the version does. */
 const versionText = ({ tag, version }) => tag?.includes(version) ? tag : version;
 
-function NewVersion({ update }) {
+function NewVersion({ update, label, highlighted }) {
     return (
-        <div className="version-box version-box--latest">
-            <span className="version-label">{VERSION_LABELS[update.kind]}</span>
+        <div className={`version-box ${highlighted ? 'version-box--latest' : ''}`}>
+            <span className="version-label">{label}</span>
             <span className="version-value">{versionText(update)}</span>
             {update.tag === null && <span className="version-note">No tag like yours has this version</span>}
             {update.newestVersion && <span className="version-note">{unavailable(update.newestVersion)}</span>}
@@ -298,12 +304,23 @@ function ReleaseNotes({ updates }) {
     );
 }
 
-function ImageStatus({ version, updates }) {
-    if (updates.length > 0) {
-        const onlyMajor = updates.every(update => update.kind === 'NEW_MAJOR_VERSION');
-        return <span className="image-status image-status--update">{onlyMajor ? 'New major version' : 'Update available'}</span>;
+function ImageStatus({ container, highlighted }) {
+    const { version, updateBadge } = container;
+    const updates = version?.updates ?? [];
+    // With no badge, an update is still named, because the container isn't up to date.
+    const named = updateBadge === 'none' ? updates : highlighted;
+    if (named.length > 0) {
+        const onlyMajor = named.every(update => update.kind === 'NEW_MAJOR_VERSION');
+        return (
+            <span className={`image-status image-status--${highlighted.length > 0 ? 'update' : 'quiet'}`}>
+                {onlyMajor ? 'New major version' : 'Update available'}
+            </span>
+        );
     }
-    if (!version?.checked) return <span className="image-status image-status--unknown">Version unknown</span>;
+    if (!version?.checked) {
+        // The tags can name a new major version even when another part of the check failed.
+        return <span className="image-status image-status--quiet">{updates.length > 0 ? 'Not fully checked' : 'Version unknown'}</span>;
+    }
     return (
         <span className="image-status image-status--ok">
             <Check size={16} aria-hidden="true" />
@@ -315,13 +332,14 @@ function ImageStatus({ version, updates }) {
 function ImageCard({ container }) {
     const { version } = container;
     const updates = version?.updates ?? [];
-    const newVersions = updates.filter(update => update.kind in VERSION_LABELS);
+    const highlighted = shownUpdates(container);
+    const newVersions = updates.filter(update => VERSION_KINDS.has(update.kind));
     const changedImage = updates.find(update => update.kind in CHANGED_IMAGE_NOTES);
 
     return (
-        <div className={`image-card ${updates.length > 0 ? 'image-card--update' : ''}`}>
+        <div className={`image-card ${highlighted.length > 0 ? 'image-card--update' : ''}`}>
             <div className="image-card-header">
-                <ImageStatus version={version} updates={updates} />
+                <ImageStatus container={container} highlighted={highlighted} />
             </div>
             <div className="image-card-body">
                 <span className="image-name">{container.image}</span>
@@ -334,7 +352,10 @@ function ImageCard({ container }) {
                         <>
                             <ArrowRight size={18} className="version-arrow" aria-hidden="true" />
                             <div className="version-list">
-                                {newVersions.map(update => <NewVersion key={update.kind} update={update} />)}
+                                {newVersions.map(update => (
+                                    <NewVersion key={update.kind} update={update} label={versionLabel(update, newVersions)}
+                                        highlighted={highlighted.includes(update)} />
+                                ))}
                             </div>
                         </>
                     )}
