@@ -32,10 +32,10 @@ export const statusDetail = (container, status) => {
   let time = null;
   if (kind === 'ok' || kind === 'update' || kind === 'starting') {
     const m = raw.match(/^Up (.+?)(?: \(.*\))?$/)?.[1];
-    time = m ? `Up ${m}` : null;
+    // Docker writes "Up About a minute".
+    time = m ? `Up ${m[0].toLowerCase()}${m.slice(1)}` : null;
   } else if (kind === 'stopped') {
-    const m = raw.match(/^Exited \(\d+\) (.+)$/)?.[1];
-    time = m ? `Since ${m}` : null;
+    time = raw.match(/^Exited \(\d+\) (.+)$/)?.[1] ?? null;
   }
   return {
     tone: TONE[kind] ?? 'off',

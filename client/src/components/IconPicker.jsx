@@ -48,6 +48,11 @@ function IconPicker({ iconUrl, iconChoice = null, startingSearch, icon, onSaved 
 
     const rejection = PERMANENT_REJECTIONS[icon.saveError?.response?.status];
 
+    // A failed save belongs to what was tried before, and only one error shows at a time.
+    const changeTab = (id) => {
+        icon.clearError();
+        setTab(id);
+    };
     const pick = (name) => {
         setPickedName(name);
         icon.selectIcon(name, { onSaved });
@@ -62,7 +67,7 @@ function IconPicker({ iconUrl, iconChoice = null, startingSearch, icon, onSaved 
             <div role="tablist" aria-label="Icon source" className="icon-tabs">
                 {TABS.map(({ id, label }) => (
                     <button key={id} type="button" role="tab" aria-selected={tab === id} disabled={icon.isSaving}
-                        className={`icon-tab ${tab === id ? 'icon-tab--active' : ''}`} onClick={() => setTab(id)}>
+                        className={`icon-tab ${tab === id ? 'icon-tab--active' : ''}`} onClick={() => changeTab(id)}>
                         {label}
                     </button>
                 ))}
@@ -78,9 +83,10 @@ function IconPicker({ iconUrl, iconChoice = null, startingSearch, icon, onSaved 
             {tab === 'library' ? (
                 <IconLibraryTab iconChoice={iconChoice} query={query} startingSearch={startingSearch} searchRef={searchRef}
                     onQueryChange={setQuery} onPick={pick} pickedName={pickedName} isSaving={icon.isSaving}
-                    onUploadInstead={() => setTab('upload')} />
+                    onUploadInstead={() => changeTab('upload')} />
             ) : (
-                <IconUploadTab iconUrl={iconUrl} iconChoice={iconChoice} onUpload={upload} uploadingFile={uploadingFile} isSaving={icon.isSaving} />
+                <IconUploadTab iconUrl={iconUrl} iconChoice={iconChoice} onUpload={upload} onReject={icon.clearError}
+                    uploadingFile={uploadingFile} isSaving={icon.isSaving} />
             )}
         </div>
     );
