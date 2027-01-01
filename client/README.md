@@ -41,7 +41,7 @@ While you work, `npm test` runs the tests and repeats them when files change. `n
 - **Showing a new field on a tile:** add it to the comparison at the bottom of `ContainerTile.jsx`, or tiles won't update when it changes.
 - **Saving a container setting:** add a `PATCH` to `api.js` and a hook on `useInventorySave`, which handles refetching and errors.
 - **Dialogs** belong to `App`, not to the tile that opens them, because a save can move or remove that tile.
-- **Browser storage** is only for layout preferences. Anything about a container or link is saved on the server.
+- **Browser storage** is only for display preferences. Anything about a container or link is saved on the server.
 - **Tests:** `src/test/testUtils.jsx` has ready-made containers and dashboards, and renders components with the data they need. jsdom doesn't lay out the page, so check visual changes in `make lab`.
 
 See [how the client works](../docs/ARCHITECTURE.md#client) for the rest.

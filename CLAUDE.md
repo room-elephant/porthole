@@ -87,7 +87,7 @@ To add an editable field:
 - The dashboard is one React Query entry, `['dashboard']`. `utils/dashboard.js` turns the response into the views that components read; `utils/containers.js` filters and groups them.
 - Save container settings through `useInventorySave`. It cancels older reads, waits for a new read to confirm the change, and never repeats a write that worked.
 - `App` owns every dialog, because a save can move, change or remove the tile that opened it.
-- Browser storage is only for layout preferences. Anything about a container or link is saved on the server.
+- Browser storage is only for display preferences. Anything about a container or link is saved on the server.
 - `ContainerTile` is memoized with a hand-written comparison: a new field that it shows must be added there, or tiles won't update.
 
 ### Native image hints

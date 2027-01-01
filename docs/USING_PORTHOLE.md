@@ -39,9 +39,16 @@ A tile also opens the settings when Porthole found several URLs and you haven't 
 
 ### Settings
 
-Open them with the gear at the top. The layout and the **Show…** switches belong to your browser. Everything else you change is saved on the server, for everyone who uses this Porthole; there is no login, so anyone who can open it can change it.
+Open them with the gear at the top. The theme, the layout and the **Show…** switches belong to your browser. Everything else you change is saved on the server, for everyone who uses this Porthole; there is no login, so anyone who can open it can change it.
 
-<img src="images/settings.png" alt="The dashboard's settings: hosts, grouping, which containers to show, hidden containers, and version checks" width="420">
+<img src="images/settings.png" alt="The dashboard's settings: hosts, theme, grouping, which containers to show, hidden containers, and version checks" width="420">
+
+**Theme** sets the colors:
+
+- **System** (the default): light or dark, whichever your system or browser uses, and it changes along with it.
+- **Light** or **Dark**: always that one, in this browser.
+
+An icon is the same in both themes, so a white one can be hard to see in the light theme, and a black one in the dark theme. [Choose another icon](#name-and-icon) if that happens.
 
 **Group by** sets the layout:
 
