@@ -33,7 +33,7 @@ describe('source sections', () => {
  });
 
  it('labels a single stack without a count and puts standalone first', () => {
-  renderSection([mk({ id: 'a', project: 'smh', displayName: 'A' }), mk({ id: 'b', project: 'smh', displayName: 'B' }), mk({ id: 's', displayName: 'Solo' })]);
+  renderSection([mk({ id: 'a', name: 'a', project: 'smh', displayName: 'A' }), mk({ id: 'b', name: 'b', project: 'smh', displayName: 'B' }), mk({ id: 's', name: 's', displayName: 'Solo' })]);
   const label = document.querySelector('.stack-label');
   expect(label).toHaveTextContent('smh');
   expect(label.querySelector('.stack-count')).toBeNull();
@@ -45,7 +45,7 @@ describe('source sections', () => {
  });
 
  it('counts the containers of each stack when the host has several', () => {
-  renderSection([mk({ id: 'a', project: 'smh' }), mk({ id: 'b', project: 'smh' }), mk({ id: 'c', project: 'media' })]);
+  renderSection([mk({ id: 'a', name: 'a', project: 'smh' }), mk({ id: 'b', name: 'b', project: 'smh' }), mk({ id: 'c', name: 'c', project: 'media' })]);
   expect([...document.querySelectorAll('.stack-label')].map(label => label.textContent)).toEqual(['media1', 'smh2']);
  });
 
@@ -63,6 +63,7 @@ describe('source sections', () => {
  it('shows an offline banner and last-known containers as offline tiles', () => {
   const down = { ...source, status: 'DOWN', error: 'Docker is not reachable' };
   renderSection([mk()], { sources: [down] });
+  // Only the banner announces it, not the subtitle too.
   const alert = screen.getByRole('alert');
   expect(alert).toHaveTextContent("Can't reach Walker");
   expect(alert).toHaveTextContent('Docker is not reachable');
@@ -75,8 +76,8 @@ describe('source sections', () => {
 
  it.each(['DOWN', 'ERROR'])('takes one line for a %s host with no containers', (status) => {
   renderSection([], { sources: [{ ...source, status, error: 'Could not retrieve containers' }] });
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  expect(document.querySelector('.section-meta').textContent).toBe('Unreachable · Retrying automatically');
+  expect(document.querySelector('.banner-offline')).toBeNull();
+  expect(screen.getByRole('alert').textContent).toBe('Unreachable · Retrying automatically');
   expect(document.querySelector('.empty-state')).toBeNull();
  });
 
