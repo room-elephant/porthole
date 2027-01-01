@@ -125,7 +125,7 @@ The `fleet` slice keeps every source's state in memory. `Fleet` owns one `Source
 
 `SnapshotListener` beans are told about each snapshot whose content changed. `GET /api/sources` exposes the same state and always returns 200.
 
-A source whose latest listing succeeded is `UP`, even when the list is empty. Transport failures and deadlines are `DOWN`; other errors are `ERROR`. Causes stay in the server's logs.
+A source whose latest listing succeeded is `UP`, even when the list is empty. Transport failures and deadlines are `DOWN`; other errors are `ERROR`. Causes stay in the server's logs, which also have one INFO line each time a source connects or recovers.
 
 ### Endpoints
 
@@ -263,7 +263,7 @@ retry:5000
 
 Each stream opens with the current revision. Changes are coalesced over 250 ms, a `:keepalive` comment follows every 15 seconds, and `retry: 5000` asks browsers to reconnect after 5 seconds. `EventStreams` allows at most 100 open streams and answers 503 beyond that. It closes every stream when the application stops, before the web server's graceful shutdown waits on in-flight requests.
 
-At DEBUG, `DashboardChanges` logs each revision with its cause, for example `Dashboard revision 1762596000042: lab-a: restarting state running → restarting` or `entry container:walter:app saved: …`. `make lab` turns it on; elsewhere set `LOGGING_LEVEL_COM_ROOMELEPHANT_PORTHOLE_DASHBOARD_DASHBOARDCHANGES=DEBUG`.
+At DEBUG, `DashboardChanges` logs each revision with its cause, for example `Dashboard revision 1762596000042: lab-a: restarting state running → restarting` or `entry container:walter:app saved: …`. `make lab` turns it on; elsewhere set `LOGGING_LEVEL_COM_ROOMELEPHANT_PORTHOLE_DASHBOARD=DEBUG`.
 
 ## Client
 

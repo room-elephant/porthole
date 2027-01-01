@@ -21,6 +21,19 @@ springdoc:
   api-docs:
     enabled: false
 
+logging:
+  level:
+    # Warns on every native start that the GC sends no notifications. Only metrics that Porthole doesn't expose need them.
+    io.micrometer.core.instrument.binder.jvm.JvmGcMetrics: ERROR
+    # Setup steps, at startup and on the first request, that PortholeApplication's own lines already cover.
+    org.apache.catalina.core: WARN
+    org.springframework.boot.tomcat.TomcatWebServer: WARN
+    org.springframework.boot.web.context.servlet.WebApplicationContextInitializer: WARN
+    org.springframework.web.servlet.DispatcherServlet: WARN
+    # The same on every start: the bundled client, and the health endpoint.
+    org.springframework.boot.webmvc.autoconfigure.WelcomePageHandlerMapping: WARN
+    org.springframework.boot.actuate.endpoint.web.EndpointLinksResolver: WARN
+
 management:
   endpoints:
     web:

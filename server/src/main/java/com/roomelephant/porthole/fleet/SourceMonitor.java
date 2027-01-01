@@ -145,7 +145,7 @@ final class SourceMonitor implements AutoCloseable {
         }
         SourceSnapshot next;
         try {
-            next = previous.succeeded(list(), clock.instant());
+            next = success(previous, list());
         } catch (TimeoutException _) {
             next = failure(previous, SourceSnapshot.Status.DOWN, TIMED_OUT, null);
         } catch (ExecutionException e) {
@@ -180,6 +180,13 @@ final class SourceMonitor implements AutoCloseable {
         } finally {
             listing.cancel(true);
         }
+    }
+
+    private SourceSnapshot success(SourceSnapshot previous, List<ContainerSnapshot> containers) {
+        if (previous.status() != SourceSnapshot.Status.UP) {
+            log.info("Docker source {} is connected: {} containers", source.id(), containers.size());
+        }
+        return previous.succeeded(containers, clock.instant());
     }
 
     private SourceSnapshot failure(

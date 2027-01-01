@@ -192,7 +192,7 @@ To watch your Docker hosts from an uptime tool, use `GET /api/sources`. It alway
 
 Porthole recognizes the container it runs in and gives it Porthole's logo. To take it off the dashboard, [hide it](#hiding-containers) like any other container.
 
-Porthole finds its container ID at startup, and logs it, from the first of these that has one: `PORTHOLE_SELFCONTAINERID`, `/proc/self/mountinfo`, `/proc/self/cgroup`, or a `HOSTNAME` of 12 to 64 lowercase hex characters.
+Porthole finds its container ID at startup, from the first of these that has one: `PORTHOLE_SELFCONTAINERID`, `/proc/self/mountinfo`, `/proc/self/cgroup`, or a `HOSTNAME` of 12 to 64 lowercase hex characters. To see which ID it found, set `LOGGING_LEVEL_COM_ROOMELEPHANT_PORTHOLE_FLEET=DEBUG`.
 
 Set `PORTHOLE_SELFCONTAINERID` only if that fails, typically because Compose sets `hostname:` and `/proc` doesn't show the ID. Use the full 64-character ID if Porthole reaches its own Docker host over `tcp://`: a shorter one matches only on `unix://` connections.
 

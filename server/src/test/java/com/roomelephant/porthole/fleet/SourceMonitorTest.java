@@ -19,7 +19,11 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
+@ExtendWith(OutputCaptureExtension.class)
 class SourceMonitorTest {
     private static final Source SOURCE = new Source("walker", "Walker", null, true, Duration.ofMillis(100));
     private static final ContainerSnapshot APP =
@@ -66,6 +70,25 @@ class SourceMonitorTest {
         assertThat(changes)
                 .singleElement()
                 .satisfies(s -> assertThat(s.containers()).containsExactly(APP));
+    }
+
+    @Test
+    void logsOnceWhenTheSourceConnectsAndOnceWhenItRecovers(CapturedOutput output) {
+        String connected = "Docker source walker is connected: 1 containers";
+        docker.lister = _ -> List.of(APP);
+        start(settings(Duration.ofMillis(20), Duration.ofMillis(10)));
+        await().atMost(Duration.ofSeconds(1)).until(() -> docker.listCalls.get() >= 4);
+        assertThat(output).containsOnlyOnce(connected);
+
+        docker.lister = _ -> {
+            throw new DockerUnavailableException(new RuntimeException("refused"));
+        };
+        await().atMost(Duration.ofSeconds(1)).until(() -> monitor.current().status() == SourceSnapshot.Status.DOWN);
+        docker.lister = _ -> List.of(APP);
+        await().atMost(Duration.ofSeconds(1)).until(() -> monitor.current().status() == SourceSnapshot.Status.UP);
+        int calls = docker.listCalls.get();
+        await().atMost(Duration.ofSeconds(1)).until(() -> docker.listCalls.get() >= calls + 3);
+        assertThat(output.getOut().split(connected, -1)).hasSize(3);
     }
 
     @Test
