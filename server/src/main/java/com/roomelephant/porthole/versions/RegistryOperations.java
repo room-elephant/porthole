@@ -18,5 +18,8 @@ public interface RegistryOperations {
     RegistryLookup<ImageMetadata> readImage(
             ImageReference image, String digest, @Nullable String os, @Nullable String architecture);
 
+    /** Reads what the manifest with this digest holds. */
+    RegistryLookup<ManifestContents> readContents(ImageReference image, String digest);
+
     void invalidateCache();
 }

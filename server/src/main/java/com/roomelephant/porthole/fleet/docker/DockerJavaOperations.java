@@ -48,7 +48,13 @@ public final class DockerJavaOperations implements DockerOperations {
                     .exec();
             ContainerConfig config = raw.getConfig();
             return new ContainerInspection(
-                    config == null ? null : config.getImage(), raw.getImageId(), environment(config), labels(config));
+                    config == null ? null : config.getImage(),
+                    raw.getImageId(),
+                    environment(config),
+                    labels(config),
+                    raw.getRawValues().get("ImageManifestDescriptor") instanceof Map<?, ?> descriptor
+                            ? text(descriptor.get("digest"))
+                            : null);
         } catch (com.github.dockerjava.api.exception.NotFoundException _) {
             throw new ContainerNotFoundException(key.containerId());
         } catch (RuntimeException e) {
@@ -67,7 +73,8 @@ public final class DockerJavaOperations implements DockerOperations {
                     raw.getOs(),
                     raw.getArch(),
                     environment(raw.getConfig()),
-                    labels(raw.getConfig()));
+                    labels(raw.getConfig()),
+                    text(raw.getRawValues().get("Variant")));
         } catch (RuntimeException e) {
             throw translate(e);
         }
@@ -99,6 +106,11 @@ public final class DockerJavaOperations implements DockerOperations {
         } catch (RuntimeException e) {
             throw translate(e);
         }
+    }
+
+    /** A field that docker-java has no getter for. */
+    private static @Nullable String text(@Nullable Object value) {
+        return value instanceof String text && !text.isBlank() ? text : null;
     }
 
     private static List<String> environment(@Nullable ContainerConfig config) {

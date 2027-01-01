@@ -333,7 +333,7 @@ Known limits:
 - With a tag that isn't numeric, the repository must also have a tag that starts with each version, or with a shorter or more precise form of it: `1.25-alpine` confirms `1.25.3`. Otherwise the number may be the base image's, such as Ubuntu's `24.04`.
 - A version that only repeats a two-number tag, such as `1.25`, doesn't say which patch is behind it, so it doesn't count.
 
-For multi-platform images the digest covers every platform, so a change to another platform's image also shows as an update.
+For multi-platform images the digest covers every platform. When only other platforms' images changed, Porthole finds the same image for yours and reports no update. If Docker doesn't say exactly which image a container runs, and that leaves several candidates, a change to any of them shows.
 
 ### Release Notes
 

@@ -4,6 +4,7 @@ import com.roomelephant.porthole.fleet.*;
 import com.roomelephant.porthole.shared.ImageReference;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.*;
 import org.springframework.stereotype.Service;
 
@@ -68,10 +69,13 @@ public class VersionResolver {
                 null,
                 Map.of());
         Optional<String> replacement = observation.undescribedReplacement();
-        if (replacement.isPresent()
-                && registry.readImage(reference.get(), replacement.get(), installed.os(), installed.architecture())
-                        instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata))
-            observation = observation.withReplacement(metadata);
+        if (replacement.isPresent()) {
+            if (isSameForHost(reference.get(), replacement.get(), inspection, installed, matching))
+                observation = observation.withSamePlatformImage();
+            else if (registry.readImage(reference.get(), replacement.get(), installed.os(), installed.architecture())
+                    instanceof RegistryLookup.Available<ImageMetadata>(ImageMetadata metadata))
+                observation = observation.withReplacement(metadata);
+        }
         observation = withLatest(observation, reference.get(), matching, installed, previous);
         Map<UpdateKind, ReleaseLink> links = new EnumMap<>(UpdateKind.class);
         for (VersionUpdate update : observation.toVersionInfo().updates()) {
@@ -80,6 +84,36 @@ public class VersionResolver {
             if (link != null) links.put(update.kind(), link);
         }
         return observation.withReleases(links);
+    }
+
+    /**
+     * Whether the index that the tag now names holds the image that the container runs, so that only another platform's
+     * changed. When Docker doesn't name that image, the old index must hold the same ones for the host's platform.
+     */
+    private boolean isSameForHost(
+            ImageReference reference,
+            String replacement,
+            ContainerInspection container,
+            ImageInspection installed,
+            List<String> installedDigests) {
+        if (!(registry.readContents(reference, replacement)
+                instanceof RegistryLookup.Available<ManifestContents>(ManifestContents current))) return false;
+        String running = container.manifestDigest();
+        if (running != null) return current.holds(running);
+        // The image is then the whole index, which may have been pulled for several platforms.
+        if (installedDigests.contains(container.imageId())) return false;
+        Set<String> images = imagesForHost(current, installed);
+        return !images.isEmpty()
+                && installedDigests.stream()
+                        .anyMatch(digest -> registry.readContents(reference, digest)
+                                        instanceof RegistryLookup.Available<ManifestContents>(ManifestContents before)
+                                && images.equals(imagesForHost(before, installed)));
+    }
+
+    private static Set<String> imagesForHost(ManifestContents index, ImageInspection host) {
+        return index.imagesFor(host.os(), host.architecture(), host.variant()).stream()
+                .map(ManifestContents.PlatformImage::digest)
+                .collect(Collectors.toSet());
     }
 
     /** Adds what {@code latest} states, when only that can tell whether there is a newer version. */

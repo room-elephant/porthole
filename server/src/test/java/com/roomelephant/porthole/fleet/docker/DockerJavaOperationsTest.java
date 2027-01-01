@@ -140,6 +140,42 @@ class DockerJavaOperationsTest {
                 .isEqualTo(new ImageInspection(List.of(), null, null, List.of(), Map.of()));
     }
 
+    /** As Docker answers, through docker-java's own mapping. */
+    private static <T> T answer(String json, Class<T> type) throws Exception {
+        return com.github.dockerjava.core.DefaultDockerClientConfig.createDefaultConfigBuilder()
+                .build()
+                .getObjectMapper()
+                .readValue(json, type);
+    }
+
+    @Test
+    void readsTheExactImageAndVariantWhenDockerNamesThem() throws Exception {
+        var container = mock(InspectContainerCmd.class);
+        when(client.inspectContainerCmd("id")).thenReturn(container);
+        when(container.exec())
+                .thenReturn(
+                        answer(
+                                "{\"Image\":\"sha256:1\",\"ImageManifestDescriptor\":{\"digest\":\"sha256:2\",\"size\":5}}",
+                                InspectContainerResponse.class),
+                        answer("{\"Image\":\"sha256:1\"}", InspectContainerResponse.class),
+                        answer(
+                                "{\"Image\":\"sha256:1\",\"ImageManifestDescriptor\":null}",
+                                InspectContainerResponse.class));
+        var key = new ContainerKey("one", "id");
+        assertThat(docker.inspectContainer(key).manifestDigest()).isEqualTo("sha256:2");
+        assertThat(docker.inspectContainer(key).manifestDigest()).isNull();
+        assertThat(docker.inspectContainer(key).manifestDigest()).isNull();
+
+        var image = mock(InspectImageCmd.class);
+        when(client.inspectImageCmd("image")).thenReturn(image);
+        when(image.exec())
+                .thenReturn(
+                        answer("{\"Architecture\":\"arm\",\"Variant\":\"v7\"}", InspectImageResponse.class),
+                        answer("{\"Architecture\":\"arm64\",\"Variant\":\"\"}", InspectImageResponse.class));
+        assertThat(docker.inspectImage("one", "image").variant()).isEqualTo("v7");
+        assertThat(docker.inspectImage("one", "image").variant()).isNull();
+    }
+
     @Test
     void imageInspectionReadsDigestsAndPlatform() {
         var imageCmd = mock(InspectImageCmd.class);

@@ -22,8 +22,8 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
 
     private final Cache<String, RegistryLookup<TagCatalogue>> catalogues;
     private final Cache<ManifestKey, RegistryLookup<ManifestMetadata>> manifests;
-    private final Cache<ImageKey, RegistryLookup<Optional<String>>> configDigests;
-    private final Cache<ConfigKey, RegistryLookup<ImageMetadata>> configs;
+    private final Cache<DigestKey, RegistryLookup<ManifestContents>> contents;
+    private final Cache<DigestKey, RegistryLookup<ImageMetadata>> configs;
 
     public RegistryOperationsAdapter(List<RegistryClient> clients, RegistryProperties.Cache cache) {
         this(clients, cache, Ticker.systemTicker());
@@ -44,7 +44,7 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
                 .maximumSize(MANIFEST_ENTRIES)
                 .expireAfterWrite(Duration.ofNanos(shared))
                 .build();
-        this.configDigests = immutableCache(ticker, shared);
+        this.contents = immutableCache(ticker, shared);
         this.configs = immutableCache(ticker, shared);
     }
 
@@ -92,27 +92,53 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
         return new ManifestEvidence(tagged, installed);
     }
 
-    // The two steps are cached apart, so a failing config read doesn't repeat the manifest reads.
+    // Each step is cached apart, so a failing one doesn't repeat those before it.
     @Override
     public RegistryLookup<ImageMetadata> readImage(
             ImageReference image, String digest, @Nullable String os, @Nullable String architecture) {
-        RegistryClient client = clientFor(image);
-        if (client == null) return new RegistryLookup.Unsupported<>();
-        String repository = image.canonicalRepository();
-        RegistryLookup<Optional<String>> found = configDigests.get(
-                new ImageKey(repository, digest, os, architecture),
-                _ -> client.readConfigDigest(image, digest, os, architecture));
-        return switch (found) {
-            case RegistryLookup.Available<Optional<String>>(Optional<String> config)
-            when config.isPresent() ->
-                configs.get(new ConfigKey(repository, config.get()), _ -> client.readConfig(image, config.get()));
-            case RegistryLookup.Available<Optional<String>> _ ->
-                new RegistryLookup.Available<>(new ImageMetadata(List.of(), Map.of()));
-            case RegistryLookup.Missing<Optional<String>> _ -> new RegistryLookup.Missing<>();
-            case RegistryLookup.Unsupported<Optional<String>> _ -> new RegistryLookup.Unsupported<>();
-            case RegistryLookup.Unavailable<Optional<String>>(String reason) ->
+        return switch (readContents(image, digest)) {
+            case RegistryLookup.Available<ManifestContents>(ManifestContents found) -> {
+                String config = found.config();
+                if (config != null) yield readConfig(image, config);
+                List<ManifestContents.PlatformImage> images = found.imagesFor(os, architecture, null);
+                yield images.isEmpty()
+                        ? new RegistryLookup.Available<>(new ImageMetadata(List.of(), Map.of()))
+                        : readSingleImage(image, images.getFirst().digest());
+            }
+            case RegistryLookup.Missing<ManifestContents> _ -> new RegistryLookup.Missing<>();
+            case RegistryLookup.Unsupported<ManifestContents> _ -> new RegistryLookup.Unsupported<>();
+            case RegistryLookup.Unavailable<ManifestContents>(String reason) ->
                 new RegistryLookup.Unavailable<>(reason);
         };
+    }
+
+    private RegistryLookup<ImageMetadata> readSingleImage(ImageReference image, String digest) {
+        return switch (readContents(image, digest)) {
+            case RegistryLookup.Available<ManifestContents>(ManifestContents found) -> {
+                String config = found.config();
+                yield config == null
+                        ? new RegistryLookup.Unavailable<>("An index inside an index")
+                        : readConfig(image, config);
+            }
+            case RegistryLookup.Missing<ManifestContents> _ -> new RegistryLookup.Missing<>();
+            case RegistryLookup.Unsupported<ManifestContents> _ -> new RegistryLookup.Unsupported<>();
+            case RegistryLookup.Unavailable<ManifestContents>(String reason) ->
+                new RegistryLookup.Unavailable<>(reason);
+        };
+    }
+
+    private RegistryLookup<ImageMetadata> readConfig(ImageReference image, String digest) {
+        RegistryClient client = clientFor(image);
+        if (client == null) return new RegistryLookup.Unsupported<>();
+        return configs.get(new DigestKey(image.canonicalRepository(), digest), _ -> client.readConfig(image, digest));
+    }
+
+    @Override
+    public RegistryLookup<ManifestContents> readContents(ImageReference image, String digest) {
+        RegistryClient client = clientFor(image);
+        if (client == null) return new RegistryLookup.Unsupported<>();
+        return contents.get(
+                new DigestKey(image.canonicalRepository(), digest), _ -> client.readContents(image, digest));
     }
 
     private RegistryLookup<ManifestMetadata> readManifest(
@@ -125,19 +151,13 @@ public final class RegistryOperationsAdapter implements RegistryOperations {
     public void invalidateCache() {
         catalogues.invalidateAll();
         manifests.invalidateAll();
-        dropFailures(configDigests);
+        dropFailures(contents);
         dropFailures(configs);
     }
 
     private record ManifestKey(String repository, String reference) {}
 
-    private record ConfigKey(String repository, String digest) {}
-
-    private record ImageKey(
-            String repository,
-            String digest,
-            @Nullable String os,
-            @Nullable String architecture) {}
+    private record DigestKey(String repository, String digest) {}
 
     private @Nullable RegistryClient clientFor(ImageReference image) {
         if (!image.isMutable()) return null;
