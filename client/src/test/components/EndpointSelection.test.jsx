@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useState } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMockContainer, publishedEndpoint, renderWithQuery } from '../testUtils';
 import ContainerSettings from '../../components/ContainerSettings';
@@ -94,6 +94,9 @@ describe('EndpointSelection', () => {
     const other = () => screen.getByRole('radio', { name: 'http://localhost:443/' });
     const scheme = name => within(row()).getByRole('button', { name });
 
+    /** Lets what waits for the end of a click run. */
+    const released = () => act(async () => { await new Promise(resolve => { setTimeout(resolve); }); });
+
     /** Settings over a server that accepts every selection. */
     const setup = ({ url = null, endpoints = PORTS, ...props } = {}) => {
       const sent = vi.fn();
@@ -147,6 +150,7 @@ describe('EndpointSelection', () => {
       const { sent, user } = setup();
       await user.type(input(), 'app.example.com{Enter}');
       await user.click(screen.getByRole('heading', { name: 'Image' }));
+      await released();
       expect(sent).toHaveBeenCalledExactlyOnceWith(custom('https://app.example.com'));
       expect(radio()).toBeChecked();
     });
@@ -155,6 +159,7 @@ describe('EndpointSelection', () => {
       const { sent, user } = setupUnanswered();
       await user.type(input(), 'app.example.com{Enter}');
       await user.click(screen.getByRole('heading', { name: 'Image' }));
+      await released();
       expect(sent).toHaveBeenCalledTimes(1);
     });
 
@@ -171,6 +176,7 @@ describe('EndpointSelection', () => {
       const { sent, user } = setup();
       await user.type(input(), 'one.example.com');
       await user.click(screen.getByRole('heading', { name: 'Image' }));
+      await released();
       expect(sent).toHaveBeenLastCalledWith(custom('https://one.example.com'));
       await user.type(input(), '/two');
       await user.tab();
@@ -190,6 +196,7 @@ describe('EndpointSelection', () => {
       const { sent, user } = setup();
       await user.type(input(), 'app.example.com');
       await user.click(screen.getByText('Tile opens'));
+      await released();
       expect(sent).toHaveBeenCalledExactlyOnceWith(custom('https://app.example.com'));
     });
 
@@ -223,6 +230,7 @@ describe('EndpointSelection', () => {
       expect(input()).toHaveFocus();
       expect(radio()).toBeChecked();
       await user.click(screen.getByRole('heading', { name: 'Image' }));
+      await released();
       expect(screen.getByRole('radio', { name: 'http://localhost:80/' })).toBeChecked();
       expect(sent).not.toHaveBeenCalled();
     });
@@ -244,6 +252,7 @@ describe('EndpointSelection', () => {
       await user.type(input(), 'app');
       await user.clear(input());
       await user.click(screen.getByRole('heading', { name: 'Image' }));
+      await released();
       expect(sent).not.toHaveBeenCalled();
       expect(radio()).not.toBeChecked();
     });
@@ -252,6 +261,7 @@ describe('EndpointSelection', () => {
       const { sent, user } = setup();
       await user.type(input(), 'app.example.com');
       await user.click(other());
+      await released();
       expect(sent).toHaveBeenCalledExactlyOnceWith(port443);
       expect(other()).toBeChecked();
       expect(input()).toHaveValue('app.example.com');
@@ -259,19 +269,34 @@ describe('EndpointSelection', () => {
       expect(sent).toHaveBeenLastCalledWith(custom('https://app.example.com'));
     });
 
-    it('lets another row win in Safari too, which gives the clicked row no focus', () => {
+    it('lets another row win in Safari too, which gives the clicked row no focus', async () => {
       const { sent } = setup();
       fireEvent.change(input(), { target: { value: 'app.example.com' } });
-      fireEvent.pointerDown(other());
+      fireEvent.mouseDown(other());
       fireEvent.blur(input(), { relatedTarget: null });
-      fireEvent.pointerUp(other());
+      fireEvent.mouseUp(other());
       fireEvent.click(other());
+      await released();
       expect(sent).toHaveBeenCalledExactlyOnceWith(port443);
+    });
+
+    it('waits for the mouse to be released, so that nothing moves away from under the click', async () => {
+      const { sent } = setup();
+      const heading = screen.getByRole('heading', { name: 'Image' });
+      fireEvent.change(input(), { target: { value: 'app.example.com' } });
+      fireEvent.mouseDown(heading);
+      fireEvent.blur(input(), { relatedTarget: document.querySelector('.modal-content') });
+      await released();
+      expect(sent).not.toHaveBeenCalled();
+      fireEvent.mouseUp(heading);
+      await released();
+      expect(sent).toHaveBeenCalledExactlyOnceWith(custom('https://app.example.com'));
     });
 
     it('keeps a deselected URL until the dialog closes', async () => {
       const { sent, user } = setup({ url: SAVED });
       await user.click(other());
+      await released();
       expect(input()).toHaveValue('saved.example.com/');
       await user.click(radio());
       expect(sent).toHaveBeenLastCalledWith(custom(SAVED));
@@ -300,6 +325,7 @@ describe('EndpointSelection', () => {
       const { sent, user } = setup();
       await user.type(input(), 'app.example.com');
       await user.click(screen.getByRole('button', { name: 'Close' }));
+      await released();
       expect(sent).toHaveBeenCalledTimes(1);
     });
 

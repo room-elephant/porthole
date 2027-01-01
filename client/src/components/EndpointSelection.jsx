@@ -19,7 +19,7 @@ function EndpointOption({ id, label, tag = null, source, selectionName, selected
                 checked={selected}
                 onChange={() => onSelectEndpoint({ id, source })}
             />
-            <span className="endpoint-url">{label}</span>
+            <span className={tag ? 'endpoint-url' : undefined}>{label}</span>
             {tag && <span id={detailId} className={`endpoint-tag tag-${source}`}>{tag}</span>}
         </label>
     );
@@ -176,29 +176,36 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
         return true;
     };
 
-    const leave = () => { if (picked) saveUrl(value); };
-    // Safari gives a clicked radio or button no focus, so leaving the text for another row looks like leaving the list.
-    const pressing = useRef(false);
+    const leave = () => { if (picked && !focusInside()) saveUrl(value); };
+    const latestLeave = useRef(leave);
+    useEffect(() => { latestLeave.current = leave; });
+    // A press takes focus from the text before the click that it starts. Saving waits for that click: it may choose
+    // another row, and the messages of a save would move its target. Safari doesn't say what was pressed.
+    const pressed = useRef(false);
     useEffect(() => {
-        const released = () => { pressing.current = false; };
-        window.addEventListener('pointerup', released);
-        window.addEventListener('pointercancel', released);
+        let timer;
+        const press = () => { pressed.current = true; };
+        const release = () => {
+            pressed.current = false;
+            clearTimeout(timer);
+            timer = setTimeout(() => latestLeave.current());
+        };
+        window.addEventListener('mousedown', press, true);
+        window.addEventListener('mouseup', release, true);
         return () => {
-            window.removeEventListener('pointerup', released);
-            window.removeEventListener('pointercancel', released);
+            clearTimeout(timer);
+            window.removeEventListener('mousedown', press, true);
+            window.removeEventListener('mouseup', release, true);
         };
     }, []);
     const blur = (event) => {
-        if (!pressing.current && !fieldsetRef.current.contains(event.relatedTarget)) leave();
-    };
-    /** A click between the rows leaves the text too, but chooses nothing. */
-    const click = (event) => {
-        if (!event.target.closest('.endpoint-option:not(.endpoint-option--custom)') && !focusInside()) leave();
+        if (pressed.current || fieldsetRef.current.contains(event.relatedTarget)) return;
+        if (picked) saveUrl(value);
     };
 
     return (
         <fieldset ref={fieldsetRef} className="settings-section endpoint-selection" disabled={isSaving} aria-busy={isSaving}
-            onPointerDown={() => { pressing.current = true; }} onBlur={blur} onClick={click}>
+            onBlur={blur}>
             <legend className="settings-heading">Tile opens</legend>
             <div className="endpoint-list">
                 {endpoints.map(endpoint => endpoint.suggestedScheme ? (
