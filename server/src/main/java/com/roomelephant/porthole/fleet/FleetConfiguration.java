@@ -38,7 +38,7 @@ public class FleetConfiguration {
         SelfContainer self = new SelfContainerResolver(
                         System::getenv, Path.of("/proc/self/mountinfo"), Path.of("/proc/self/cgroup"))
                 .resolve(properties.selfContainerId());
-        log.info("Resolved own container ID: {}", self.id() == null ? "none" : self.id());
+        log.debug("Resolved own container ID: {}", self.id() == null ? "none" : self.id());
         return self;
     }
 }
