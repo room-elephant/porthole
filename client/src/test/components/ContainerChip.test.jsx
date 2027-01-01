@@ -53,6 +53,12 @@ describe('ContainerChip', () => {
       expect([...chip.children].map(el => el.className.split(' ')[0])).toEqual(['status-dot', 'chip-name', 'chip-suffix', 'chip-update-badge', 'chip-suffix']);
     });
 
+    it('shows no badge for a version that exists only in another variant', () => {
+      renderWithQuery(<ContainerChip container={headless({ version: createVersion('1.0', { version: '1.1', tag: null }) })} />);
+      const chip = screen.getByRole('button', { name: 'Test Container settings' });
+      expect(chip.querySelector('.chip-update-badge')).toBeNull();
+    });
+
     it('shows no badge when the user turned it off', () => {
       renderWithQuery(<ContainerChip container={headless({ version, updateBadge: 'none' })} />);
       const chip = screen.getByRole('button', { name: 'Test Container settings' });

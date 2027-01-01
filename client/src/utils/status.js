@@ -52,8 +52,11 @@ const BADGE_SHOWS = {
   none: () => false,
 };
 
+/** The updates there is a tag for. A version that exists only in another variant isn't an update. */
+export const realUpdates = container => (container.version?.updates ?? []).filter(update => update.tag !== null);
+
 /** The updates of the kinds that the user wants the badge for. Settings list the others without highlighting them. */
-export const shownUpdates = container => (container.version?.updates ?? []).filter(BADGE_SHOWS[container.updateBadge]);
+export const shownUpdates = container => realUpdates(container).filter(BADGE_SHOWS[container.updateBadge]);
 
 /** Whether the update badge shows. */
 export const updateShown = container => shownUpdates(container).length > 0;

@@ -301,6 +301,11 @@ describe('ContainerTile', () => {
       expect(dot()).toHaveAttribute('title', 'Running');
     });
 
+    it('shows no badge for a version that exists only in another variant', () => {
+      renderWithQuery(<ContainerTile container={createMockContainer({ version: createVersion('1.0', { version: '1.1', tag: null }) })} />);
+      expect(screen.queryByTitle('Update available')).not.toBeInTheDocument();
+    });
+
     it.each([null, createVersion('1.0')])('shows no badge for version %s', version => {
       renderWithQuery(<ContainerTile container={createMockContainer({ version })} />);
       expect(screen.queryByTitle('Update available')).not.toBeInTheDocument();

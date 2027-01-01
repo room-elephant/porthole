@@ -11,9 +11,10 @@ import UrlField from './UrlField';
 import UpdatedNotice from './UpdatedNotice';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { imageSearchTerm } from '../utils/icons';
-import { shownUpdates, statusDetail } from '../utils/status';
+import { realUpdates, shownUpdates, statusDetail } from '../utils/status';
 import { EMPTY_URL, splitUrl } from '../utils/urls';
 import { NO_ENDPOINT_ID, endpointTag, groupEndpointsBySource, isValidCustomUrl } from '../utils/endpoints';
+import { imageTag, missingVariantNote, versionText } from '../utils/versions';
 
 function EndpointOption({ id, label, tag = null, source = null, helper = null, selectionName, selectedEndpointId, onSelectEndpoint }) {
     const selected = selectedEndpointId === id;
@@ -239,23 +240,21 @@ const CHANGED_IMAGE_NOTES = {
 };
 const VERSION_KINDS = new Set(['NEWER_VERSION', 'NEW_MAJOR_VERSION']);
 
-/** A newer version is the latest one only when there is no new major version too. */
-const versionLabel = (update, newVersions) => {
-    if (update.kind === 'NEW_MAJOR_VERSION') return 'New major';
-    return newVersions.length > 1 ? 'New minor' : 'Latest';
+const isMajor = update => update.kind === 'NEW_MAJOR_VERSION';
+
+const versionLabel = (update) => {
+    if (update.tag === null) return isMajor(update) ? 'Newer major version' : 'Newer version';
+    return isMajor(update) ? 'New major' : 'Update';
 };
 
 const unavailable = version => `${version} is available, but no tag like yours has it`;
 
-/** The tag to change to. One that doesn't name the version, such as latest, says less than the version does. */
-const versionText = ({ tag, version }) => tag?.includes(version) ? tag : version;
-
-function NewVersion({ update, label, highlighted }) {
+function NewVersion({ update, image, highlighted }) {
     return (
         <div className={`version-box ${highlighted ? 'version-box--latest' : ''}`}>
-            <span className="version-label">{label}</span>
+            <span className="version-label">{versionLabel(update)}</span>
             <span className="version-value">{versionText(update)}</span>
-            {update.tag === null && <span className="version-note">No tag like yours has this version</span>}
+            {update.tag === null && <span className="version-note">{missingVariantNote(image)}</span>}
             {update.newestVersion && <span className="version-note">{unavailable(update.newestVersion)}</span>}
             {update.variantChanged && <span className="version-note">This tag changes more than the version</span>}
         </div>
@@ -273,9 +272,8 @@ function ChangedImage({ update }) {
 
 const updateName = update => update.version ?? 'this update';
 
-/** The list of releases gets a warning, because its top entry is easily taken for the update. */
+/** The link to all releases names no version, so that it isn't taken for a link to the update's own notes. */
 function ReleaseNotes({ updates }) {
-    const noteId = useId();
     const described = updates.filter(update => update.releases?.exact);
     const others = updates.filter(update => !update.releases?.exact);
     // Every update has the same repository, so one link leads to the list.
@@ -289,13 +287,10 @@ function ReleaseNotes({ updates }) {
             ))}
             {others.length > 0 && (
                 <div className="release-list">
-                    <p id={noteId} className="version-note">
-                        No release notes found for {others.map(updateName).join(' or ')}.
-                        {list && ' The top release may be a different version.'}
-                    </p>
+                    <p className="version-note">No release notes found for {others.map(updateName).join(' or ')}.</p>
                     {list && (
-                        <a className="release-link" href={list.url} target="_blank" rel="noopener" aria-describedby={noteId}>
-                            Browse all releases <span aria-hidden="true">↗</span>
+                        <a className="release-link" href={list.url} target="_blank" rel="noopener">
+                            Search all releases <span aria-hidden="true">↗</span>
                         </a>
                     )}
                 </div>
@@ -306,21 +301,19 @@ function ReleaseNotes({ updates }) {
 
 function ImageStatus({ container, highlighted }) {
     const { version, updateBadge } = container;
-    const updates = version?.updates ?? [];
+    const listed = version?.updates ?? [];
+    const updates = realUpdates(container);
     // With no badge, an update is still named, because the container isn't up to date.
     const named = updateBadge === 'none' ? updates : highlighted;
+    const quiet = text => <span className="image-status image-status--quiet">{text}</span>;
     if (named.length > 0) {
-        const onlyMajor = named.every(update => update.kind === 'NEW_MAJOR_VERSION');
-        return (
-            <span className={`image-status image-status--${highlighted.length > 0 ? 'update' : 'quiet'}`}>
-                {onlyMajor ? 'New major version' : 'Update available'}
-            </span>
-        );
+        const text = named.every(isMajor) ? 'New major version' : 'Update available';
+        return highlighted.length > 0 ? <span className="image-status image-status--update">{text}</span> : quiet(text);
     }
-    if (!version?.checked) {
-        // The tags can name a new major version even when another part of the check failed.
-        return <span className="image-status image-status--quiet">{updates.length > 0 ? 'Not fully checked' : 'Version unknown'}</span>;
-    }
+    // The tags can name a newer version even when another part of the check failed.
+    if (!version?.checked) return quiet(listed.length > 0 ? 'Not fully checked' : 'Version unknown');
+    if (listed.length > 0 && updates.length === 0) return quiet('Newer version, no matching tag');
+    if (updates.length > 0) return quiet('No updates in your major');
     return (
         <span className="image-status image-status--ok">
             <Check size={16} aria-hidden="true" />
@@ -330,8 +323,9 @@ function ImageStatus({ container, highlighted }) {
 }
 
 function ImageCard({ container }) {
-    const { version } = container;
+    const { version, image } = container;
     const updates = version?.updates ?? [];
+    const running = versionText({ tag: imageTag(image), version: version?.currentVersion });
     const highlighted = shownUpdates(container);
     const newVersions = updates.filter(update => VERSION_KINDS.has(update.kind));
     const changedImage = updates.find(update => update.kind in CHANGED_IMAGE_NOTES);
@@ -342,19 +336,18 @@ function ImageCard({ container }) {
                 <ImageStatus container={container} highlighted={highlighted} />
             </div>
             <div className="image-card-body">
-                <span className="image-name">{container.image}</span>
+                <span className="image-name">{image}</span>
                 <div className={`version-row ${newVersions.length > 0 ? 'version-row--update' : ''}`}>
                     <div className="version-box">
                         <span className="version-label">Running</span>
-                        <span className="version-value">{version?.currentVersion || 'unknown'}</span>
+                        <span className="version-value">{running || 'unknown'}</span>
                     </div>
                     {newVersions.length > 0 && (
                         <>
                             <ArrowRight size={18} className="version-arrow" aria-hidden="true" />
                             <div className="version-list">
                                 {newVersions.map(update => (
-                                    <NewVersion key={update.kind} update={update} label={versionLabel(update, newVersions)}
-                                        highlighted={highlighted.includes(update)} />
+                                    <NewVersion key={update.kind} update={update} image={image} highlighted={highlighted.includes(update)} />
                                 ))}
                             </div>
                         </>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { containerStatus, getHealthStatus, statusDetail, updateShown } from '../../utils/status';
-import { createMockContainer } from '../testUtils';
+import { createMockContainer, createVersion } from '../testUtils';
 
 const c = (o) => createMockContainer(o);
 
@@ -32,17 +32,22 @@ describe('containerStatus', () => {
 
 describe('updateShown', () => {
   it.each([
-    // updates, then whether the badge shows for all, only minor and none
+    // updates, then whether the badge shows for all, no majors and none
     [['NEWER_VERSION'], true, true, false],
     [['REBUILT'], true, true, false],
     [['CHANGED'], true, true, false],
     [['NEW_MAJOR_VERSION'], true, false, false],
     [['NEWER_VERSION', 'NEW_MAJOR_VERSION'], true, true, false],
     [[], false, false, false],
-  ])('for %o is %s with all, %s with only minor, %s with none', (kinds, all, minor, none) => {
+  ])('for %o is %s with all, %s with no majors, %s with none', (kinds, all, minor, none) => {
     const version = { currentVersion: '1.0', checked: true, updates: kinds.map(kind => ({ kind })) };
     const shown = updateBadge => updateShown(c({ version, updateBadge }));
     expect([shown('all'), shown('minor'), shown('none')]).toEqual([all, minor, none]);
+  });
+
+  it.each(['NEWER_VERSION', 'NEW_MAJOR_VERSION'])('is false for a %s that exists only in another variant', (kind) => {
+    const version = createVersion('8.4.0', { kind, version: '8.12.2', tag: null });
+    expect(updateShown(c({ version, updateBadge: 'all' }))).toBe(false);
   });
 
   it('is false before the first check', () => {
