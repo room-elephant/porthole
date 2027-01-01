@@ -194,6 +194,14 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
         event.preventDefault();
         event.stopPropagation();
     };
+    const latestKeyDown = useRef(keyDown);
+    useEffect(() => { latestKeyDown.current = keyDown; });
+    useEffect(() => {
+        const fieldset = fieldsetRef.current;
+        const listener = event => latestKeyDown.current(event);
+        fieldset.addEventListener('keydown', listener);
+        return () => fieldset.removeEventListener('keydown', listener);
+    }, []);
 
     const leave = () => { if (picked && !focusInside()) saveUrl(value); };
     const latestLeave = useRef(leave);
@@ -228,7 +236,7 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
 
     return (
         <fieldset ref={fieldsetRef} className="settings-section endpoint-selection" disabled={isSaving} aria-busy={isSaving}
-            onBlur={blur} onKeyDown={keyDown}>
+            onBlur={blur}>
             <legend className="settings-heading">Tile opens</legend>
             <div className="endpoint-list">
                 {endpoints.map(endpoint => endpoint.suggestedScheme ? (
