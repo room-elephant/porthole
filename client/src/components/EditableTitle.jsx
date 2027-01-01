@@ -97,13 +97,13 @@ export default function EditableTitle({ titleId, name, subtitle = null, onSave, 
           <X size={12} strokeWidth={2.6} aria-hidden="true" />
         </button>
       </div>
-      <div className="modal-subtitle title-line">
+      <div className="modal-subtitle title-line title-line--editing">
         {empty
           ? <span id={lineId} role="alert" className="title-error">Enter a name</span>
-          : <span id={lineId}>Enter saves, Esc cancels</span>}
+          : <span id={lineId} className="title-hint">Enter saves, Esc cancels</span>}
         {onReset && (
           <>
-            {' · '}
+            <span className="title-separator" aria-hidden="true">·</span>
             <button type="button" className="title-reset" onMouseDown={keepFocus} onClick={reset}>Reset to {resetName}</button>
           </>
         )}

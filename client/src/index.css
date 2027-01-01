@@ -2237,7 +2237,7 @@ input:checked + .toggle-slider::before {
 .icon-edit:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-2); }
 .icon-edit-pencil { position: absolute; left: -5px; bottom: -5px; width: 18px; height: 18px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 2px solid var(--surface); border-radius: 50%; background: var(--handle); color: var(--text); }
 .icon-edit:hover .icon-edit-pencil, .icon-edit:focus-visible .icon-edit-pencil { background: var(--primary); color: #fff; }
-.editable-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.editable-title { display: flex; align-items: center; gap: 0; min-width: 0; }
 .editable-title .modal-title { margin-left: -6px; padding: 0 6px; border-radius: 6px; line-height: 28px; cursor: pointer; }
 .editable-title .modal-title:hover { background: var(--inset); }
 .editable-title:hover .editable-title-pencil:not([aria-disabled="true"]) { color: var(--text); }
@@ -2255,11 +2255,17 @@ input:checked + .toggle-slider::before {
 .editable-title-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .editable-title-input[aria-invalid="true"] { box-shadow: 0 0 0 1px var(--bad); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.docker-name { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+.docker-name { font-family: 'IBM Plex Mono', monospace; font-size: 12px; line-height: 1; }
 .title-line .copy-button { vertical-align: top; }
 .title-line { min-height: 22px; line-height: 22px; }
+/* One line, whatever the name, so that nothing below it moves. */
+.title-line--editing { display: flex; gap: 4px; white-space: nowrap; }
 .title-error { color: var(--bad-text); }
-.title-reset { padding: 0; border: 0; border-radius: 4px; background: none; color: var(--accent-3); font: inherit; cursor: pointer; }
+.title-reset { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--accent-3); font: inherit; cursor: pointer; }
+/* No room for both on a phone, where there is no Esc key and the buttons show. */
+@media (max-width: 639px) {
+  .title-hint:has(~ .title-reset), .title-hint:has(~ .title-reset) + .title-separator { display: none; }
+}
 .title-reset:hover { text-decoration: underline; }
 .title-reset:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .status-line { display: block; margin-top: 2px; color: var(--text-2); font-size: 13px; line-height: 20px; }
