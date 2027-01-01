@@ -69,7 +69,7 @@ To delete the cached images: `docker volume rm porthole-lab_lab-a-data porthole-
    | A slice's packages or dependencies | also edit the [diagrams](architecture/README.md) |
    | Client code | `make -C client lint test build` |
    | The production image | `make -C docker test` |
-   | The entrypoint or `docker/templates/` | `make -C docker test`, `make server-it` |
+   | The entrypoint | `make -C docker test`, `make server-it` |
    | The JVM image | `make server-it` |
 
 3. If Java under `server/` changed, also draw the [Code City](architecture/README.md#update-the-diagrams) again and commit the picture.

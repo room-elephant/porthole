@@ -57,13 +57,12 @@ GH
     git config commit.gpgsign false
     git remote add origin "$dir/origin.git"
     git checkout -q -b feature
-    mkdir -p "$(dirname "$HINTS")" docker/templates .github/workflows lab
+    mkdir -p "$(dirname "$HINTS")" docker .github/workflows lab
     echo "/$(dirname "$HINTS")/" > .gitignore
     echo old > "$HINTS"
     echo a > server/App.java
     echo a > docker/Dockerfile.jvm
     echo a > docker/entrypoint.sh
-    echo a > docker/templates/application.yml
     echo a > docker/Makefile
     echo a > Makefile
     echo a > .dockerignore
@@ -141,7 +140,7 @@ echo b > server/New.java
 run
 expect_refusal commit old
 
-for file in server/App.java docker/Dockerfile.jvm docker/entrypoint.sh docker/templates/application.yml docker/Makefile \
+for file in server/App.java docker/Dockerfile.jvm docker/entrypoint.sh docker/Makefile \
     Makefile .dockerignore .github/workflows/native-hints.yml; do
     setup "modified $file"
     echo b > "$file"

@@ -18,7 +18,6 @@ ENV PORTHOLE_DATA_DIR=/app/data
 VOLUME /app/data
 
 COPY --chown=nonroot:nonroot porthole porthole
-COPY --chown=nonroot:nonroot docker/templates/ /app/config/
 COPY --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
 
 EXPOSE 9753
@@ -26,4 +25,4 @@ EXPOSE 9753
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD wget --no-verbose --tries=1 --spider http://localhost:9753/actuator/health/liveness || exit 1
 
-ENTRYPOINT ["/app/entrypoint.sh", "./porthole", "--spring.config.additional-location=file:/app/config/"]
+ENTRYPOINT ["/app/entrypoint.sh", "./porthole"]

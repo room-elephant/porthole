@@ -37,13 +37,7 @@ public class PortholeContainer extends GenericContainer<PortholeContainer> {
             """;
 
     /** The entrypoint of Dockerfile.jvm, with the single jar instead of the unpacked app. */
-    static final String[] SINGLE_JAR_ENTRYPOINT = {
-        "/app/entrypoint.sh",
-        "java",
-        "-jar",
-        "/app/porthole.jar",
-        "--spring.config.additional-location=file:/app/config/"
-    };
+    static final String[] SINGLE_JAR_ENTRYPOINT = {"/app/entrypoint.sh", "java", "-jar", "/app/porthole.jar"};
 
     private static final List<PortholeContainer> recordingContainers = new CopyOnWriteArrayList<>();
     private final boolean recordingNativeHints;
