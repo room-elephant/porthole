@@ -28,14 +28,21 @@ public record TagShape(String tag, String before, String number, NumericVersion 
             + "|x86_64|s390x|ppc64le|riscv64)(?![0-9a-z])";
     private static final Pattern CHANGEABLE =
             Pattern.compile("(?<hash>" + HASH + ")|(?<architecture>" + ARCHITECTURE + ")|\\d++(?:\\.\\d++)*+");
-    private static final String PRE_RELEASE = "(?:alpha|beta|rc|develop|dev|nightly|snapshot|preview|pre|canary)";
+    private static final String BEFORE_RELEASE = "alpha|beta|rc|snapshot|preview|pre";
+    private static final String PRE_RELEASE = "(?:" + BEFORE_RELEASE + "|develop|dev|nightly|canary)";
     /** Right after the version: Temurin's build number, as in 21.0.5_11-jre, or a package's at the end: 2.4.0-1. */
     private static final Pattern REVISION = Pattern.compile("(?:_|-(?=\\d++$))\\d++");
     /** LinuxServer.io's and Alpine's build numbers, a pre-release's, and hashes. */
-    private static final Pattern BUILD = Pattern.compile("-(?:ls|r|" + PRE_RELEASE + "[.-]?)(\\d++)|" + HASH);
+    private static final Pattern BUILD =
+            Pattern.compile("(?:-(?:ls|r)|(?:^|-)" + PRE_RELEASE + "[.-]?)(\\d++)|" + HASH);
 
     private static final Pattern UNRELEASED =
             Pattern.compile("(?<![a-z])" + PRE_RELEASE + "(?![a-z])", Pattern.CASE_INSENSITIVE);
+    /** Leaves out the words that may also name a variant, such as -dev for one with build tools, or a channel. */
+    private static final Pattern RELEASE_MARKER = Pattern.compile(
+            "[-_.]?(?<![a-z])(?:" + BEFORE_RELEASE + ")(?:[.-]?\\d++(?:\\.\\d++)*+)?(?![a-z0-9])",
+            Pattern.CASE_INSENSITIVE);
+
     private static final Pattern DIGITS = Pattern.compile("\\d++");
 
     public static Optional<TagShape> tryParse(@Nullable String tag) {
@@ -79,15 +86,25 @@ public record TagShape(String tag, String before, String number, NumericVersion 
         return before.equals(pinned.before) && words(after).equals(words(pinned.after));
     }
 
+    /** Whether the pinned tag is a pre-release, and this one is its variant without the marker, as 2.0.0 of 2.0.0-rc1. */
+    boolean isReleaseOf(TagShape pinned) {
+        Matcher marker = RELEASE_MARKER.matcher(pinned.after);
+        return marker.find() && before.equals(pinned.before) && words(after).equals(words(marker.replaceFirst("")));
+    }
+
     /** Whether numbers in the variant differ, other than those that only name a build. */
     boolean changesVariantOf(TagShape pinned) {
         return !variantNumbers().equals(pinned.variantNumbers());
     }
 
-    /** Orders variants of the pinned tag by version, and those of one version by how little else they change. */
+    /**
+     * Orders variants of the pinned tag by version, and those of one version by how little else they change, with a
+     * release above its pre-releases.
+     */
     static Comparator<TagShape> closestTo(TagShape pinned) {
         List<BigInteger> wanted = pinned.variantNumbers();
         return Comparator.comparing(TagShape::version)
+                .thenComparing(shape -> !shape.isPreRelease())
                 .thenComparing(TagShape::variantNumbers, (left, right) -> compareCloseness(left, right, wanted))
                 .thenComparing(TagShape::builds, TagShape::compareNumbers)
                 .thenComparing(shape -> shape.hasPrefix() == pinned.hasPrefix())

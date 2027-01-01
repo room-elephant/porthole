@@ -90,6 +90,27 @@ class TagShapeTest {
 
     @ParameterizedTest
     @CsvSource({
+        "2.0.0-rc1, 2.0.0, true",
+        "2.0.0-RC1, 2.0.0, true",
+        "2.0.0-alpha, 2.0.0, true",
+        "2.0.0-beta.4-slim, 2.0.1-slim, true",
+        "9.0-preview-alpine3.23, 9.0-alpine3.24, true",
+        "2.0.0-SNAPSHOT, 2.0.0, true",
+        "1.4-rc-management-alpine, 1.4-management-alpine, true",
+        "2.0.0-beta.4-slim, 2.0.0, false",
+        "2.0.0-rc1, 2.0.0-alpine, false",
+        "2.0.0-rc1, 2.1.0-rc2, false",
+        "2.0.0-alpine, 2.0.0, false",
+        "2.0.0-dev, 2.0.0, false",
+        "2.0.0-canary, 2.0.0, false",
+        "2.0.0, 2.0.1, false"
+    })
+    void aReleaseIsThePreReleasesVariantWithoutItsMarker(String pinned, String candidate, boolean release) {
+        assertEquals(release, shape(candidate).isReleaseOf(shape(pinned)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
         "17.2-alpine, 19.0-alpine, false",
         "0.8.7-pg17-bookworm, 1.0.0-pg18-bookworm, true",
         "17-alpine3.20, 19-alpine3.23, true",

@@ -96,7 +96,27 @@ class TagUpdatesTest {
                 row("2024.01.05", null, "2024.02.06", tag("2024.02.06", "2024.02.06"), null),
                 row("1.25", "1.25.3", "1.25 1.26 1.27.1", tag("1.26", "1.26"), null),
                 row("v1.0.2", "v1.0.2", "v1.0.3", tag("1.0.3", "v1.0.3"), null),
-                row("2.0.0-rc1", null, "2.0.0 2.0.1", unavailable("2.0.1"), null),
+                // A pre-release leads to the release of its version, and to later ones, in its own variant.
+                row("2.0.0-rc1", "2.0.0-rc1", "2.0.0-rc1 2.0.0", tag("2.0.0", "2.0.0"), null),
+                row("2.0.0-rc1", null, "2.0.0 2.0.1 3.0.0", tag("2.0.1", "2.0.1"), tag("3.0.0", "3.0.0")),
+                row("2.0.0-rc1", null, "2.1.0-rc3 2.1.0 2.1.0-rc4", tag("2.1.0", "2.1.0"), null),
+                row("2.0.0-rc1", null, "2.0.0 2.1.0-rc1", tag("2.1.0", "2.1.0-rc1"), null),
+                row("v3.17.0-rc.1-busybox", null, "v3.17.0 v3.17.0-busybox", tag("3.17.0", "v3.17.0-busybox"), null),
+                row("21.0.0beta7-fpm", "21.0.0", "21.0.0 21.0.0-fpm", tag("21.0.0", "21.0.0-fpm"), null),
+                row(
+                        "3.16.0rc1-alpine3.24",
+                        null,
+                        "3.16.0-alpine3.25 3.16.0-alpine3.24",
+                        tag("3.16.0", "3.16.0-alpine3.24"),
+                        null),
+                row("2.0.0-rc1-alpine", null, "2.0.0 2.0.1", unavailable("2.0.1"), null),
+                row("8.4-rc", "8.4.13RC1", "8.4-rc 8.4", null, null),
+                // These may name a variant or a channel, which the release isn't part of.
+                row("3.13.1-dev", null, "3.13.1-dev 3.13.1", null, null),
+                row("3.13.1-dev", null, "3.13.2 3.13.2-dev", tag("3.13.2", "3.13.2-dev"), null),
+                row("2.0.0-nightly", null, "2.0.0 2.0.1", unavailable("2.0.1"), null),
+                // A release never leads to a pre-release.
+                row("2.0.0", null, "2.0.0 2.1.0-rc1", null, null),
                 row("2.0.0-rc1", null, "2.1.0-rc1 2.1.0-rc3 2.1.0-rc2", tag("2.1.0", "2.1.0-rc3"), null),
                 row("2.4.0-1", null, "2.5.0-1 2.5.0-10 2.5.0-3", tag("2.5.0", "2.5.0-10"), null),
                 row("release-1.4.0", null, "release-1.4.0 1.5.0", unavailable("1.5.0"), null),

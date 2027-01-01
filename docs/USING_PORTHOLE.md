@@ -289,7 +289,7 @@ A container can have two updates: one that keeps your major version, the first n
 
 | Update | Reported when | In the API |
 | --- | --- | --- |
-| Update | The registry has a higher version with the same first number as yours | `NEWER_VERSION` |
+| Update | The registry has a higher version with the same first number as yours, or the release of your pre-release | `NEWER_VERSION` |
 | New major | The registry has a version with a higher first number | `NEW_MAJOR_VERSION` |
 | Same version, rebuilt image | The tag points to a new image that states the same version | `REBUILT` |
 | The image behind the tag was updated | The tag points to a new image whose version is unknown, lower or not comparable | `CHANGED` |
@@ -309,6 +309,7 @@ A version that starts with a year, such as `2026.12.3`, has no major version, so
 
 - **Same variant:** the words around the version must be the same, so `-alpine` stays `-alpine`, and the text before the version must be identical. Numbers after it may differ, as in `pg17` and `pg18`. Of several such tags for one version Porthole picks the one that changes least, so `17-alpine3.20` gets `19-alpine3.23` even if `19-alpine3.25` exists, and the settings say that the tag changes more than the version. Build numbers, such as `-ls377` or the `_10` in `21.0.9_10-jre`, pre-release numbers and commit hashes don't count as a change, and Porthole picks the highest.
 - **Not in your variant:** when a higher version exists only without your variant's text, as `9.0.9` does for `7.0.50-jammy`, the settings show it as a **Newer major version**, or a **Newer version** within your major, and say that there is no `-jammy` tag for it. That isn't an update, because you have no tag to change to, so it never shows the badge.
+- **Pre-releases:** a tag with `alpha`, `beta`, `rc`, `pre`, `preview` or `snapshot` after its version also leads to releases of the same variant: `2.0.0-rc1-alpine` gets `2.0.0-alpine`, and later `2.0.1-alpine`. A release never leads to a pre-release. Words such as `dev`, `nightly` and `canary` count as part of the variant, because some images use them for one.
 - **Same numbering:** only versions with as many numbers as yours count: `4.0.5` is compared with `4.1.5` but not with `5.14`. Versions that start with a year count only if yours does too.
 - **Whole numbers:** for a tag such as `17`, another whole number counts only if a full version, such as `19.0`, starts with it. Others may be builds or abandoned plans. If no full version starts with yours either, every whole number counts.
 - **New numbering:** when your tag is only a version and another tag names a higher one that is numbered differently, Porthole reads the version that the image behind `latest` states. That is how `jellyfin/jellyfin:10.11.11` gets `12.4`. A pre-release, such as `2.1.0-dev`, doesn't count. If that version has no tag of its own, as in LinuxServer.io's Jellyfin, the settings say that no tag like yours has it, and it shows no badge; look for its name in the repository's tags or the release notes.
@@ -316,7 +317,7 @@ A version that starts with a year, such as `2026.12.3`, has no major version, so
 Known limits:
 
 - Porthole doesn't stay on a minor version: `3.13.17-alpine` gets `3.15.3-alpine` and nothing about `3.13.18-alpine`. In `0.x` versions, `0.9` counts as a newer version of `0.8`, although it may break things.
-- A pre-release such as `2.0.0-rc1` doesn't lead to `2.0.0`, because the numbers are the same. When it leads to `2.1.0-rc1`, the settings don't mention that `2.1.0` is out.
+- A pre-release doesn't lead to another one of the same version: `2.0.0-rc1` gets nothing about `2.0.0-rc2`.
 - New numbering isn't found for a tag with a variant, such as `10.11.11ubu2404-ls42`, or in a repository without a `latest` tag. Porthole may then say **Up to date** although a renumbered version exists.
 - A tag that was published by mistake counts like any other: LinuxServer.io's qBittorrent has a `20.04.1`, which shows as a new major version.
 - Another build of the same version under its own tag, such as `-ls378` after `-ls377`, isn't reported.

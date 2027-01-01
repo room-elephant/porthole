@@ -39,7 +39,7 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
         List<TagShape> higher = catalogue.tags().stream()
                 .map(TagShape::tryParse)
                 .flatMap(Optional::stream)
-                .filter(tag -> tag.isNumberedLike(pinned) && isHigher(tag.version(), pinned, running))
+                .filter(tag -> tag.isNumberedLike(pinned) && isNewer(tag, pinned, running))
                 .filter(tag -> !confirms || released.contains(tag.version().major()))
                 .toList();
         return new TagUpdates(
@@ -59,7 +59,7 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
     private static @Nullable Found newest(TagShape pinned, List<TagShape> higher, Predicate<TagShape> slot) {
         Optional<TagShape> best = higher.stream()
                 .filter(slot)
-                .filter(tag -> tag.isVariantOf(pinned))
+                .filter(tag -> tag.isVariantOf(pinned) || tag.isReleaseOf(pinned))
                 .max(TagShape.closestTo(pinned));
         Optional<TagShape> plain = pinned.isPlain()
                 ? Optional.empty()
@@ -139,11 +139,20 @@ public record TagUpdates(@Nullable Found minor, @Nullable Found major) {
                         .noneMatch(found -> version.refines(found) || found.compareTo(version) >= 0);
     }
 
+    /** A release is newer than a pre-release with the same numbers. */
+    private static boolean isNewer(TagShape tag, TagShape pinned, @Nullable String running) {
+        int comparison = tag.version().compareTo(installed(pinned, running));
+        return comparison > 0 || comparison == 0 && tag.isReleaseOf(pinned);
+    }
+
     private static boolean isHigher(NumericVersion version, TagShape pinned, @Nullable String running) {
-        return version.compareTo(pinned.version()) > 0
-                && NumericVersion.leading(running)
-                        .filter(installed -> installed.refines(pinned.version()))
-                        .filter(installed -> version.compareTo(installed) <= 0)
-                        .isEmpty();
+        return version.compareTo(installed(pinned, running)) > 0;
+    }
+
+    /** The version that runs, as precisely as it is known. */
+    private static NumericVersion installed(TagShape pinned, @Nullable String running) {
+        return NumericVersion.leading(running)
+                .filter(version -> version.refines(pinned.version()))
+                .orElse(pinned.version());
     }
 }
