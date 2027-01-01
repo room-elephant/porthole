@@ -2,17 +2,17 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { STORAGE_KEYS } from '../constants';
 
-const html = readFileSync('index.html', 'utf8');
-const script = html.match(/<script>(.*?)<\/script>/s)?.[1];
-const run = () => new Function(script)();
+const page = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html');
+const [first] = page.querySelectorAll('script, link[rel="stylesheet"]');
+const run = () => new Function(first.textContent)();
 const applied = () => document.documentElement.dataset.theme;
 
 describe('the theme script in index.html', () => {
   afterEach(() => { delete document.documentElement.dataset.theme; });
 
   it('runs before any stylesheet or other script', () => {
-    expect(html.indexOf('<script>')).toBeGreaterThan(-1);
-    expect(html.indexOf('<script>')).toBeLessThan(html.search(/rel="stylesheet"|<script type="module"/));
+    expect(first.matches('script:not([src], [type])')).toBe(true);
+    expect(first.textContent).toContain(STORAGE_KEYS.THEME);
   });
 
   it.each([

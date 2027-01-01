@@ -106,6 +106,11 @@ describe('themes', () => {
     expect(lightColor(background('.icon-tab--active'))).not.toEqual(lightColor(background('.icon-tabs')));
   });
 
+  it('changes the border of icon tiles and the upload area on hover', () => {
+    expect(lightColor('border-hover')).not.toEqual(lightColor('border'));
+    expect(lightColor('border-hover')).not.toEqual(lightColor('border-dashed'));
+  });
+
   // Too pale for text in light: text uses accent-3 and bad-text.
   it('keeps text off the two colors meant for borders and dots', () => {
     expect(css.match(/(?<![\w-])color: var\(--(?:accent-2|bad)\)/g) ?? []).toEqual([]);

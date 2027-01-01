@@ -58,7 +58,7 @@
   --spinner-track: light-dark(rgba(37, 99, 235, 0.2), rgba(147, 197, 253, 0.25));
   --toggle-track: light-dark(#8593a8, #334155);
   --toggle-knob: light-dark(#ffffff, #e2e8f0);
-  --border-hover: light-dark(#b8c4d6, #334155);
+  --border-hover: light-dark(#94a3b8, #334155);
   --tab-active: light-dark(#ffffff, #1e293b);
 
   font-family: 'IBM Plex Sans', system-ui, sans-serif;
