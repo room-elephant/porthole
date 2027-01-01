@@ -32,9 +32,11 @@ public record TagShape(String tag, String before, String number, NumericVersion 
     private static final String PRE_RELEASE = "(?:" + BEFORE_RELEASE + "|develop|dev|nightly|canary)";
     /** Right after the version: Temurin's build number, as in 21.0.5_11-jre, or a package's at the end: 2.4.0-1. */
     private static final Pattern REVISION = Pattern.compile("(?:_|-(?=\\d++$))\\d++");
-    /** LinuxServer.io's and Alpine's build numbers, a pre-release's, and hashes. */
-    private static final Pattern BUILD =
-            Pattern.compile("(?:-(?:ls|r)|(?:^|[-_.])(?i:" + PRE_RELEASE + ")[.-]?)(\\d++(?:\\.\\d++)*+)|" + HASH);
+    /** LinuxServer.io's and Alpine's build numbers, and a pre-release's. */
+    private static final Pattern BUILD = Pattern.compile(
+            "(?:-(?:ls|r)|(?:^|[-_.])" + PRE_RELEASE + "[.-]?)(\\d++(?:\\.\\d++)*+)", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern HASHES = Pattern.compile(HASH);
 
     private static final Pattern UNRELEASED =
             Pattern.compile("(?<![a-z])" + PRE_RELEASE + "(?![a-z])", Pattern.CASE_INSENSITIVE);
@@ -149,7 +151,8 @@ public record TagShape(String tag, String before, String number, NumericVersion 
     }
 
     private List<BigInteger> variantNumbers() {
-        return numbers(BUILD.matcher(after.substring(revisionEnd())).replaceAll(""));
+        String withoutBuilds = BUILD.matcher(after.substring(revisionEnd())).replaceAll("");
+        return numbers(HASHES.matcher(withoutBuilds).replaceAll(""));
     }
 
     private List<BigInteger> builds() {
@@ -158,7 +161,6 @@ public record TagShape(String tag, String before, String number, NumericVersion 
                         numbers(after.substring(0, end)).stream(),
                         BUILD.matcher(after.substring(end))
                                 .results()
-                                .filter(build -> build.group(1) != null)
                                 .flatMap(build -> numbers(build.group(1)).stream()))
                 .toList();
     }
