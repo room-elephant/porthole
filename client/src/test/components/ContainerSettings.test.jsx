@@ -280,6 +280,15 @@ describe('ContainerSettings', () => {
       expect(box('New major')).not.toHaveClass('version-box--latest');
     });
 
+    it('says with only minor that minor updates were not checked, when only a new major version is known', () => {
+      const version = { ...createVersion('17.2', MAJOR), checked: false };
+      render(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, version, updateBadge: 'minor' }} />);
+      expect(screen.getByText('Minor updates not checked')).toBeInTheDocument();
+      expect(screen.queryByText('Version unknown')).not.toBeInTheDocument();
+      expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+      expect(box('New major')).toHaveTextContent('19.0');
+    });
+
     it('highlights only the newer version with only minor', () => {
       renderChoice('minor', MINOR, MAJOR);
       expect(screen.getByText('Update available')).toBeInTheDocument();

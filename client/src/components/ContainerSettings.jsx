@@ -298,12 +298,16 @@ function ReleaseNotes({ updates }) {
     );
 }
 
-function ImageStatus({ version, updates }) {
-    if (updates.length > 0) {
-        const onlyMajor = updates.every(update => update.kind === 'NEW_MAJOR_VERSION');
+function ImageStatus({ version, highlighted }) {
+    if (highlighted.length > 0) {
+        const onlyMajor = highlighted.every(update => update.kind === 'NEW_MAJOR_VERSION');
         return <span className="image-status image-status--update">{onlyMajor ? 'New major version' : 'Update available'}</span>;
     }
-    if (!version?.checked) return <span className="image-status image-status--unknown">Version unknown</span>;
+    if (!version?.checked) {
+        // The tags can name a new major version even when the check for minor updates failed.
+        const knowsMajor = version?.updates.length > 0;
+        return <span className="image-status image-status--unknown">{knowsMajor ? 'Minor updates not checked' : 'Version unknown'}</span>;
+    }
     return (
         <span className="image-status image-status--ok">
             <Check size={16} aria-hidden="true" />
@@ -322,7 +326,7 @@ function ImageCard({ container }) {
     return (
         <div className={`image-card ${highlighted.length > 0 ? 'image-card--update' : ''}`}>
             <div className="image-card-header">
-                <ImageStatus version={version} updates={highlighted} />
+                <ImageStatus version={version} highlighted={highlighted} />
             </div>
             <div className="image-card-body">
                 <span className="image-name">{container.image}</span>
