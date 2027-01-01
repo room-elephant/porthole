@@ -18,6 +18,8 @@ describe('versionText', () => {
   it.each([
     ['7.4.1-alpine', '7.4.1', '7.4.1-alpine'],
     ['1.29-alpine', '1.29.8', '1.29.8'],
+    ['2.11.9-alpine', 'v2.11.9', '2.11.9-alpine'],
+    ['latest', 'v2.11.9', 'v2.11.9'],
     ['latest', '1.31.2', '1.31.2'],
     [null, '1.31.2', '1.31.2'],
     ['latest', null, null],

@@ -4,8 +4,11 @@ export const imageTag = (image) => {
   return image.split('@')[0].split('/').pop().split(':')[1] ?? null;
 };
 
-/** The tag, when it names the version. One that doesn't, such as latest, says less than the version does. */
-export const versionText = ({ tag, version }) => (version && tag?.includes(version) ? tag : version);
+/**
+ * The tag, when it names the version, even if only the image writes it with a v. One that doesn't, such as latest, says
+ * less than the version does.
+ */
+export const versionText = ({ tag, version }) => (version && tag?.includes(version.replace(/^v/i, '')) ? tag : version);
 
 /** A variant named in words. Numbers after the version are a build's, or may differ between similar tags. */
 const VARIANT = /^v?\d+(?:\.\d+)*(-[a-z]+(?:-[a-z]+)*)$/i;
