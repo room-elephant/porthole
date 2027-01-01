@@ -1,7 +1,7 @@
 import {EXTERNAL,GROUP_BY} from '../constants';
 import {matchesFilter,matchesLinkFilter} from './filter';
 import {sortLinks} from './links';
-import {byDisplayName} from './dashboard';
+import {byDisplayName,isStopped} from './dashboard';
 import {compareNamesExactly} from './names';
 
 const groupBy = (containers, keyOf) => {
@@ -25,6 +25,15 @@ const orderedProjects = keys => {
  return unique.has(null) ? [null, ...projects] : projects;
 };
 
+/** Running before stopped, then by display name. Host order and container name settle ties, so Docker's listing order never shows. */
+const inDisplayOrder = sources => {
+ const hostOrder = new Map(sources.map((source, index) => [source.id, index]));
+ return (a, b) => isStopped(a) - isStopped(b)
+  || byDisplayName(a, b)
+  || hostOrder.get(a.sourceId) - hostOrder.get(b.sourceId)
+  || compareNamesExactly(a.name, b.name);
+};
+
 const externalSection = (links, mode) => {
  const byStack = groupBy(links, link => link.stack ?? null);
  const groups = mode === GROUP_BY.HOST
@@ -39,7 +48,7 @@ export const buildSections = ({ sources, containers, links = [], groupBy: mode, 
  const visible = containers.filter(container => {
   const source = sourceById.get(container.sourceId);
   return source && matchesFilter(container, query, source.name);
- });
+ }).sort(inDisplayOrder(visibleSources));
  const showLinks = hostFilter === 'all' || hostFilter === EXTERNAL.ID;
  const visibleLinks = showLinks ? sortLinks(links.filter(link => matchesLinkFilter(link, query))) : [];
  const filtering = query.trim() !== '';

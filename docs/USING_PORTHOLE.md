@@ -49,9 +49,11 @@ Open them with the gear at the top. The layout and the **Show…** switches belo
 - **Host**: one section per Docker host, without dividing it.
 - **Stack**: one section per stack. A stack that runs on several hosts appears once, and each tile names its host. Containers without a stack are under **Standalone**.
 
+Inside each group, running containers come first, then stopped ones, each from A to Z. Links follow the containers that have a web page, and chips have their own row. Stacks are also from A to Z, after the items without one. Names ignore case, and `worker-2` comes before `worker-10`.
+
 Three switches choose which containers appear:
 
-- **Show stopped containers** (off by default): stopped ones appear with a dashed outline.
+- **Show stopped containers** (off by default): stopped ones appear below running ones, with a dashed outline.
 - **Show containers without a web UI** (off by default): these appear as small chips.
 - **Show Porthole itself** (on by default).
 

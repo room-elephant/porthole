@@ -5,6 +5,9 @@ export const DASHBOARD_KEY = ['dashboard'];
 
 const STOPPED_STATES = new Set(['created', 'exited', 'dead', 'removing']);
 
+/** Paused, restarting and unhealthy containers are not stopped. */
+export const isStopped = (container) => STOPPED_STATES.has(container.state);
+
 /** A container entry in the shape the tiles, chips and settings dialog read. */
 export const toContainerView = (entry) => ({
   entryId: entry.id,
@@ -53,7 +56,7 @@ export const splitDashboard = (dashboard) => {
 
 /** Why the current settings keep a container off the dashboard, or null. Says nothing about one the user hid. */
 export const notShownReason = (container, { showAll, showStopped, showSelf }) => {
-  if (!showStopped && STOPPED_STATES.has(container.state)) return 'stopped, not shown';
+  if (!showStopped && isStopped(container)) return 'stopped, not shown';
   if (!showAll && !container.hasWebUi) return 'no web UI, not shown';
   if (!showSelf && container.self) return 'Porthole itself, not shown';
   return null;
