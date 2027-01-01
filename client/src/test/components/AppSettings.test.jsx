@@ -52,7 +52,8 @@ describe('AppSettings', () => {
       startVersionCheck.mockResolvedValue(undefined);
       const before = { running: false, lastCompletedAt: todayAt(9, 0) };
       const { rerender } = render(<AppSettings {...defaultProps} versionChecks={before} />);
-      await act(async () => { fireEvent.click(checkNow()); });
+      fireEvent.click(checkNow());
+      await act(() => Promise.resolve()); // Lets the request finish.
       expect(text()).toHaveTextContent(/^Checking…$/);
       expect(checkNow()).toBeDisabled();
       rerender(<AppSettings {...defaultProps} versionChecks={{ ...before, running: true }} />);
@@ -74,7 +75,8 @@ describe('AppSettings', () => {
       fireEvent.click(checkNow());
       expect(await screen.findByRole('alert')).toHaveTextContent('Could not start version check. Please try again.');
       expect(checkNow()).toBeEnabled();
-      await act(async () => { fireEvent.click(checkNow()); });
+      fireEvent.click(checkNow());
+      await act(() => Promise.resolve()); // Lets the request finish.
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
   });
