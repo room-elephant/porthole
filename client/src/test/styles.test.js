@@ -36,4 +36,10 @@ describe('index.css', () => {
       expect([...reduced].map(([, rules]) => rules).join(''))
         .toMatch(new RegExp(`${RegExp.escape(selector)}[^{}]*\\{[^}]*animation(-duration)?:`));
     });
+
+  // A color fixed in a rule would stay the same in both themes.
+  it('takes every color from a variable', () => {
+    const rules = css.slice(css.indexOf('\n}\n')).replace(/\/\*.*?\*\//gs, '').replace(/mask-image:[^;]*;/g, '');
+    expect(rules.match(/#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\([^)]*\)|\b(?:white|black)\b(?!-)/gi) ?? []).toEqual([]);
+  });
 });
