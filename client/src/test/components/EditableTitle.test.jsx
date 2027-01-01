@@ -167,15 +167,16 @@ describe('EditableTitle', () => {
 
   it('starts editing from a click on the title, which is not a second tab stop', () => {
     renderTitle();
-    const title = screen.getByRole('heading', { name: 'TV' });
-    expect(title).not.toHaveAttribute('tabindex');
+    const title = screen.getByRole('button', { name: 'TV' });
+    expect(screen.getByRole('heading', { name: 'TV' })).toContainElement(title);
+    expect(title).toHaveAttribute('tabindex', '-1');
     fireEvent.click(title);
     expect(input()).toHaveFocus();
   });
 
   it('ignores a click on the title while a save runs', () => {
     renderTitle({ isSaving: true });
-    fireEvent.click(screen.getByRole('heading', { name: 'TV' }));
+    fireEvent.click(screen.getByRole('button', { name: 'TV' }));
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 

@@ -80,7 +80,7 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
     if (serverUrl !== previousServerUrl) {
         setPreviousServerUrl(serverUrl);
         if (serverUrl) setRememberedUrl(serverUrl);
-        if (serverUrl === submittedUrl || (!serverUrl && draft !== null && isBlank(draft))) settle();
+        if ((serverUrl && serverUrl === submittedUrl) || (!serverUrl && draft !== null && isBlank(draft))) settle();
     }
     const value = draft ?? serverUrl ?? rememberedUrl ?? EMPTY_URL;
 
@@ -190,15 +190,19 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
             clearTimeout(timer);
             timer = setTimeout(() => latestLeave.current());
         };
+        // A context menu or a drag can take the place of the mouseup.
+        const ends = ['mouseup', 'contextmenu', 'dragend'];
         window.addEventListener('mousedown', press, true);
-        window.addEventListener('mouseup', release, true);
+        ends.forEach(end => window.addEventListener(end, release, true));
         return () => {
             clearTimeout(timer);
             window.removeEventListener('mousedown', press, true);
-            window.removeEventListener('mouseup', release, true);
+            ends.forEach(end => window.removeEventListener(end, release, true));
         };
     }, []);
     const blur = (event) => {
+        // The field stays the active element when only the window or tab loses focus, as when fetching the URL elsewhere.
+        if (document.activeElement === event.target) return;
         if (pressed.current || fieldsetRef.current.contains(event.relatedTarget)) return;
         if (picked) saveUrl(value);
     };

@@ -67,8 +67,10 @@ export default function EditableTitle({ titleId, name, subtitle = null, onSave, 
     return (
       <>
         <div className="editable-title">
-          {/* The pencil is the same action for the keyboard. */}
-          <h2 id={titleId} className="modal-title" onClick={start}>{name}</h2>
+          <h2 id={titleId} className="modal-title">
+            {/* Only for the mouse: the pencil is the same action for the keyboard. */}
+            <button type="button" className="editable-title-name" tabIndex={-1} onClick={start}>{name}</button>
+          </h2>
           {/* aria-disabled, not disabled: focus returns here after a save, while that save is still running. */}
           <button ref={pencilRef} type="button" className="editable-title-pencil" aria-label={`Rename ${name}`}
             title="Rename" aria-disabled={isSaving} onClick={start}>
