@@ -237,7 +237,7 @@ const CHANGED_IMAGE_NOTES = {
     REBUILT: 'Same version, rebuilt image',
     CHANGED: 'The image behind this tag was updated',
 };
-const VERSION_KINDS = ['NEWER_VERSION', 'NEW_MAJOR_VERSION'];
+const VERSION_KINDS = new Set(['NEWER_VERSION', 'NEW_MAJOR_VERSION']);
 
 /** A newer version is the latest one only when there is no new major version too. */
 const versionLabel = (update, newVersions) => {
@@ -333,7 +333,7 @@ function ImageCard({ container }) {
     const { version } = container;
     const updates = version?.updates ?? [];
     const highlighted = shownUpdates(container);
-    const newVersions = updates.filter(update => VERSION_KINDS.includes(update.kind));
+    const newVersions = updates.filter(update => VERSION_KINDS.has(update.kind));
     const changedImage = updates.find(update => update.kind in CHANGED_IMAGE_NOTES);
 
     return (
