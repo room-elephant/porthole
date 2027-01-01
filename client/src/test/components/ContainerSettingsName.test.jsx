@@ -80,11 +80,11 @@ describe('Renaming a container in its settings', () => {
     expect(screen.queryByRole('button', { name: /Reset/ })).not.toBeInTheDocument();
   });
 
-  it('keeps a typed default name as typed', () => {
+  it('keeps the name automatic when the default name is typed', () => {
     const name = nameActions();
     renderWithQuery(<ContainerSettings {...props({ name })} />);
     rename('sonarr');
-    expect(name.rename).toHaveBeenCalledWith('sonarr', { onSaved: expect.any(Function) });
+    expect(name.rename).toHaveBeenCalledExactlyOnceWith(null, { onSaved: expect.any(Function) });
   });
 
   it('announces the new name for 4 seconds', async () => {

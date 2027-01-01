@@ -55,9 +55,9 @@ const isBlank = url => splitUrl(url).rest.trim() === '';
 
 /**
  * What the tile opens. A choice saves at once; a typed URL saves with Enter or when focus leaves the list, unless
- * another row was chosen. `onUnsavedUrl` gets a typed URL that still has to be saved if the list goes away, then null.
+ * another row was chosen. `onUnsaved` gets the selection that still has to be saved if the list goes away, or null.
  */
-export default function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, isSaving, saveError, refreshError, onUnsavedUrl }) {
+export default function EndpointSelection({ container, selectedEndpointId, onSelectEndpoint, isSaving, saveError, refreshError, onUnsaved }) {
     const selectionName = useId();
     const errorId = `${selectionName}-error`;
     const serverUrl = container.endpoints.find(endpoint => endpoint.source === 'custom')?.url ?? null;
@@ -82,7 +82,10 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
         if (serverUrl) setRememberedUrl(serverUrl);
         if ((serverUrl && serverUrl === submittedUrl) || (!serverUrl && draft !== null && isBlank(draft))) settle();
     }
-    const value = draft ?? serverUrl ?? rememberedUrl ?? EMPTY_URL;
+    const customSelected = selectedEndpointId === 'custom';
+    // Choosing another row or clearing the URL failed: the tile still opens the saved URL, so show that one.
+    const keptUrl = saveError && customSelected && !picked ? serverUrl : null;
+    const value = keptUrl ?? draft ?? serverUrl ?? rememberedUrl ?? EMPTY_URL;
 
     const inputRef = useRef(null);
     const fieldsetRef = useRef(null);
@@ -106,31 +109,34 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
     const focusInside = () => (fieldsetRef.current.contains(document.activeElement) ? document.activeElement : null);
 
     const endpoints = groupEndpointsBySource(container.endpoints.filter(endpoint => endpoint.source !== 'custom')).flatMap(group => group.endpoints);
-    const customSelected = selectedEndpointId === 'custom';
     const savedId = endpoints.length === 0 && !customSelected ? NO_ENDPOINT_ID : selectedEndpointId;
     const shownId = picked ? 'custom' : savedId;
 
     const send = (selection, control) => {
-        onUnsavedUrl(null);
+        onUnsaved(null);
         focusTarget.current = null;
         savingControl.current = control;
         onSelectEndpoint(selection);
     };
     const select = (selection, control) => {
+        // Back to the saved row, with no typed URL saved since. Saving it again would reset its protocol.
+        const unchanged = picked && selection.id === savedId && (submittedUrl === null || saveError) && !refreshError;
         setPicked(false);
         setSubmittedUrl(null);
         setInvalid(false);
-        send(selection, control);
+        if (unchanged) onUnsaved(null);
+        else send(selection, control);
     };
+    /** What the tile opens once the custom URL is gone. */
+    const fallback = endpoints[0] ? { id: endpoints[0].id, source: endpoints[0].source } : { id: NO_ENDPOINT_ID, source: 'none' };
     const clear = () => {
-        onUnsavedUrl(null);
+        onUnsaved(null);
         settle();
         setRememberedUrl(null);
         if (!customSelected) return;
         // Stays empty until the server has forgotten the URL.
         setDraft(EMPTY_URL);
-        const fallback = endpoints[0];
-        send(fallback ? { id: fallback.id, source: fallback.source } : { id: NO_ENDPOINT_ID, source: 'none' }, focusInside());
+        send(fallback, focusInside());
     };
     /** `again` resends a URL whose save may have failed. */
     const saveUrl = (typed, { again = false } = {}) => {
@@ -144,7 +150,7 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
             return;
         }
         if (url === serverUrl && customSelected) {
-            onUnsavedUrl(null);
+            onUnsaved(null);
             settle();
             return;
         }
@@ -154,12 +160,17 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
         setSubmittedUrl(url);
         send({ id: 'custom', source: 'custom', url }, focusInside());
     };
+    /** What closing the dialog now would save, or null. */
+    const unsavedSelection = (url) => {
+        if (isBlank(url)) return customSelected ? fallback : null;
+        return isValidCustomUrl(url) ? { id: 'custom', source: 'custom', url } : null;
+    };
     const type = (url) => {
         setDraft(url);
         setPicked(true);
         setSubmittedUrl(null);
         setInvalid(false);
-        onUnsavedUrl(isValidCustomUrl(url.trim()) ? url.trim() : null);
+        onUnsaved(unsavedSelection(url.trim()));
     };
     const pickCustom = () => {
         if (isValidCustomUrl(value.trim())) {
@@ -171,9 +182,17 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
     };
     const discard = () => {
         if (draft === null && !picked) return false;
-        onUnsavedUrl(null);
+        onUnsaved(null);
         settle();
         return true;
+    };
+
+    const keyDown = (event) => {
+        // In the text, Esc also discards what stayed there after choosing another row.
+        if (event.key !== 'Escape' || !(picked || event.target === inputRef.current) || !discard()) return;
+        // Keeps the dialog open: Modal closes on Escape from the document and from the dialog's cancel.
+        event.preventDefault();
+        event.stopPropagation();
     };
 
     const leave = () => { if (picked && !focusInside()) saveUrl(value); };
@@ -209,7 +228,7 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
 
     return (
         <fieldset ref={fieldsetRef} className="settings-section endpoint-selection" disabled={isSaving} aria-busy={isSaving}
-            onBlur={blur}>
+            onBlur={blur} onKeyDown={keyDown}>
             <legend className="settings-heading">Tile opens</legend>
             <div className="endpoint-list">
                 {endpoints.map(endpoint => endpoint.suggestedScheme ? (
@@ -225,7 +244,7 @@ export default function EndpointSelection({ container, selectedEndpointId, onSel
                 <CustomUrlRow value={value} selected={shownId === 'custom'} errorId={invalid ? errorId : undefined}
                     selectionName={selectionName} inputRef={inputRef} onPick={pickCustom} onChange={type}
                     onSwitch={(url) => { if (isValidCustomUrl(url.trim())) saveUrl(url); }}
-                    onSubmit={() => saveUrl(value, { again: true })} onDiscard={discard} />
+                    onSubmit={() => saveUrl(value, { again: true })} />
             </div>
             {invalid && <p id={errorId} className="selection-error" role="alert">Enter an http or https address</p>}
             {isSaving && <output className="selection-pending">Saving selection…</output>}

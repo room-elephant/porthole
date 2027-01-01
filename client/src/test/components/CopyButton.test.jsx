@@ -42,11 +42,13 @@ describe('CopyButton', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
-  it('says when copying failed, without a check', async () => {
+  it('shows and says when copying failed, without a check', async () => {
     copyText.mockResolvedValue(false);
     render(<CopyButton text="web" label="Copy Docker name web" />);
     await click();
     expect(screen.getByRole('status')).toHaveTextContent("Couldn't copy");
+    expect(button()).toHaveClass('copy-button--failed');
+    expect(button()).toHaveAttribute('title', "Couldn't copy");
     expect(button()).not.toHaveClass('copy-button--copied');
   });
 

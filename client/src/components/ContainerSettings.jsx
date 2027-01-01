@@ -174,18 +174,19 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
         }
     }, [choosingIcon]);
 
-    const unsavedUrl = useRef(null);
-    const saveTypedUrl = () => {
-        const url = unsavedUrl.current;
-        unsavedUrl.current = null;
-        if (url) onSelectEndpoint({ id: 'custom', source: 'custom', url });
+    // What was typed in "Tile opens" and not saved yet, as a selection.
+    const unsaved = useRef(null);
+    const saveTyped = () => {
+        const selection = unsaved.current;
+        unsaved.current = null;
+        if (selection) onSelectEndpoint(selection);
     };
     const close = () => {
-        saveTypedUrl();
+        saveTyped();
         onClose();
     };
     const openIconPicker = () => {
-        saveTypedUrl();
+        saveTyped();
         notice.clear();
         setChoosingIcon(true);
     };
@@ -198,7 +199,8 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
         closeIconPicker();
     };
 
-    const rename = value => name.rename(value, { onSaved: () => notice.announce('Name updated') });
+    // A name typed the same as the automatic one stays automatic: saved, it would look like it and could not be reset.
+    const rename = value => name.rename(value === container.defaultName ? null : value, { onSaved: () => notice.announce('Name updated') });
 
     if (choosingIcon) {
         return (
@@ -257,7 +259,7 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
             )}
             <EndpointSelection container={container} selectedEndpointId={selectedEndpointId}
                 onSelectEndpoint={onSelectEndpoint} isSaving={isSaving} saveError={saveError} refreshError={refreshError}
-                onUnsavedUrl={(url) => { unsavedUrl.current = url; }} />
+                onUnsaved={(selection) => { unsaved.current = selection; }} />
             <div className="settings-divider" />
 
             <div className="settings-section">
