@@ -64,6 +64,14 @@ make openapi   # regenerate the OpenAPI specification
 
 If the architecture tests fail on packages that aren't in your branch, or after a native build, run `mvn clean`: they read the compiled classes, and old ones stay behind.
 
+## Configuration defaults
+
+Every default goes in `src/main/resources/application.yml`, not in Java: no `@DefaultValue` or fallback values. That keeps them all in one place.
+
+The exception is the optional fields of a Docker connection. A user's list of connections replaces the whole one in the file, so their defaults stay in code.
+
+Tests that need the defaults load the file with `ConfigDataApplicationContextInitializer`.
+
 ## OpenAPI specification
 
 [`docs/openapi.yml`](../docs/openapi.yml) documents the REST API and is generated from the controllers. Regenerate it after changing them or their response types, and commit the result; CI fails if it differs:

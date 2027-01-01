@@ -326,7 +326,7 @@ See the [server README](../server/README.md#native-image-hints) for how to recor
 
 The production image, `docker/Dockerfile`, wraps a native binary built beforehand. It is based on `debian:bookworm-slim` because the binary is linked against glibc, which Alpine doesn't have. Its `HEALTHCHECK` calls `/actuator/health/liveness`, which reports only on Porthole, so an unreachable Docker host never makes the container unhealthy.
 
-Porthole's defaults are in the JAR's `application.yml`, and users change them with environment variables. Only the defaults of a connection's optional fields are in code, because a user's list of connections replaces the whole one in the file. Spring Boot also reads a file mounted at `/app/config/application.yml`, but the user docs leave that out on purpose: a copied file keeps old defaults after an upgrade.
+Porthole's defaults are in the JAR's `application.yml`, [with one exception](../server/README.md#configuration-defaults), and users change them with environment variables. Spring Boot also reads a file mounted at `/app/config/application.yml`, but the user docs leave that out on purpose: a copied file keeps old defaults after an upgrade.
 
 ### Permissions & Security
 

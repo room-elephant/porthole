@@ -99,7 +99,7 @@ The release records the hints itself, so nothing needs regenerating or committin
 - **Format**: Spotless enforces code style. CI runs `spotless:check`; local builds skip it by default (`-Dspotless.check.skip=true`). Run `make -C server format-check` before pushing.
 - **Coverage gates**: JaCoCo requires at least 80% instruction and branch coverage per class, with additional aggregate gates; see `server/pom.xml` for exact rules and exclusions. `make -C server test` checks them, here and in CI; `test-one` doesn't. The client's thresholds, in `client/vite.config.js`, run with `make -C client test`.
 - **Null safety**: `@NullMarked` / JSpecify annotations throughout.
-- **Configuration defaults**: every default goes in `server/src/main/resources/application.yml`, not in Java (no `@DefaultValue` or fallback values). The exception is the optional fields of a Docker connection: a user's list replaces the whole one in the YAML, so their defaults stay in code.
+- **Configuration defaults**: they go in `application.yml`, not in Java. See [the exception](server/README.md#configuration-defaults).
 - **OpenAPI**: `docs/openapi.yml` is generated from Swagger annotations on the controllers. Regenerate and commit it with any API change — CI checks for drift.
 - **Docs**: each fact has one home; link to it instead of repeating it. Update them in the PR that changes the behavior.
   - [`README.md`](README.md): what Porthole is and how to start it.
