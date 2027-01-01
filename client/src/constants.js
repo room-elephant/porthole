@@ -1,7 +1,6 @@
 export const STORAGE_KEYS = {
   SHOW_ALL: 'porthole_showAll',
   SHOW_STOPPED: 'porthole_showStopped',
-  SHOW_SELF: 'porthole_showSelf',
   GROUP_BY: 'porthole_groupBy',
 };
 

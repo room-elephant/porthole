@@ -1,24 +1,33 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { startVersionCheck } from '../api';
-import { ChevronDown, Link, Loader2, Plus } from 'lucide-react';
+import { Link, Loader2, Plus } from 'lucide-react';
 import AddLink from './AddLink';
 import HiddenContainerRow from './HiddenContainerRow';
 import Modal from './Modal';
 import { ASSETS, GROUP_BY, RELEASES_URL } from '../constants';
 import { plural } from '../utils/containers';
-import { byDisplayName, notShownReason } from '../utils/dashboard';
+import { byDisplayName, DASHBOARD_KEY, notShownReason } from '../utils/dashboard';
+import { checkedTime, sinceTime } from '../utils/times';
 
 const NO_CHECKS = { running: false, lastCompletedAt: null };
 const NONE = [];
 
-/** The version-check button's label: starting a check wins over one already running. */
-const versionCheckLabel = (refreshState, checking) => {
-    if (refreshState === 'pending') return 'Starting check…';
-    if (checking) return 'Checking versions…';
-    return 'Check versions now';
+/** What is wrong with a host, or null when it is connected. */
+const hostProblem = ({ status, lastSuccessAt }) => {
+    if (status === 'UP') return null;
+    if (status === 'CHECKING') return 'Checking…';
+    if (status === 'ERROR') return 'Error';
+    if (status === 'DOWN') return lastSuccessAt ? `Unreachable since ${sinceTime(lastSuccessAt)}` : 'Unreachable';
+    return 'Unknown';
 };
 
-const STATUS_TEXT = { UP: 'Connected', DOWN: 'Unreachable', ERROR: 'Error', CHECKING: 'Checking…' };
+/** Without a manual check since the server started there is nothing to say: it doesn't record the automatic ones. */
+const versionCheckText = (checking, lastCompletedAt) => {
+    if (checking) return 'Checking…';
+    return lastCompletedAt && `Last checked ${checkedTime(lastCompletedAt)}`;
+};
+
 const GROUP_OPTIONS = [
     { value: GROUP_BY.HOST_STACK, label: 'Host › Stack' },
     { value: GROUP_BY.HOST, label: 'Host' },
@@ -44,16 +53,14 @@ function ToggleSetting({ label, help, checked, onChange }) {
 
 function HostRow({ source, count }) {
     const checking = source.status === 'CHECKING';
-    const up = source.status === 'UP';
-    let statusClass = '';
-    if (checking) statusClass = 'host-status--checking';
-    else if (!up) statusClass = 'host-status--bad';
+    const problem = hostProblem(source);
     return (
         <div className="host-row">
-            {checking ? <Loader2 size={14} className="status-spinner" aria-hidden="true" /> : <span className={`host-dot${up ? '' : ' host-dot--bad'}`} />}
+            {checking ? <Loader2 size={14} className="status-spinner" aria-hidden="true" /> : <span className={`host-dot${problem ? ' host-dot--bad' : ''}`} />}
             <span className="host-name">{source.name}</span>
-            <span className="host-count">{plural(count, 'container')}</span>
-            <span className={`host-status ${statusClass}`}>{STATUS_TEXT[source.status] ?? 'Unknown'}</span>
+            {problem
+                ? <span className={`host-status${checking ? '' : ' host-status--bad'}`}>{problem}</span>
+                : <span className="host-count">{plural(count, 'container')}</span>}
         </div>
     );
 }
@@ -71,23 +78,21 @@ function ExternalRow({ linkCount, unavailable, addRef, onAdd }) {
     );
 }
 
-function HiddenContainers({ containers, sources, show, open, onOpenChange, onOpenSettings, buttonRef }) {
-    const listId = useId();
+function HiddenContainers({ containers, sources, show, onOpenSettings, listRef }) {
+    const headingId = useId();
     const sourceNames = Object.fromEntries(sources.map(source => [source.id, source.name]));
     return (
         <div className="hidden-containers">
-            <button ref={buttonRef} type="button" className="hidden-containers-toggle" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => onOpenChange(!open)}>
-                {`Hidden containers (${containers.length})`}
-                <ChevronDown size={18} aria-hidden="true" />
-            </button>
-            {open && (
-                <ul id={listId} className="hidden-list">
-                    {[...containers].sort(byDisplayName(sources)).map(container => (
-                        <HiddenContainerRow key={container.entryId} container={container} sourceName={sourceNames[container.sourceId]}
-                            reason={notShownReason(container, show)} onOpenSettings={onOpenSettings} />
-                    ))}
-                </ul>
-            )}
+            <div className="hidden-containers-heading">
+                <span id={headingId}>Hidden containers</span>
+                <span className="hidden-count">{containers.length}</span>
+            </div>
+            <ul ref={listRef} className="hidden-list" aria-labelledby={headingId} tabIndex={-1}>
+                {[...containers].sort(byDisplayName(sources)).map(container => (
+                    <HiddenContainerRow key={container.entryId} container={container} sourceName={sourceNames[container.sourceId]}
+                        reason={notShownReason(container, show)} onOpenSettings={onOpenSettings} />
+                ))}
+            </ul>
         </div>
     );
 }
@@ -109,8 +114,6 @@ function AppSettings({
     showAll,
     onToggleShowStopped,
     onToggleShowAll,
-    showSelf = true,
-    onToggleShowSelf,
     groupBy,
     onGroupByChange,
     counts = {},
@@ -122,15 +125,13 @@ function AppSettings({
     onLinkIconFailed,
     versionChecks = NO_CHECKS,
     hiddenContainers = NONE,
-    hiddenOpen = false,
-    onHiddenOpenChange,
     onOpenContainerSettings,
 }) {
-    const containersRef = useRef(null);
-    const hiddenRef = useRef(null);
+    const dashboardRef = useRef(null);
+    const hiddenListRef = useRef(null);
     // Unhiding removes the row whose button had focus.
     useEffect(() => {
-        if (document.activeElement === document.body) (hiddenRef.current ?? containersRef.current)?.focus();
+        if (document.activeElement === document.body) (hiddenListRef.current ?? dashboardRef.current)?.focus();
     }, [hiddenContainers.length]);
     const [adding, setAdding] = useState(false);
     const addRef = useRef(null);
@@ -145,22 +146,20 @@ function AppSettings({
         focusAdd.current = true;
         setAdding(false);
     };
-    const [refreshState, setRefreshState] = useState('idle');
-    // The completion time seen when this dialog started a check; a newer one means that check finished.
-    const [startedAfter, setStartedAfter] = useState(null);
-    const checking = versionChecks.running;
+    const [startState, setStartState] = useState('idle');
+    const queryClient = useQueryClient();
+    const checking = versionChecks.running || startState === 'pending';
     const checkVersions = async () => {
-        if (refreshState === 'pending' || checking) return;
-        setRefreshState('pending');
-        setStartedAfter(versionChecks.lastCompletedAt);
+        setStartState('pending');
         try {
             await startVersionCheck();
-            setRefreshState('started');
+            // The server marks the check as running before it answers, so this read knows about it.
+            await queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY });
+            setStartState('idle');
         } catch {
-            setRefreshState('error');
+            setStartState('error');
         }
     };
-    const startedShown = refreshState === 'started' && versionChecks.lastCompletedAt === startedAfter;
     if (adding) {
         return <AddLink stacks={stacks} onCancel={closeForm} onClose={onClose} onAdded={closeForm} onIconFailed={onLinkIconFailed} />;
     }
@@ -169,17 +168,19 @@ function AppSettings({
             <section className="settings-block">
                 <h3 className="settings-heading-sm">Hosts</h3>
                 {sources.length === 0 && <div className="status-row"><Loader2 size={14} className="status-spinner" aria-hidden="true" /><span>Connections: Unknown</span></div>}
-                {sources.map(source => <HostRow key={source.id} source={source} count={counts[source.id] ?? 0} />)}
-                <ExternalRow linkCount={linkCount} unavailable={linksUnavailable} addRef={addRef} onAdd={() => setAdding(true)} />
+                <div className="host-list">
+                    {sources.map(source => <HostRow key={source.id} source={source} count={counts[source.id] ?? 0} />)}
+                    <ExternalRow linkCount={linkCount} unavailable={linksUnavailable} addRef={addRef} onAdd={() => setAdding(true)} />
+                </div>
             </section>
 
             <div className="settings-divider" />
 
-            <section className="settings-block">
-                <h3 className="settings-heading-sm">Layout</h3>
+            <section ref={dashboardRef} className="settings-block" tabIndex={-1}>
+                <h3 className="settings-heading-sm">Dashboard</h3>
                 <div className="segmented-field">
-                    <span>Group containers by</span>
-                    <fieldset aria-label="Group containers by" className="segmented">
+                    <span>Group by</span>
+                    <fieldset aria-label="Group by" className="segmented">
                         {GROUP_OPTIONS.map(option => (
                             <button key={option.value} type="button" aria-pressed={groupBy === option.value} onClick={() => onGroupByChange(option.value)}>
                                 {option.label}
@@ -187,35 +188,23 @@ function AppSettings({
                         ))}
                     </fieldset>
                 </div>
-            </section>
-
-            <div className="settings-divider" />
-
-            <section ref={containersRef} className="settings-block" tabIndex={-1}>
-                <h3 className="settings-heading-sm">Containers</h3>
-                <ToggleSetting label="Show stopped containers" help="Shown with a dashed outline below running ones." checked={showStopped} onChange={onToggleShowStopped} />
-                <ToggleSetting label="Show containers without a web UI" help="Shown as small chips under their group." checked={showAll} onChange={onToggleShowAll} />
-                <ToggleSetting label="Show Porthole itself" help="Turn off to hide this Porthole instance from the dashboard." checked={showSelf} onChange={onToggleShowSelf} />
+                <ToggleSetting label="Show stopped containers" help="Dashed, after running ones." checked={showStopped} onChange={onToggleShowStopped} />
+                <ToggleSetting label="Show containers without a web UI" help="As chips under their group." checked={showAll} onChange={onToggleShowAll} />
                 {hiddenContainers.length > 0 && (
-                    <HiddenContainers containers={hiddenContainers} sources={sources} show={{ showAll, showStopped, showSelf }}
-                        open={hiddenOpen} onOpenChange={onHiddenOpenChange} onOpenSettings={onOpenContainerSettings} buttonRef={hiddenRef} />
+                    <HiddenContainers containers={hiddenContainers} sources={sources} show={{ showAll, showStopped }}
+                        onOpenSettings={onOpenContainerSettings} listRef={hiddenListRef} />
                 )}
             </section>
 
             <div className="settings-divider" />
 
             <section className="settings-block">
-                <h3 className="settings-heading-sm">Version updates</h3>
-                <p className="settings-description">Check all containers for updates now. Results appear automatically when ready.</p>
-                <button type="button" className="btn-secondary" onClick={checkVersions} disabled={refreshState === 'pending' || checking}>
-                    {(refreshState === 'pending' || checking) && <Loader2 size={16} className="status-spinner" aria-hidden="true" />}
-                    {versionCheckLabel(refreshState, checking)}
-                </button>
-                {startedShown && <output className="settings-description">Version check started.</output>}
-                {versionChecks.lastCompletedAt && !checking && (
-                    <p className="settings-description">Last checked {new Date(versionChecks.lastCompletedAt).toLocaleString()}</p>
-                )}
-                {refreshState === 'error' && <p className="settings-description version-refresh-error" role="alert">Could not start version check. Please try again.</p>}
+                <div className="version-check">
+                    <h3 className="settings-heading-sm">Version updates</h3>
+                    <output className="version-check-text">{versionCheckText(checking, versionChecks.lastCompletedAt)}</output>
+                    <button type="button" className="version-check-button" onClick={checkVersions} disabled={checking}>Check now</button>
+                </div>
+                {startState === 'error' && <p className="settings-description version-check-error" role="alert">Could not start version check. Please try again.</p>}
             </section>
 
             <div className="settings-divider" />

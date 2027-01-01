@@ -25,7 +25,6 @@ export const toContainerView = (entry) => ({
   state: entry.container.state,
   status: entry.container.status,
   version: entry.container.version,
-  self: entry.container.self,
   hidden: entry.hidden,
   updateBadge: entry.container.updateBadge,
 });
@@ -55,10 +54,9 @@ export const splitDashboard = (dashboard) => {
 };
 
 /** Why the current settings keep a container off the dashboard, or null. Says nothing about one the user hid. */
-export const notShownReason = (container, { showAll, showStopped, showSelf }) => {
+export const notShownReason = (container, { showAll, showStopped }) => {
   if (!showStopped && isStopped(container)) return 'stopped, not shown';
   if (!showAll && !container.hasWebUi) return 'no web UI, not shown';
-  if (!showSelf && container.self) return 'Porthole itself, not shown';
   return null;
 };
 
