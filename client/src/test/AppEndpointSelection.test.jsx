@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
 import { fetchDashboard, renameEntry, selectContainerEndpoint } from '../api';
@@ -61,9 +61,8 @@ describe('App endpoint selection refresh', () => {
     renderWithQuery(<App />);
     await screen.findByRole('link', { name: /Test Container/ });
     fireEvent.click(screen.getByRole('button', { name: 'Test Container settings' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add custom URL' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Custom URL' }), { target: { value: url } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Custom URL' }), { key: 'Enter' });
     await waitFor(() => expect(document.querySelector('.tile-main')).toHaveAttribute('href', url));
     expect(selectContainerEndpoint).toHaveBeenCalledWith({ entryId: 'container:local:test-container', selectedEndpoint: { id: 'custom', source: 'custom', url } });
     expect(await screen.findByRole('radio', { name: 'Custom URL' })).toBeChecked();
@@ -121,18 +120,18 @@ describe('App protocol switch', () => {
     await waitFor(() => expect(screen.getByRole('radio', { name: 'http://localhost:9443/' })).toHaveFocus());
   });
 
-  it('returns focus to the switch when it closed the custom URL panel', async () => {
+  it('returns focus to the custom URL after Enter saved it', async () => {
     const user = userEvent.setup();
-    await openWith(ports(port(9443, true)), ports(httpsPort));
+    const saved = { id: 'custom', source: 'custom', url: 'https://app.example.com', selected: true };
+    await openWith(ports(port(8080, true)), ports(port(8080, false), saved));
     const save = holdSave();
-    await user.click(screen.getByRole('button', { name: 'Add custom URL' }));
-    // The panel has a switch of its own.
-    const row = screen.getByRole('radio', { name: 'http://localhost:9443/' }).closest('.endpoint-option');
-    await user.click(within(row).getByRole('button', { name: 'https' }));
+    const field = screen.getByRole('textbox', { name: 'Custom URL' });
+    await user.type(field, 'app.example.com{Enter}');
     await save.loseFocus();
     await save.finish();
-    await waitFor(() => expect(https()).toHaveAttribute('aria-pressed', 'true'));
-    await waitFor(() => expect(https()).toHaveFocus());
+    await waitFor(() => expect(field).toBeEnabled());
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(field).toHaveValue('app.example.com');
   });
 
   it('returns focus to the switch after a click on an empty part of the dialog', async () => {
@@ -255,9 +254,8 @@ describe('App container settings', () => {
     renderWithQuery(<App />);
     await open();
     if (fromChip) {
-      fireEvent.click(screen.getByRole('button', { name: 'Add custom URL' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'Custom URL' }), { target: { value: custom } });
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Custom URL' }), { key: 'Enter' });
     } else {
       chooseNone();
     }

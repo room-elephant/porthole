@@ -81,12 +81,12 @@ Click the icon to choose another from Dashboard Icons or to upload a PNG, WebP, 
 
 #### Choosing What a Tile Opens
 
-**Tile opens** lists the [discovered URLs](#endpoint-discovery), your custom URL and **No web UI**.
+**Tile opens** lists the [discovered URLs](#endpoint-discovery), **No web UI**, and a last row for your own URL.
 
 - **A discovered URL** stays chosen while it exists. If it disappears, Porthole picks automatically until it returns.
 - **A published port** can be switched between HTTP and HTTPS once it is selected. The link still uses the connection's [published host](#docker-connections), and choosing something else forgets the protocol.
-- **A custom URL** can be any HTTP or HTTPS address without a user name or password. Paste the whole address, or choose the protocol on the switch and type the rest. It is forgotten once you choose something else and close the dialog.
 - **No web UI** turns the tile into a small chip, which shows only when **Show containers without a web UI** is on.
+- **A custom URL** can be any HTTP or HTTPS address without a user name or password. Type or paste it into the last row, and choose the protocol on the switch that appears. It saves when you press Enter or leave the field. Clear it to go back to the first discovered URL, or to **No web UI** if there is none. It is forgotten once you choose something else and close the dialog.
 
 To go back to automatic selection, use the API: `PATCH /api/entries/{id}` with `{"endpoint": null}`.
 
