@@ -247,6 +247,20 @@ describe('IconPicker saving', () => {
     expect(screen.getByRole('tab', { name: 'Upload' })).toBeDisabled();
   });
 
+  it.each([
+    ['no icon matches', () => {}],
+    ['the library is unavailable', () => fetchIconLibrary.mockRejectedValue(new Error('offline'))],
+  ])('keeps track of a running save when %s, by not letting Upload your own leave it', async (_, prepare) => {
+    prepare();
+    const { icon } = renderPicker({ container: container({ image: 'my-custom-app:1' }), icon: iconActions({ isSaving: true }) });
+    const upload = await screen.findByRole('button', { name: 'Upload your own' });
+    icon.clearError.mockClear();
+    expect(upload).toBeDisabled();
+    fireEvent.click(upload);
+    expect(icon.clearError).not.toHaveBeenCalled();
+    expect(screen.getByRole('tab', { name: 'Library' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('reports a failed save, and Try again retries', async () => {
     const { icon } = renderPicker({ icon: iconActions({ saveError: new Error('disk full') }) });
     await tile('transmission');
