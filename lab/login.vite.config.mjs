@@ -5,7 +5,7 @@
 //
 // There is one user, so sessions are kept here and not in cookies. lab/session.sh changes them.
 import http from 'node:http';
-import client from '../client/vite.config.js';
+import client from './client.vite.config.mjs';
 
 const APP_PORT = 5180;
 const LOGIN_PORT = 5181;

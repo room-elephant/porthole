@@ -3,9 +3,11 @@
 #
 #   lab/container.sh list
 #   lab/container.sh <pause|play|stop|start|restart> <container> [lab-a|lab-b]
+#   lab/container.sh <offline|online> <lab-a|lab-b>
 #
 # play resumes a paused container or starts a stopped one. The host can be left out
-# unless the name is on both hosts, like shared-name.
+# unless the name is on both hosts, like jellyfin. offline makes a whole host unreachable:
+# Porthole notices within about a minute and keeps showing its last known containers.
 set -euo pipefail
 
 # Prints the Docker API port of a lab host, or nothing for an unknown one.
@@ -18,7 +20,7 @@ port_of() {
 }
 
 usage() {
-  sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -94,10 +96,23 @@ play() {
   esac
 }
 
+# Freezes or resumes the host itself, so its containers are as they were when it comes back.
+set_host() {
+  local action="$1" host="$2" command=pause
+  [[ -n "$(port_of "$host")" ]] || fail "Unknown host $host. Use lab-a or lab-b."
+  [[ "$action" == offline ]] || command=unpause
+  docker compose -f "$(dirname "${BASH_SOURCE[0]}")/compose.yml" "$command" "$host"
+}
+
 main() {
   [[ $# -ge 1 ]] || usage
   local action="$1"
   shift
+  if [[ "$action" == offline || "$action" == online ]]; then
+    [[ $# -eq 1 ]] || usage
+    set_host "$action" "$1"
+    return
+  fi
   require_lab
   if [[ "$action" == list ]]; then
     [[ $# -eq 0 ]] || usage

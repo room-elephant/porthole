@@ -1,10 +1,16 @@
-# The fake Docker hosts. Each one is a separate daemon, so Porthole never sees your real containers.
-# Named volumes keep pulled images between runs, which makes later starts quick.
+# The fake Docker hosts and the fake Docker Hub. Each host is a separate daemon, so Porthole never sees your real
+# containers. Named volumes keep pulled images between runs.
 name: porthole-lab
 
 x-daemon: &daemon
   image: docker:29-dind
   privileged: true
+  # Docker Hub's images come from the hub service, and so do GHCR's, which a mirror can't serve.
+  command: ["--registry-mirror=http://hub", "--insecure-registry=ghcr.io"]
+  # Without this, Docker would pull the real image when the hub doesn't have it.
+  extra_hosts: ["registry-1.docker.io:127.0.0.1"]
+  depends_on:
+    hub: { condition: service_healthy }
   environment:
     # Plain TCP without TLS. Ports below are only published on 127.0.0.1.
     DOCKER_TLS_CERTDIR: ""
@@ -15,6 +21,19 @@ x-daemon: &daemon
     retries: 120
 
 services:
+  hub:
+    image: node:24-alpine
+    command: ["node", "/hub/server.mjs"]
+    volumes: ["./hub:/hub:ro"]
+    ports: ["127.0.0.1:23750:80"]
+    networks:
+      default: { aliases: [ghcr.io] }
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/v2/"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+
   lab-a:
     <<: *daemon
     ports:

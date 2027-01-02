@@ -1,0 +1,24 @@
+# Containers without a web page, which are chips.
+name: data
+
+services:
+  # Publishes a port, but is set to No web UI. Has an update and a new major version, in tags for another Alpine.
+  postgres:
+    image: postgres:17.2-alpine3.20
+    container_name: data-postgres-1
+    ports: ["18101:80"]
+
+  # No URL at all, and a favorite, so its chip is in that section. Its image was rebuilt with the same version.
+  redis:
+    image: redis:8.12.2-alpine
+    container_name: data-redis-1
+
+  # Replicas: both shorten to "worker", so they keep their numbers, and 2 comes before 10. No registry knows the
+  # image, so there is no version check, and no icon either.
+  worker-2: &worker
+    image: lab/worker:dev
+    container_name: data-worker-2
+
+  worker-10:
+    <<: *worker
+    container_name: data-worker-10

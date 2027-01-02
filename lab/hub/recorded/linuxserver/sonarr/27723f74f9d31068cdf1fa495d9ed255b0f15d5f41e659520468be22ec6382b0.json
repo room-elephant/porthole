@@ -1,0 +1,51 @@
+{
+   "schemaVersion": 2,
+   "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+   "config": {
+      "mediaType": "application/vnd.docker.container.image.v1+json",
+      "size": 11969,
+      "digest": "sha256:bbc7384fee0822203983ab41ae861a9ab022d186587acfbf41ffa08ab90b34b5"
+   },
+   "layers": [
+      {
+         "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+         "size": 32634597,
+         "digest": "sha256:bd9f9b2ee37496bc996e6ea4646c242659588c0d74c8303897b0e08d58dc862b"
+      },
+      {
+         "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+         "size": 4322,
+         "digest": "sha256:07a0e16f7be1dc9cffc471db509ea32eeac380977c2cf3808d4561ea7ebbc116"
+      },
+      {
+         "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+         "size": 966,
+         "digest": "sha256:b768ca0fb8250c21869ddbb4daaeb1ad0deba087d36bbed0be4fededdcdd612a"
+      },
+      {
+         "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+         "size": 275,
+         "digest": "sha256:f256d99ded6068f8ccca830db2aa6e0237eee60661838d87e49222f4e76c31b3"
+      },
+      {
+         "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+         "size": 15240003,
+         "digest": "sha256:0b8e043dd8561c24317df64fc4662dfc009c118330b80697148b62d64fb11407"
+      },
+      {
+         "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+         "size": 4001,
+         "digest": "sha256:6e369b93297526b38210f450c7ce9d7d81201ad149de89c8f60aff902349fb34"
+      },
+      {
+         "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+         "size": 64528666,
+         "digest": "sha256:5839535d678122aa113bc727ee98cc8b4b06744856a8a26c41297b1136b99a71"
+      },
+      {
+         "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+         "size": 1014,
+         "digest": "sha256:7e6a8029360751b89932776d77e903277342fb8e63db2ff38fb00b66209e202e"
+      }
+   ]
+}

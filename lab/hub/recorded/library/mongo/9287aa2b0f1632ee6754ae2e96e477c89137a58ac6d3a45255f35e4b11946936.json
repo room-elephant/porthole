@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "digest": "sha256:b5d18c6fcded811c1879d09fd6d0b037d344627d48a96afedc8bbff26cd8ede1",
+    "size": 7685
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:1d0ec1f7c4a7b50234a6cedf102270d045d296c725dcb79cb445006d136a81a1",
+      "size": 27810367
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:69af81cabe822642abe691ab26757330f92ec3857a6590e428a1778b1f227490",
+      "size": 1779
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:d19a6d0792c3d62bbc159f8f09cdc28843e59b6604c084b060e511cc32b91b5b",
+      "size": 1424173
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:3d97168067714e7dd1a1297a86341c9f256d20643295b6b6259df9fe7fe25611",
+      "size": 851188
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:c37a91f445a97eb75f71795344936e5d23de853b34f9dd65ac237ee38ce560b7",
+      "size": 116
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:d16681ab741a1087084a61ad0c84042196478617c21e26e6e5133d5f728a973c",
+      "size": 263
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:f45b198fc3535f2595705bffd3d0d8ec62555c1dacb960e213b425b728ffdc62",
+      "size": 257567697
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:028271d5c9dd0e91d64d15f7471756d652f5b7f351928b2ecb324e4657ac7e32",
+      "size": 5001
+    }
+  ],
+  "annotations": {
+    "com.docker.official-images.bashbrew.arch": "arm64v8",
+    "org.opencontainers.image.base.digest": "sha256:477286735e8d748f06cd3ed2891148bf5cdd1cd1651f1ec6931b79b5d308c056",
+    "org.opencontainers.image.base.name": "ubuntu:jammy",
+    "org.opencontainers.image.created": "2026-12-16T02:46:48Z",
+    "org.opencontainers.image.revision": "7d258035e8249c24eb3d2d542020312e120d275c",
+    "org.opencontainers.image.source": "https://github.com/docker-library/mongo.git#7d258035e8249c24eb3d2d542020312e120d275c:7.0",
+    "org.opencontainers.image.url": "https://hub.docker.com/_/mongo",
+    "org.opencontainers.image.version": "7.0.50-jammy"
+  }
+}

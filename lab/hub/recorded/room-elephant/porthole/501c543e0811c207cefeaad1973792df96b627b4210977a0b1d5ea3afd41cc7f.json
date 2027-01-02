@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.index.v1+json",
+  "manifests": [
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:ec8f7afebfd0399909bfa24ca42a59f5324aeb16b9e4e3bad4fb404685bc5d5b",
+      "size": 1618,
+      "platform": {
+        "architecture": "amd64",
+        "os": "linux"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:535320deb3673fb27a695a23e93e1ed616ee8aa6fe3a97692b813ed033991e2f",
+      "size": 1618,
+      "platform": {
+        "architecture": "arm64",
+        "os": "linux"
+      }
+    }
+  ],
+  "annotations": {
+    "org.opencontainers.image.description": "Centralized dashboard for running Docker containers with automatic port discovery.",
+    "org.opencontainers.image.source": "https://github.com/room-elephant/porthole",
+    "org.opencontainers.image.title": "Porthole"
+  }
+}
