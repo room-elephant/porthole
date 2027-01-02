@@ -371,6 +371,7 @@ describe('App link settings', () => {
     URL.revokeObjectURL = vi.fn();
     setLinks([router, created]);
     renderWithQuery(<App />);
+    screen.getByRole('button', { name: 'Settings' }).focus();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add external link' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Created' } });
@@ -384,6 +385,8 @@ describe('App link settings', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Link added, but its icon couldn't be saved.");
     expect(screen.getByRole('heading', { name: 'Created' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Created link settings' })).toHaveFocus());
     delete URL.createObjectURL;
     delete URL.revokeObjectURL;
   });
