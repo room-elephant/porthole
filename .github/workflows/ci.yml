@@ -53,6 +53,7 @@ jobs:
           touched docker 'docker/|\.github/workflows/(ci|reusable-docker)\.yml$'
 
   client:
+    needs: changes
     uses: ./.github/workflows/reusable-client.yml
     permissions:
       contents: read
@@ -60,6 +61,7 @@ jobs:
       upload_coverage: true
 
   server:
+    needs: changes
     uses: ./.github/workflows/reusable-server.yml
     permissions:
       contents: read

@@ -358,7 +358,7 @@ No privileged group is baked into the image. Other mounted sockets, and the owne
 | `sonar` | After `client` and `server` | A [SonarQube Cloud](https://sonarcloud.io/project/overview?id=Room-Elephant_porthole) scan with their coverage. Skipped for PRs from forks and Dependabot, which don't get `SONAR_TOKEN`. |
 | `passed` | Last | Fails if any other job failed. Skipped jobs are fine. |
 
-The `changes` job decides whether `integration` and `docker` run. Changing `ci.yml` runs both, and changing either one's own workflow file runs that one.
+The `changes` job runs first and decides whether `integration` and `docker` run. Changing `ci.yml` runs both, and changing either one's own workflow file runs that one.
 
 ### Release Workflow
 
