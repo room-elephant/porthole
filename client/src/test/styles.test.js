@@ -92,7 +92,7 @@ describe('themes', () => {
     ['update-text', ['surface', 'inset', 'update-bg', 'update-tint']],
     ['update-title', ['surface', 'inset', 'update-bg', 'update-tint']],
     ['link-badge-text', ['link-badge-bg']],
-    ['on-solid', ['primary', 'primary-hover', 'danger', 'update', 'favorite']],
+    ['on-solid', ['primary', 'primary-hover', 'danger', 'update']],
   ])('keeps %s readable in light', (text, backgrounds) => {
     const low = backgrounds.flatMap(background => ['bg', 'surface', 'inset'].map((below) => {
       const ratio = contrast(lightColor(text), over(lightColor(background), lightColor(below)));

@@ -20,7 +20,6 @@
   --bad: light-dark(#dc2626, #f87171);
   --off: light-dark(#94a3b8, #64748b);
   --update: light-dark(#7c3aed, #8b5cf6);
-  --favorite: light-dark(#b45309, #d97706);
   --update-text: light-dark(#6d28d9, #c4b5fd);
   --update-bg: light-dark(rgba(124, 58, 237, 0.08), rgba(139, 92, 246, 0.14));
   --update-border: light-dark(#c9b5f5, #4c3a80);
@@ -589,7 +588,7 @@ input:checked + .toggle-slider::before {
   justify-content: center;
 }
 
-/* Mirrors the update badge in the opposite corner. */
+/* Mirrors the update badge in the opposite corner. Neutral, like the link badge: bright colors are for states and updates. */
 .favorite-badge {
   position: absolute;
   left: -5px;
@@ -598,9 +597,9 @@ input:checked + .toggle-slider::before {
   height: 16px;
   box-sizing: border-box;
   border-radius: 50%;
-  background: var(--favorite);
+  background: var(--link-badge-bg);
   border: 2px solid var(--surface);
-  color: var(--on-solid);
+  color: var(--link-badge-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1877,7 +1876,7 @@ input:checked + .toggle-slider::before {
 .chip-favorite {
   flex: none;
   display: inline-flex;
-  color: var(--favorite);
+  color: var(--text-muted);
 }
 
 .chip-favorite svg { width: 12px; height: 12px; }
