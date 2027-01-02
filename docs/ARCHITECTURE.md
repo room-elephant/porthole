@@ -364,8 +364,8 @@ The `changes` job runs first and decides whether `integration` and `docker` run.
 
 `release.yml` runs when a version tag such as `v1.0.0` is pushed:
 
-1. **server-check, integration-check, client-check, docker-check:** the same checks as CI.
-2. **native-hints:** records the hints from the tagged code, in parallel with the checks. `native-hints.yml` can also be started by hand; run it on `main` before tagging to find a failing recording early.
+1. **server-check, client-check, docker-check:** the same checks as CI, without its integration tests on the JVM image.
+2. **native-hints:** records the hints from the tagged code, in parallel with the checks. It does so by running the integration tests on the JVM image, so a failing test stops the release here. `native-hints.yml` can also be started by hand; run it on `main` before tagging to find a failing recording early.
 3. **build-binary** *(amd64, arm64)*: compiles the native executable from the client artifact and the recorded hints.
 4. **native-it** *(amd64, arm64)*: builds the production image and runs every integration test against it. CI runs the same tests on the JVM, which can't catch a class missing from the [native hints](#native-image-hints). A failure stops the release.
 5. **push-image** *(amd64, arm64)*: pushes each architecture's image to GHCR.
