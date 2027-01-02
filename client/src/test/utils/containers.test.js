@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest';
-import {groupByProject,groupBySource,buildSections,hiddenMatches} from '../../utils/containers';
+import {groupByProject,groupBySource,buildSections,hiddenMatches,bestMatch} from '../../utils/containers';
+import {createMockContainer} from '../testUtils';
 describe('container grouping', () => {
  it('preserves order and keeps project names and standalone containers distinct', () => {
   const a={id:'1',project:null,sourceId:'walker'},b={id:'2',project:'null',sourceId:'mike'},c={id:'3',project:'__proto__',sourceId:'mike'},d={id:'4',project:'null',sourceId:'walker'};
@@ -183,5 +184,53 @@ describe('container order', () => {
   const all=[make('a',{project:'base'}),make('b',{project:'Base'})];
   for(const containers of [all,all.toReversed()])
    expect(buildSections({sources:[walker],containers,groupBy:'stack'}).map(s=>s.title)).toEqual(['Base','base']);
+ });
+});
+
+describe('bestMatch', () => {
+ const sources = [{ id: 'walker', name: 'Walker', status: 'UP' }, { id: 'mike', name: 'Mike', status: 'UP' }];
+ const app = (displayName, overrides = {}) => createMockContainer({ id: displayName, name: displayName, displayName, sourceId: 'walker', ...overrides });
+ const best = ({ query, groupBy = 'host', hostFilter = 'all', containers = [], links = [], from = sources }) => bestMatch({
+  sections: buildSections({ sources: from, containers, links, groupBy, hostFilter, query }),
+  sourcesById: Object.fromEntries(from.map(source => [source.id, source])),
+  query,
+ })?.name ?? null;
+
+ it('prefers a name that starts with the text, then one that contains it, then any other match', () => {
+  const byImage = app('Alloy', { image: 'grafana/alloy' });
+  const contains = app('My Grafana');
+  const starts = app('Grafana', { sourceId: 'mike' });
+  expect(best({ query: 'graf', containers: [byImage, contains, starts] })).toBe('Grafana');
+  expect(best({ query: 'graf', containers: [byImage, contains] })).toBe('My Grafana');
+  expect(best({ query: 'graf', containers: [byImage] })).toBe('Alloy');
+ });
+
+ it('follows the page among equals, in every grouping mode and with the host filter', () => {
+  const containers = [app('web b', { project: 'a-stack' }), app('web c', { sourceId: 'mike' })];
+  expect(best({ query: 'web', containers, groupBy: 'host-stack' })).toBe('web b');
+  expect(best({ query: 'web', containers, groupBy: 'host' })).toBe('web b');
+  expect(best({ query: 'web', containers, groupBy: 'stack' })).toBe('web c');
+  expect(best({ query: 'web', containers, hostFilter: 'mike' })).toBe('web c');
+ });
+
+ it('skips what has no page to open', () => {
+  const offline = [{ ...sources[0], status: 'DOWN' }, sources[1]];
+  expect(best({ query: 'app', containers: [
+   app('app stopped', { state: 'exited' }), app('app headless', { hasWebUi: false }), app('app unset', { endpoints: [] }),
+  ] })).toBeNull();
+  expect(best({ query: 'app', containers: [app('app')], from: offline })).toBeNull();
+ });
+
+ it('opens the selected URL', () => {
+  const container = app('app', { endpoints: [{ id: 'a', url: 'http://a/', selected: false }, { id: 'b', url: 'http://b/', selected: true }] });
+  const sections = buildSections({ sources, containers: [container], groupBy: 'host', query: 'app' });
+  expect(bestMatch({ sections, sourcesById: { walker: sources[0] }, query: 'app' }))
+   .toEqual({ id: container.entryId, name: 'app', host: 'Walker', url: 'http://b/' });
+ });
+
+ it('includes links, and finds nothing without text', () => {
+  const links = [{ id: 'link:1', name: 'Router', url: 'http://router/', stack: null }];
+  expect(best({ query: 'rou', containers: [app('web', { image: 'router' })], links })).toBe('Router');
+  expect(best({ query: '  ', links })).toBeNull();
  });
 });

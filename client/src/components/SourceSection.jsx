@@ -101,7 +101,7 @@ function StackMeta({ section }) {
 
 const keyOf = container => container.entryId;
 
-function Group({ group, section, sourcesById, onOpenLinkSettings, onOpenContainerSettings }) {
+function Group({ group, section, sourcesById, matchId, onOpenLinkSettings, onOpenContainerSettings }) {
   const withUi = group.containers.filter(container => !isHeadless(container));
   const headless = group.containers.filter(isHeadless);
   if (group.containers.length === 0 && group.links.length === 0) return null;
@@ -129,12 +129,12 @@ function Group({ group, section, sourcesById, onOpenLinkSettings, onOpenContaine
         <div className="tile-grid">
           {withUi.map(container => (
             <span key={keyOf(container)} className="card-slot" data-container-key={keyOf(container)}>
-              <ContainerTile {...common(container)} />
+              <ContainerTile {...common(container)} isMatch={container.entryId === matchId} />
             </span>
           ))}
           {group.links.map(link => (
             <span key={link.id} className="card-slot">
-              <LinkTile link={link} hostTag={showHost ? EXTERNAL.NAME : null} onOpenSettings={onOpenLinkSettings} />
+              <LinkTile link={link} hostTag={showHost ? EXTERNAL.NAME : null} isMatch={link.id === matchId} onOpenSettings={onOpenLinkSettings} />
             </span>
           ))}
         </div>
@@ -153,7 +153,7 @@ function Group({ group, section, sourcesById, onOpenLinkSettings, onOpenContaine
   );
 }
 
-export default function SourceSection({ section, sourcesById, showAll, showStopped, hiddenCount, onOpenLinkSettings, onOpenContainerSettings }) {
+export default function SourceSection({ section, sourcesById, showAll, showStopped, hiddenCount, matchId, onOpenLinkSettings, onOpenContainerSettings }) {
   const headingId = useId();
   const isHost = section.kind === 'host';
   const source = section.source;
@@ -181,6 +181,7 @@ export default function SourceSection({ section, sourcesById, showAll, showStopp
             group={group}
             section={section}
             sourcesById={sourcesById}
+            matchId={matchId}
             onOpenLinkSettings={onOpenLinkSettings}
             onOpenContainerSettings={onOpenContainerSettings}
           />
