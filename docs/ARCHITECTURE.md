@@ -267,7 +267,7 @@ At DEBUG, `DashboardChanges` logs each revision with its cause, for example `Das
 
 ## Client
 
-**Reading.** `useDashboard` keeps one React Query entry, `['dashboard']`. `splitDashboard` turns the response into container and link views, `isShown` applies the toggles and hiding, and `buildSections` applies the host filter, the search and the grouping. `App` renders the sections.
+**Reading.** `useDashboard` keeps one React Query entry, `['dashboard']`. `splitDashboard` turns the response into container and link views, `isShown` applies the toggles and hiding, and `buildSections` applies the host filter, the search and the grouping. `bestMatch` picks the tile that Enter opens from the search. `App` renders the sections.
 
 **Staying current.** `useDashboardEvents` refetches when an event's revision differs from the cached one, which also covers reconnecting after a restart. If the browser gives up on the stream, it is reopened after 30 seconds. The dashboard is also polled every 5 minutes, so a lost stream only delays changes.
 

@@ -168,7 +168,8 @@ body {
   font-size: 14px;
 }
 
-.filter kbd {
+.filter kbd,
+.tile-enter {
   font-family: 'IBM Plex Mono', monospace;
   font-size: 12px;
   color: var(--text-muted);
@@ -481,6 +482,16 @@ input:checked + .toggle-slider::before {
   filter: grayscale(1);
   opacity: 0.6;
 }
+
+/* The tile that Enter opens while the filter has focus. The margin clears the sticky header. */
+.tile--match {
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 1px var(--accent-2);
+  scroll-margin: 80px 0 16px;
+}
+
+/* A press goes to the link, because it blurs the filter, which removes this. */
+.tile-enter { flex: 0 0 auto; pointer-events: none; }
 
 .container-icon {
   position: relative;
@@ -1997,6 +2008,9 @@ input:checked + .toggle-slider::before {
   .filter kbd {
     display: none;
   }
+
+  /* The header wraps to about 180px. */
+  .tile--match { scroll-margin-top: 200px; }
 
   .host-pills {
     order: 4;

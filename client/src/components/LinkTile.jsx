@@ -2,9 +2,9 @@ import { MoreVertical } from 'lucide-react';
 import LinkIcon from './LinkIcon';
 import { displayUrl } from '../utils/links';
 
-export default function LinkTile({ link, hostTag = null, onOpenSettings }) {
+export default function LinkTile({ link, hostTag = null, isMatch = false, onOpenSettings }) {
   return (
-    <div className="tile">
+    <div className={`tile${isMatch ? ' tile--match' : ''}`}>
       <a className="tile-main" href={link.url} target="_blank" rel="noopener">
         <LinkIcon iconUrl={link.iconUrl} />
         <span className="tile-text">
@@ -16,6 +16,7 @@ export default function LinkTile({ link, hostTag = null, onOpenSettings }) {
             <span className="link-url" title={link.url}>{displayUrl(link.url)}</span>
           </span>
         </span>
+        {isMatch && <kbd className="tile-enter" aria-hidden="true">Enter</kbd>}
       </a>
       <button type="button" className="tile-menu" aria-label={`${link.name} link settings`} data-link-menu={link.id} onClick={() => onOpenSettings(link.id)}>
         <MoreVertical size={18} aria-hidden="true" />

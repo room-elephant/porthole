@@ -6,7 +6,10 @@ import { ASSETS } from '../constants';
 const isTypingTarget = target =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
-export default function Header({ query, onQueryChange, sources, counts, linkCount = 0, hostFilter, onHostFilterChange, onOpenSettings }) {
+const matchHint = ({ name, host }) => (host ? `Press Enter to open ${name} on ${host}` : `Press Enter to open ${name}`);
+
+/** `match` is the tile that Enter opens, or null. */
+export default function Header({ query, onQueryChange, match = null, onFilterFocusChange, sources, counts, linkCount = 0, hostFilter, onHostFilterChange, onOpenSettings }) {
   const inputRef = useRef(null);
 
   useEffect(() => {
@@ -18,6 +21,18 @@ export default function Header({ query, onQueryChange, sources, counts, linkCoun
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  const handleFilterKeyDown = event => {
+    if (event.key === 'Escape') onQueryChange('');
+    // Not the Enter that confirms text in an input method (Safari reports it only as key code 229), nor a held key.
+    const typing = event.nativeEvent.isComposing || event.keyCode === 229;
+    if (event.key === 'Enter' && match && !typing && !event.repeat) window.open(match.url, '_blank', 'noopener');
+  };
+
+  // Leaving the window also blurs the filter, but it stays the active element and has focus again on return.
+  const handleFilterBlur = event => {
+    if (document.activeElement !== event.currentTarget) onFilterFocusChange(false);
+  };
 
   return (
     <header className="app-bar">
@@ -35,10 +50,13 @@ export default function Header({ query, onQueryChange, sources, counts, linkCoun
             placeholder="Filter containers, links, hosts…"
             value={query}
             onChange={event => onQueryChange(event.target.value)}
-            onKeyDown={event => { if (event.key === 'Escape') onQueryChange(''); }}
+            onKeyDown={handleFilterKeyDown}
+            onFocus={() => onFilterFocusChange(true)}
+            onBlur={handleFilterBlur}
           />
           <kbd>/</kbd>
         </label>
+        <span className="visually-hidden" aria-live="polite">{match && matchHint(match)}</span>
         <div className="app-bar-end">
           <HostPills sources={sources} counts={counts} linkCount={linkCount} selected={hostFilter} onSelect={onHostFilterChange} />
           <button type="button" className="icon-btn" aria-label="Settings" onClick={onOpenSettings}>

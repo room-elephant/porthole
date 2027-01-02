@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, within, fireEvent, waitFor } from '@testing-library/react';
+import { act, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import App from '../App';
 import { renderWithQuery, createMockContainer } from './testUtils';
 import { useDashboard } from '../hooks/useDashboard';
@@ -362,3 +362,87 @@ describe('App link settings', () => {
   });
 });
 
+
+describe('Enter in the filter', () => {
+  const openMatch = () => document.querySelector('.tile--match');
+  const hint = () => document.querySelector('.filter + [aria-live="polite"]');
+  const type = text => {
+    fireEvent.focus(filter());
+    fireEvent.change(filter(), { target: { value: text } });
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setLinks([{ id: 'link:1', name: 'Router', url: 'http://router/', stack: null, iconUrl: null }]);
+    query({ sources: [walker], containers: [
+      createMockContainer({ id: 'a', name: 'a', sourceId: 'walker', displayName: 'Alloy', image: 'grafana/alloy' }),
+      createMockContainer({ id: 'g', name: 'g', sourceId: 'walker', displayName: 'Grafana', endpoints: [{ id: 'x', source: 'traefik', url: 'https://grafana.lan/', selected: true }] }),
+    ] });
+    renderWithQuery(<App />);
+  });
+
+  it('highlights, announces and opens the best match', () => {
+    type('graf');
+    expect(openMatch()).toHaveTextContent('Grafana');
+    expect(openMatch().querySelector('kbd')).toHaveTextContent('Enter');
+    expect(hint()).toHaveTextContent('Press Enter to open Grafana on Walker');
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    fireEvent.keyDown(filter(), { key: 'Enter' });
+    expect(window.open).toHaveBeenCalledExactlyOnceWith('https://grafana.lan/', '_blank', 'noopener');
+  });
+
+  it('opens links too', () => {
+    type('rout');
+    expect(openMatch()).toHaveTextContent('Router');
+    expect(hint()).toHaveTextContent(/^Press Enter to open Router$/);
+    fireEvent.keyDown(filter(), { key: 'Enter' });
+    expect(window.open).toHaveBeenCalledWith('http://router/', '_blank', 'noopener');
+  });
+
+  it('moves the highlight with the text and removes it when the filter loses focus', () => {
+    type('graf');
+    type('allo');
+    expect(document.querySelectorAll('.tile--match')).toHaveLength(1);
+    expect(openMatch()).toHaveTextContent('Alloy');
+    fireEvent.blur(filter());
+    expect(openMatch()).toBeNull();
+    expect(hint()).toBeEmptyDOMElement();
+  });
+
+  it('scrolls for typing and focusing the filter, but not for returning to the window', () => {
+    filter().focus();
+    fireEvent.change(filter(), { target: { value: 'graf' } });
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    // Leaving the window blurs the filter, which stays the active element.
+    fireEvent.blur(filter());
+    expect(openMatch()).toHaveTextContent('Grafana');
+    fireEvent.focus(filter());
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    act(() => filter().blur());
+    expect(openMatch()).toBeNull();
+    act(() => filter().focus());
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not scroll when a refresh changes the best match', () => {
+    type('graf');
+    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    query({ sources: [walker], containers: [createMockContainer({ id: 'n', name: 'n', sourceId: 'walker', displayName: 'Graf new' })] });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(openMatch()).toHaveTextContent('Graf new');
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it.each(['', 'nothing like this'])('does nothing for %j', text => {
+    type(text);
+    fireEvent.keyDown(filter(), { key: 'Enter' });
+    expect(openMatch()).toBeNull();
+    expect(window.open).not.toHaveBeenCalled();
+  });
+
+  it.each([{ isComposing: true }, { keyCode: 229 }, { repeat: true }])('ignores Enter with %j', init => {
+    type('graf');
+    fireEvent.keyDown(filter(), { key: 'Enter', ...init });
+    expect(window.open).not.toHaveBeenCalled();
+  });
+});

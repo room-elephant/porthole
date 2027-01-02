@@ -7,7 +7,7 @@ import { getHealthStatus, updateShown } from '../utils/status';
 const arraysEqual = (a, b) =>
     a.length === b.length && a.every((v, i) => v.id === b[i].id && v.source === b[i].source && v.url === b[i].url && v.selected === b[i].selected);
 
-function ContainerTile({ container, sourceOnline = true, hostTag = null, onOpenSettings }) {
+function ContainerTile({ container, sourceOnline = true, hostTag = null, isMatch = false, onOpenSettings }) {
     const { selectedEndpoint, status, showUpdate } = useContainerCard(container, { sourceOnline });
     const openSettings = () => onOpenSettings(container.entryId);
     const isLink = status.openable && Boolean(selectedEndpoint);
@@ -31,11 +31,12 @@ function ContainerTile({ container, sourceOnline = true, hostTag = null, onOpenS
                     <span className="tile-image" title={container.image}>{`\u200E${container.image}\u200E`}</span>
                 </span>
             </span>
+            {isMatch && <kbd className="tile-enter" aria-hidden="true">Enter</kbd>}
         </>
     );
 
     return (
-        <div className={`tile tile--${status.kind}${status.openable ? '' : ' tile--dashed'}`}>
+        <div className={`tile tile--${status.kind}${status.openable ? '' : ' tile--dashed'}${isMatch ? ' tile--match' : ''}`}>
             {isLink ? (
                 <a className="tile-main" href={selectedEndpoint.url} target="_blank" rel="noopener">
                     {content}
@@ -65,6 +66,7 @@ export default memo(ContainerTile, (prevProps, nextProps) => {
         prev.sourceId === next.sourceId &&
         prevProps.sourceOnline === nextProps.sourceOnline &&
         prevProps.hostTag === nextProps.hostTag &&
+        prevProps.isMatch === nextProps.isMatch &&
         prev.name === next.name &&
         prev.displayName === next.displayName &&
         prev.state === next.state &&

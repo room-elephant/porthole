@@ -22,6 +22,9 @@ Object.defineProperty(window, 'location', {
 
 window.open = vi.fn();
 
+// jsdom doesn't lay out the page, so it has no scrolling.
+Element.prototype.scrollIntoView = vi.fn();
+
 const localStorageMock = (() => {
   let store = {};
   return {

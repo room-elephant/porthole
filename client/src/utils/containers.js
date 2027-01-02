@@ -1,5 +1,7 @@
 import {EXTERNAL,GROUP_BY} from '../constants';
-import {matchesFilter,matchesLinkFilter} from './filter';
+import {matchesFilter,matchesLinkFilter,nameRank} from './filter';
+import {isHeadless} from './endpoints';
+import {containerStatus} from './status';
 import {sortLinks} from './links';
 import {byDisplayName,isStopped} from './dashboard';
 import {compareNamesExactly} from './names';
@@ -89,6 +91,24 @@ export const buildSections = ({ sources, containers, links = [], groupBy: mode, 
   })
   .filter(section => !filtering || section.containers.length > 0);
  return visibleLinks.length > 0 ? [...hosts, externalSection(visibleLinks, mode)] : hosts;
+};
+
+/** What a group's tiles open, in the order `SourceSection` shows them: containers, then links. Chips open nothing. */
+const openableTiles = (group, sourcesById) => [
+ ...group.containers.filter(container => !isHeadless(container)).flatMap(container => {
+  const source = sourcesById[container.sourceId];
+  const { openable } = containerStatus(container, { sourceOnline: source?.status === 'UP', showUpdate: false });
+  const endpoint = container.endpoints.find(({ selected }) => selected);
+  return openable && endpoint ? [{ id: container.entryId, name: container.displayName, host: source.name, url: endpoint.url }] : [];
+ }),
+ ...group.links.map(link => ({ id: link.id, name: link.name, host: null, url: link.url })),
+];
+
+/** The tile that Enter opens: the one whose name matches best, the first on the page among equals, or null. */
+export const bestMatch = ({ sections, sourcesById, query }) => {
+ if (query.trim() === '') return null;
+ const tiles = sections.flatMap(section => section.groups).flatMap(group => openableTiles(group, sourcesById));
+ return tiles.toSorted((a, b) => nameRank(a.name, query) - nameRank(b.name, query))[0] ?? null;
 };
 
 /** Hidden containers a search would have found on the hosts it covers. */

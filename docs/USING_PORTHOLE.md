@@ -116,6 +116,8 @@ Hiding tidies the dashboard; it isn't access control. The API still returns hidd
 
 Press `/` to jump to the search field and `Esc` to clear it. It searches names, images, hosts and URLs.
 
+Press `Enter` to open the highlighted tile in a new tab. It is the one whose name starts with your text, or else contains it, or else the first tile found by its image, host or URL. Tiles that don't open a page, such as stopped containers, are never highlighted.
+
 ### Changing Settings Through the API
 
 `PATCH /api/entries/{id}` changes a container's `name`, `icon`, `endpoint`, `hidden` or `updateBadge` (`all`, `minor` or `none`), and `null` restores the default. The ID is `container:<sourceId>:<containerName>`:

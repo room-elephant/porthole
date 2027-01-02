@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matchesFilter, matchesLinkFilter } from '../../utils/filter';
+import { matchesFilter, matchesLinkFilter, nameRank } from '../../utils/filter';
 import { createMockContainer } from '../testUtils';
 
 const ct = createMockContainer({
@@ -35,4 +35,9 @@ describe('matchesLinkFilter', () => {
   it('rejects anything else', () => {
     expect(matchesLinkFilter(link, 'nas')).toBe(false);
   });
+});
+
+describe('nameRank', () => {
+  it.each([['Grafana', ' GRAF ', 0], ['My Grafana', 'graf', 1], ['Loki', 'graf', 2]])('ranks %s for %j as %i', (name, query, rank) =>
+    expect(nameRank(name, query)).toBe(rank));
 });

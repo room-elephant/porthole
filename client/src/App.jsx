@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import Header from './components/Header';
 import NoResults from './components/NoResults';
 import SkeletonTile from './components/SkeletonTile';
@@ -11,7 +11,7 @@ import { useLocalStorage } from './hooks/useLocalStorage';
 import { useSettingsFocus } from './hooks/useSettingsFocus';
 import { useTheme } from './hooks/useTheme';
 import { EXTERNAL, STORAGE_KEYS, GROUP_BY } from './constants';
-import { buildSections, hiddenMatches } from './utils/containers';
+import { bestMatch, buildSections, hiddenMatches } from './utils/containers';
 import { stackOptions } from './utils/links';
 import { isShown, notShownReason } from './utils/dashboard';
 
@@ -69,6 +69,7 @@ function Inventory({ isLoading, failed, query, sections, sectionList, sources, h
 function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [query, setQuery] = useState('');
+  const [filterFocused, setFilterFocused] = useState(false);
   const [selectedHost, setSelectedHost] = useState('all');
   // The dialogs live here, not in the tiles, because saving can move or remove the tile.
   const [editingLink, setEditingLink] = useState(null);
@@ -107,6 +108,13 @@ function App() {
     [data.sources, containers, links, groupBy, hostFilter, query]);
   const stacks = useMemo(() => stackOptions(data.containers, links), [data.containers, links]);
   const sourcesById = useMemo(() => Object.fromEntries(data.sources.map(source => [source.id, source])), [data.sources]);
+  const match = useMemo(
+    () => (filterFocused ? bestMatch({ sections, sourcesById, query }) : null), [filterFocused, sections, sourcesById, query]);
+  const matchId = match?.id ?? null;
+  // Only for what the user does: a refresh that changes the match mustn't move the page.
+  useEffect(() => {
+    document.querySelector('.tile--match')?.scrollIntoView({ block: 'nearest' });
+  }, [filterFocused, query]);
 
   const linkBeingEdited = links.find(link => link.id === editingLink?.id);
   const openLinkSettings = useCallback(id => setEditingLink({ id, alert: null }), []);
@@ -127,6 +135,7 @@ function App() {
       showAll={showAll}
       showStopped={showStopped}
       hiddenCount={hiddenCounts[section.id]}
+      matchId={matchId}
       onOpenLinkSettings={openLinkSettings}
       onOpenContainerSettings={openContainerSettings}
     />
@@ -137,6 +146,8 @@ function App() {
       <Header
         query={query}
         onQueryChange={setQuery}
+        match={match}
+        onFilterFocusChange={setFilterFocused}
         sources={initialError ? [] : data.sources}
         counts={counts}
         linkCount={links.length}

@@ -12,6 +12,7 @@ const renderHeader = (props = {}) => render(
     <Header
       query=""
       onQueryChange={vi.fn()}
+      onFilterFocusChange={vi.fn()}
       sources={[walker, mike]}
       counts={{ walker: 3, mike: 0 }}
       hostFilter="all"
