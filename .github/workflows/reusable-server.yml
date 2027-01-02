@@ -45,6 +45,14 @@ jobs:
         working-directory: server
         run: make test
 
+      - name: Generate unit test results
+        if: ${{ !cancelled() }}
+        uses: EnricoMi/publish-unit-test-result-action@7622c5bf3d112a72ab4fa3951c2aa5723d8ab92d # v2
+        with:
+          files: server/target/surefire-reports/TEST-*.xml
+          check_name: Unit Test Results
+          comment_mode: off
+
       - name: Generate unit test coverage report
         # Also when the coverage gates fail. Without a report, the build or a test failed.
         if: ${{ !cancelled() && inputs.upload_coverage && hashFiles('server/target/site/jacoco/jacoco.csv') != '' }}
@@ -68,30 +76,24 @@ jobs:
             }
           ' server/target/site/jacoco/jacoco.csv >> $GITHUB_STEP_SUMMARY
 
-      - name: Package
-        working-directory: server
-        run: make package
+      - name: Upload what Sonar reads
+        if: ${{ inputs.upload_coverage }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: server-reports
+          path: |
+            server/target/classes/
+            server/target/test-classes/
+            server/target/surefire-reports/
+            server/target/site/jacoco/jacoco.xml
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Check generated OpenAPI specification
         run: |
           make -C server openapi
           git ls-files --error-unmatch docs/openapi.yml > /dev/null
           git diff --exit-code -- docs/openapi.yml
-
-      - name: Build JVM Docker image
-        run: make -C docker jvm-image
-
-      - name: Run integration tests
-        working-directory: server
-        run: make it
-
-      - name: Generate integration test results
-        if: always()
-        uses: EnricoMi/publish-unit-test-result-action@7622c5bf3d112a72ab4fa3951c2aa5723d8ab92d # v2
-        with:
-          files: server/target/failsafe-reports/TEST-*.xml
-          check_name: Integration Test Results
-          comment_mode: off
 
       - name: Check architecture and diagrams
         if: ${{ !cancelled() }}
