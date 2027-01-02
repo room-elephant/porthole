@@ -42,10 +42,11 @@ jobs:
           echo "$changed"
 
           touched() {
-            if grep -qE "^($2)" <<< "$changed"; then
-              echo "$1=true" | tee -a "$GITHUB_OUTPUT"
+            local job=$1 paths=$2
+            if grep -qE "^($paths)" <<< "$changed"; then
+              echo "$job=true" | tee -a "$GITHUB_OUTPUT"
             else
-              echo "$1=false" | tee -a "$GITHUB_OUTPUT"
+              echo "$job=false" | tee -a "$GITHUB_OUTPUT"
             fi
           }
           # The server, and what its JVM image is built from
