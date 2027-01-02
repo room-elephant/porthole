@@ -3,7 +3,7 @@ import ContainerTile from './ContainerTile';
 import ContainerChip from './ContainerChip';
 import LinkTile from './LinkTile';
 import { isHeadless } from '../utils/endpoints';
-import { plural } from '../utils/containers';
+import { groupTiles, plural } from '../utils/containers';
 import { ASSETS, EXTERNAL } from '../constants';
 
 
@@ -55,22 +55,20 @@ export function OfflineBanner({ source }) {
   );
 }
 
-const stackCount = section => section.groups.filter(group => group.key !== null).length;
-
 function HostMeta({ section }) {
   const status = section.source.status;
   if (status === 'UP') {
-    const stacks = stackCount(section);
+    const { stacks } = section.counts;
     return (
       <span className="section-meta">
-        {plural(section.containers.length, 'container')}
+        {plural(section.counts.containers, 'container')}
         {stacks > 0 && ` · ${plural(stacks, 'stack')}`}
         {' · Connected'}
       </span>
     );
   }
   if (status === 'DOWN' || status === 'ERROR') {
-    const alone = section.containers.length === 0;
+    const alone = section.counts.containers === 0;
     return (
       // Announced and explained here only when there is no banner to do it.
       <span className="section-meta meta-offline" role={alone ? 'alert' : undefined} title={(alone && section.source.error) || undefined}>
@@ -83,32 +81,36 @@ function HostMeta({ section }) {
 }
 
 function ExternalMeta({ section }) {
-  const stacks = stackCount(section);
+  const { stacks } = section.counts;
   return (
     <span className="section-meta">
-      {plural(section.links.length, 'link')}
+      {plural(section.counts.links, 'link')}
       {stacks > 0 && ` · ${plural(stacks, 'stack')}`}
     </span>
   );
 }
 
 function StackMeta({ section }) {
-  const count = section.links.length > 0
-    ? plural(section.containers.length + section.links.length, 'item')
-    : plural(section.containers.length, 'container');
+  const { containers, links } = section.counts;
+  const count = links > 0 ? plural(containers + links, 'item') : plural(containers, 'container');
   return <span className="section-meta">{`${count} · ${section.hostNames.join(', ')}`}</span>;
+}
+
+/** No hosts: its tiles name them. */
+function FavoritesMeta({ section }) {
+  return <span className="section-meta">{plural(section.counts.containers + section.counts.links, 'item')}</span>;
 }
 
 const keyOf = container => container.entryId;
 
 function Group({ group, section, sourcesById, matchId, onOpenLinkSettings, onOpenContainerSettings }) {
-  const withUi = group.containers.filter(container => !isHeadless(container));
+  const tiles = groupTiles(group);
   const headless = group.containers.filter(isHeadless);
   if (group.containers.length === 0 && group.links.length === 0) return null;
 
-  // The subtitle already names the host of a section that has only one.
-  const showHost = section.kind === 'stack' && section.hostNames.length > 1;
-  const showCount = stackCount(section) > 1;
+  // With only one host, the subtitle or the page already names it.
+  const showHost = (section.kind === 'stack' || section.kind === 'favorites') && section.hostNames.length > 1;
+  const showCount = section.counts.stacks > 1;
 
   const common = container => ({
     container,
@@ -122,21 +124,20 @@ function Group({ group, section, sourcesById, matchId, onOpenLinkSettings, onOpe
       {group.label && (
         <div className="stack-label">
           <span>{group.label}</span>
-          {showCount && <span className="stack-count">{group.containers.length + group.links.length}</span>}
+          {showCount && <span className="stack-count">{group.count}</span>}
         </div>
       )}
-      {withUi.length + group.links.length > 0 && (
+      {tiles.length > 0 && (
         <div className="tile-grid">
-          {withUi.map(container => (
-            <span key={keyOf(container)} className="card-slot" data-container-key={keyOf(container)}>
-              <ContainerTile {...common(container)} isMatch={container.entryId === matchId} />
+          {tiles.map(({ id, container, link }) => (container ? (
+            <span key={id} className="card-slot" data-container-key={id}>
+              <ContainerTile {...common(container)} isMatch={id === matchId} />
             </span>
-          ))}
-          {group.links.map(link => (
-            <span key={link.id} className="card-slot">
-              <LinkTile link={link} hostTag={showHost ? EXTERNAL.NAME : null} isMatch={link.id === matchId} onOpenSettings={onOpenLinkSettings} />
+          ) : (
+            <span key={id} className="card-slot">
+              <LinkTile link={link} hostTag={showHost ? EXTERNAL.NAME : null} isMatch={id === matchId} onOpenSettings={onOpenLinkSettings} />
             </span>
-          ))}
+          )))}
         </div>
       )}
       {headless.length > 0 && (
@@ -159,8 +160,8 @@ export default function SourceSection({ section, sourcesById, showAll, showStopp
   const source = section.source;
   const offline = isHost && (source.status === 'DOWN' || source.status === 'ERROR');
   // With nothing else to show, the subtitle says it all.
-  const showBanner = offline && section.containers.length > 0;
-  const showEmpty = isHost && source.status === 'UP' && section.containers.length === 0;
+  const showBanner = offline && section.counts.containers > 0;
+  const showEmpty = isHost && source.status === 'UP' && section.counts.containers === 0;
 
   return (
     <section className="source-section" aria-labelledby={headingId}>
@@ -169,6 +170,7 @@ export default function SourceSection({ section, sourcesById, showAll, showStopp
         {isHost && <HostMeta section={section} />}
         {section.kind === 'external' && <ExternalMeta section={section} />}
         {section.kind === 'stack' && <StackMeta section={section} />}
+        {section.kind === 'favorites' && <FavoritesMeta section={section} />}
       </header>
       {showBanner && <OfflineBanner source={source} />}
       {showEmpty ? (

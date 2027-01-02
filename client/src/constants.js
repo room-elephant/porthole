@@ -19,6 +19,8 @@ export const API = {
 
 export const EXTERNAL = { ID: '_external', NAME: 'External' };
 
+export const FAVORITES = { ID: '_favorites', NAME: 'Favorites' };
+
 // Keep @main: without a version, jsDelivr sometimes answers 403 for icons that exist.
 const DASHBOARD_ICONS = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main';
 

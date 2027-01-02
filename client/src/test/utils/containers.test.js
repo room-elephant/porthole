@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {groupByProject,groupBySource,buildSections,hiddenMatches,bestMatch} from '../../utils/containers';
+import {groupByProject,groupBySource,buildSections,groupTiles,hiddenMatches,bestMatch} from '../../utils/containers';
 import {createMockContainer} from '../testUtils';
 describe('container grouping', () => {
  it('preserves order and keeps project names and standalone containers distinct', () => {
@@ -133,6 +133,90 @@ describe('buildSections with links', () => {
   expect(buildSections({sources:[],containers:[],links,groupBy:'stack'}).flatMap(x=>x.links)).toHaveLength(3);
  });
 });
+
+describe('favorites', () => {
+ const walker = { id: 'walker', name: 'Walker', status: 'UP' }, mike = { id: 'mike', name: 'Mike', status: 'UP' };
+ const app = (name, overrides = {}) => createMockContainer({ name, displayName: name, sourceId: 'walker', ...overrides });
+ const link = (name, overrides = {}) => ({ id: `link:${name}`, name, url: `http://${name}/`, stack: null, favorite: false, ...overrides });
+ const favorite = { favorite: true };
+ const build = (options = {}) => buildSections({ sources: [walker, mike], containers: [], links: [], groupBy: 'host-stack', ...options });
+ const section = (sections, id) => sections.find(candidate => candidate.id === id);
+ const tileNames = group => groupTiles(group).map(tile => tile.container?.displayName ?? tile.link.name);
+ const modes = ['host-stack', 'host', 'stack'];
+
+ it.each(modes)('come first and are nowhere else, grouped by %s', (groupBy) => {
+  const star = app('star', { ...favorite, project: 'media' }), router = link('router', { ...favorite, stack: 'media' });
+  const sections = build({ groupBy, containers: [app('other', { project: 'media' }), star], links: [link('nas', { stack: 'media' }), router] });
+  expect(sections[0]).toMatchObject({ id: '_favorites', kind: 'favorites', title: 'Favorites', source: null, containers: [star], links: [router] });
+  const others = sections.slice(1);
+  expect(others.flatMap(s => [...s.containers, ...s.links]).map(item => item.favorite)).toEqual([false, false]);
+  expect(others.flatMap(s => s.groups).flatMap(g => [...g.containers, ...g.links]).map(item => item.favorite)).toEqual([false, false]);
+ });
+
+ it.each(modes)('have no section when there are none, grouped by %s', (groupBy) => {
+  expect(section(build({ groupBy, containers: [app('a')], links: [link('b')] }), '_favorites')).toBeUndefined();
+ });
+
+ it('mix containers and links by name, with stopped ones last', () => {
+  const [favorites] = build({
+   containers: [app('zeta', favorite), app('beta', { ...favorite, state: 'exited' }), app('mid', favorite), app('chip', { ...favorite, hasWebUi: false })],
+   links: [link('Alpha', favorite)],
+  });
+  expect(tileNames(favorites.groups[0])).toEqual(['Alpha', 'mid', 'zeta', 'beta']);
+ });
+
+ it('leave links after containers in other groups', () => {
+  const [stack] = build({ groupBy: 'stack', containers: [app('web', { project: 's' })], links: [link('api', { stack: 's' })] });
+  expect(tileNames(stack.groups[0])).toEqual(['web', 'api']);
+ });
+
+ it('still count in their host and stack', () => {
+  const host = section(build({ containers: [app('a', { ...favorite, project: 'media' }), app('b', { project: 'media' })] }), 'walker');
+  expect(host.counts).toEqual({ containers: 2, links: 0, stacks: 1 });
+  expect(host.groups.map(group => group.count)).toEqual([2]);
+  expect(host.containers.map(container => container.name)).toEqual(['b']);
+ });
+
+ it('leave out a stack that holds nothing else, which its host still counts', () => {
+  const containers = [app('a', { ...favorite, project: 'media' }), app('b')];
+  expect(build({ groupBy: 'stack', containers }).map(s => s.title)).toEqual(['Favorites', 'Standalone']);
+  expect(section(build({ containers }), 'walker').counts.stacks).toBe(1);
+ });
+
+ it('leave out External when it holds nothing else', () => {
+  expect(section(build({ links: [link('a', favorite)] }), '_external')).toBeUndefined();
+  expect(section(build({ links: [link('a', favorite), link('b')] }), '_external').counts.links).toBe(2);
+ });
+
+ it('keep the section of a host that holds nothing else, except in a search', () => {
+  const containers = [app('a', favorite)];
+  expect(section(build({ containers }), 'walker')).toMatchObject({ containers: [], counts: { containers: 1 } });
+  expect(build({ containers, query: 'a' }).map(s => s.id)).toEqual(['_favorites']);
+ });
+
+ it('follow the host filter', () => {
+  const options = { containers: [app('a', favorite), app('b', { ...favorite, sourceId: 'mike' })], links: [link('c', favorite)] };
+  const names = hostFilter => tileNames(build({ ...options, hostFilter })[0].groups[0]);
+  expect(names('all')).toEqual(['a', 'b', 'c']);
+  expect(names('walker')).toEqual(['a']);
+  expect(names('_external')).toEqual(['c']);
+ });
+
+ it('name every host they could come from', () => {
+  const containers = [app('a', favorite)];
+  expect(build({ containers })[0].hostNames).toEqual(['Walker', 'Mike']);
+  expect(build({ containers, links: [link('b')] })[0].hostNames).toEqual(['Walker', 'Mike', 'External']);
+  expect(build({ containers, links: [link('b')], hostFilter: 'walker' })[0].hostNames).toEqual(['Walker']);
+  expect(build({ containers, sources: [walker] })[0].hostNames).toEqual(['Walker']);
+ });
+
+ it('are what Enter opens among equal names, in the order on the page', () => {
+  const best = (containers, links = []) => bestMatch({ sections: build({ containers, links, query: 'web' }), sourcesById: { walker, mike }, query: 'web' }).name;
+  expect(best([app('web a'), app('web b', favorite)])).toBe('web b');
+  expect(best([app('web c', favorite)], [link('web b', favorite)])).toBe('web b');
+ });
+});
+
 describe('hidden matches', () => {
  const sources=[{id:'walker',name:'Walker'},{id:'mike',name:'Mike'}];
  const make=(displayName,sourceId,hidden=true)=>({entryId:`container:${sourceId}:${displayName}`,displayName,name:displayName,image:'img',sourceId,endpoints:[],hidden});
