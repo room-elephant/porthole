@@ -26,6 +26,7 @@ export const toContainerView = (entry) => ({
   status: entry.container.status,
   version: entry.container.version,
   hidden: entry.hidden,
+  favorite: entry.favorite,
   updateBadge: entry.container.updateBadge,
 });
 
@@ -37,6 +38,7 @@ export const toLinkView = (entry) => ({
   stack: entry.stack,
   iconUrl: entry.icon.url,
   iconChoice: entry.icon.choice,
+  favorite: entry.favorite,
 });
 
 const NO_CHECKS = { running: false, lastCompletedAt: null };

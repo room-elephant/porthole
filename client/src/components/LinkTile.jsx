@@ -6,7 +6,7 @@ export default function LinkTile({ link, hostTag = null, isMatch = false, onOpen
   return (
     <div className={`tile${isMatch ? ' tile--match' : ''}`}>
       <a className="tile-main" href={link.url} target="_blank" rel="noopener">
-        <LinkIcon iconUrl={link.iconUrl} />
+        <LinkIcon iconUrl={link.iconUrl} favorite={link.favorite} />
         <span className="tile-text">
           <span className="tile-name-row">
             <span className="tile-name" title={link.name}>{link.name}</span>

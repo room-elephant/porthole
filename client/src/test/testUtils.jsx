@@ -64,6 +64,7 @@ export const createMockContainer = (overrides = {}) => withEntryId({
   iconUrl: 'https://example.com/icon.png',
   self: false,
   hidden: false,
+  favorite: false,
   updateBadge: 'all',
   ...overrides,
 });
@@ -85,6 +86,7 @@ export const toEntry = (view) => {
     endpoints: container.endpoints,
     hasWebUi: container.hasWebUi,
     hidden: Boolean(container.hidden),
+    favorite: Boolean(container.favorite),
     container: {
       sourceId: container.sourceId,
       name: container.name,
@@ -109,6 +111,7 @@ export const toLinkEntry = link => ({
   endpoints: [{ id: 'custom', source: 'custom', url: link.url, selected: true }],
   hasWebUi: true,
   hidden: false,
+  favorite: Boolean(link.favorite),
   container: null,
 });
 

@@ -31,6 +31,13 @@ describe('LinkTile', () => {
     expect(container.querySelector('.status-dot')).toBeNull();
   });
 
+  it('stars only a favorite', () => {
+    const { rerender } = renderTile();
+    expect(screen.queryByTitle('Favorite')).not.toBeInTheDocument();
+    rerender(<LinkTile link={{ ...link, favorite: true }} onOpenSettings={vi.fn()} />);
+    expect(screen.getByTitle('Favorite')).toBeInTheDocument();
+  });
+
   it('shows the chosen icon', () => {
     const { container } = renderTile();
     expect(container.querySelector('img')).toHaveAttribute('src', 'https://cdn/router.webp');

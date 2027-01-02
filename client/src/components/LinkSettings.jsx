@@ -189,7 +189,7 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
           title="Change icon"
           onClick={() => { notice.clear(); setChoosingIcon(true); }}
         >
-          <LinkIcon iconUrl={link.iconUrl} size={48} />
+          <LinkIcon iconUrl={link.iconUrl} size={48} favorite={link.favorite} />
           <span className="icon-edit-pencil" aria-hidden="true"><Pencil size={9} strokeWidth={2.6} /></span>
         </button>
       )}

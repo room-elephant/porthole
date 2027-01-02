@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import ContainerIcon from '../../components/ContainerIcon';
 
 const container = { name: 'sonarr', iconUrl: 'https://example.test/sonarr.webp' };
@@ -22,5 +22,12 @@ describe('ContainerIcon', () => {
     expect(icon.style.getPropertyValue('--icon-size')).toBe('32px');
     expect(icon.style.width).toBe('');
     expect(icon.style.height).toBe('');
+  });
+
+  it('stars only a favorite', () => {
+    const { rerender } = render(<ContainerIcon container={{ ...container, favorite: false }} status={status} />);
+    expect(screen.queryByTitle('Favorite')).not.toBeInTheDocument();
+    rerender(<ContainerIcon container={{ ...container, favorite: true }} status={status} />);
+    expect(screen.getByTitle('Favorite')).toBeInTheDocument();
   });
 });

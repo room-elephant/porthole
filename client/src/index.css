@@ -20,6 +20,7 @@
   --bad: light-dark(#dc2626, #f87171);
   --off: light-dark(#94a3b8, #64748b);
   --update: light-dark(#7c3aed, #8b5cf6);
+  --favorite: light-dark(#b45309, #d97706);
   --update-text: light-dark(#6d28d9, #c4b5fd);
   --update-bg: light-dark(rgba(124, 58, 237, 0.08), rgba(139, 92, 246, 0.14));
   --update-border: light-dark(#c9b5f5, #4c3a80);
@@ -520,6 +521,7 @@ input:checked + .toggle-slider::before {
 }
 
 .tile:hover .status-dot { border-color: var(--hover); }
+.tile--unhealthy .favorite-badge,
 .tile--unhealthy .status-dot,
 .tile--unhealthy .update-badge { border-color: var(--bad-bg); }
 .tile--dashed .status-dot { border-color: var(--bg); }
@@ -587,7 +589,25 @@ input:checked + .toggle-slider::before {
   justify-content: center;
 }
 
-.tile:hover .update-badge { border-color: var(--hover); }
+/* Mirrors the update badge in the opposite corner. */
+.favorite-badge {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--favorite);
+  border: 2px solid var(--surface);
+  color: var(--on-solid);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tile:hover .update-badge,
+.tile:hover .favorite-badge { border-color: var(--hover); }
 
 @keyframes spin {
     from { transform: rotate(0deg); }
@@ -1844,6 +1864,15 @@ input:checked + .toggle-slider::before {
   align-items: center;
   justify-content: center;
 }
+
+/* Slightly larger than in a badge, because nothing surrounds it. */
+.chip-favorite {
+  flex: none;
+  display: inline-flex;
+  color: var(--favorite);
+}
+
+.chip-favorite svg { width: 12px; height: 12px; }
 
 .chip-suffix { color: var(--text-muted); }
 .chip .label-starting,

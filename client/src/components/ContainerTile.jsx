@@ -73,6 +73,7 @@ export default memo(ContainerTile, (prevProps, nextProps) => {
         getHealthStatus(prev.status) === getHealthStatus(next.status) &&
         prev.image === next.image &&
         prev.iconUrl === next.iconUrl &&
+        prev.favorite === next.favorite &&
         prev.hasEndpoints === next.hasEndpoints &&
         prev.hasWebUi === next.hasWebUi &&
         updateShown(prev) === updateShown(next) &&
