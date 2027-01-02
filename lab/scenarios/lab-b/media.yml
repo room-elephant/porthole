@@ -1,0 +1,18 @@
+# The other half of the media stack on lab-a.
+name: media
+
+services:
+  # Same name as on lab-a, but up to date. The first health check is an hour away, so it stays in "Starting".
+  jellyfin:
+    image: jellyfin/jellyfin:12.4
+    container_name: jellyfin
+    ports: ["18110:80"]
+    healthcheck:
+      test: ["CMD", "true"]
+      interval: 1h
+
+  # The launcher pauses this one. It has an uploaded icon, and an update that is set to show no badge.
+  plex:
+    image: linuxserver/plex:1.42.2
+    container_name: plex
+    ports: ["18111:80"]

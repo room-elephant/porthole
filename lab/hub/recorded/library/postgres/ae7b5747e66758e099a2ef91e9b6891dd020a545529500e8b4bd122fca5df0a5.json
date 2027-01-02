@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "digest": "sha256:a80c7517b761731face7e57a0c6aad658d0f5f112ef1a6849090a8b8fcbe86cb",
+    "size": 8766
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:66a3d608f3fa52124f8463e9467f170c784abd549e8216aa45c6960b00b4b79b",
+      "size": 3626260
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:302686587aa51cb4d61d6dcc088fafd440d2b6084796b0763df5f87fc376b19d",
+      "size": 985
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:61541aff56dbe26f435f258631f58c8c2ffbd87fd38b2dd80d69aac765ae9be6",
+      "size": 1120287
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:6cb831fdf45d39937fcc3a75bf16ccc375e921a7bb2bc0f990349ee8dcd8ccd8",
+      "size": 116
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:a44f1e683aeadca2586d6708cd80586495f9f3017b9480c928105074308f5dc6",
+      "size": 93403857
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:adda13dea2b0976337290496397353e0abb7c9bb240ab66eed45e56b87a62d05",
+      "size": 9882
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:50f9eadba042b3c30cb545ca2d08a2a8237599a9761151353c15fb69c33c910e",
+      "size": 128
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:99d197d9cb7f0217bd144b53ecf4a367fcca77d2cc34c8fe3bf5ba96c39d2223",
+      "size": 169
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:6bb06feaf30b903acb348e852b6e5367bbae02e05b8777250c625f8e05b3a23e",
+      "size": 5414
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:327dd3547e0114a56da2bbfef39ddbe6775f54d1a3b6cd380200dedf28cc8545",
+      "size": 184
+    }
+  ],
+  "annotations": {
+    "com.docker.official-images.bashbrew.arch": "amd64",
+    "org.opencontainers.image.base.digest": "sha256:a180ec8e5c7247c920c91508fa4ce86088946cc9e65f4aeb39091038bba88b0b",
+    "org.opencontainers.image.base.name": "alpine:3.20",
+    "org.opencontainers.image.created": "2025-02-04T00:55:44Z",
+    "org.opencontainers.image.revision": "042d8d043fed77e0e09b6fcda0991bca9e8664e3",
+    "org.opencontainers.image.source": "https://github.com/docker-library/postgres.git#042d8d043fed77e0e09b6fcda0991bca9e8664e3:17/alpine3.20",
+    "org.opencontainers.image.url": "https://hub.docker.com/_/postgres",
+    "org.opencontainers.image.version": "17.2-alpine3.20"
+  }
+}

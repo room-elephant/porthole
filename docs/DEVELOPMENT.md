@@ -20,15 +20,19 @@ To run whichever branch you have checked out against a realistic setup:
 make lab
 ```
 
-When it prints `Ready`, open [http://localhost:5173](http://localhost:5173). Frontend edits appear instantly; restart `make lab` to pick up server changes. Press Ctrl-C to stop the app and remove the fake containers. Downloaded images stay cached, so later starts are quick. The first run also needs internet to download them.
+When it prints `Ready`, open [http://localhost:5173](http://localhost:5173). Frontend edits appear instantly; restart `make lab` to pick up server changes. Press Ctrl-C to stop the app and remove the fake containers. The first run needs internet and takes longer, because it downloads Docker and Node images.
+
+The lab shows every feature as soon as it opens, including the stopped containers and the ones without a web UI that Porthole leaves out by default. Every start resets names, icons, favorites and links to those in `lab/seed/`.
 
 While it runs, change a container's state from another terminal and watch the dashboard update within a second:
 
 ```bash
 lab/container.sh list                     # every lab container and its state
-lab/container.sh pause healthy            # pause, play, stop, start or restart
-lab/container.sh play healthy             # resumes a paused container or starts a stopped one
-lab/container.sh stop shared-name lab-b   # name the host when both have the container
+lab/container.sh pause sonarr             # pause, play, stop, start or restart
+lab/container.sh play sonarr              # resumes a paused container or starts a stopped one
+lab/container.sh stop jellyfin lab-b      # name the host when both have the container
+lab/container.sh offline lab-b            # a whole host; Porthole notices within about a minute
+lab/container.sh online lab-b
 ```
 
 To see what happens when a login in front of Porthole expires, open [http://localhost:5180](http://localhost:5180) instead. It is the same app behind a fake login that redirects like Authentik. Change the login from another terminal:
@@ -46,14 +50,29 @@ The lab never connects to your real Docker, so your own containers stay out of i
 
 | Path | Purpose |
 |------|---------|
-| `compose.yml` | The two fake Docker hosts, each its own Docker-in-Docker daemon. They run privileged and are only reachable from your machine. |
-| `scenarios/lab-a.yml` | Container states: healthy, unhealthy, health starting, restarting, paused, stopped, created. |
-| `scenarios/lab-b.yml` | Endpoints, names and versions: published ports, no ports, Traefik labels, colliding replicas, an outdated image. |
+| `compose.yml` | The two fake Docker hosts, each its own Docker-in-Docker daemon, and the fake Docker Hub. The hosts run privileged and are only reachable from your machine. |
+| `scenarios/` | The containers: a file for each stack of each host, and `standalone.sh` for those without one. Comments say what each container shows. |
+| `hub/` | The [fake Docker Hub](#the-fake-docker-hub). |
 | `application.yml` | Porthole's sources: `lab-a`, `lab-b`, and `lab-down`, which is unreachable and always shows as `DOWN`. |
+| `client.vite.config.mjs` | Shows every container by default. |
 | `login.vite.config.mjs` | The fake login: a second Vite server on port 5180 for Porthole, and the login page on 5181. |
-| `data/` | Saved settings, links and uploaded icons, tracked in git. The app writes here, so use `git restore` to undo changes you don't want to keep. |
+| `seed/` | The saved settings, links and uploaded icons that the lab starts with. The app works on a copy in `.data/`, which git ignores. |
 
-Containers without endpoints, such as `no-ports`, and stopped ones don't show until you turn them on in the dashboard's settings. Traefik isn't running, so Traefik URLs appear in the UI but may not open.
+Traefik isn't running, so Traefik URLs appear in the UI but don't open. Icons and release notes come from the internet.
+
+When you add a feature that users can see, add it to the lab too: in an existing container if one fits, to keep the lab small.
+
+### The Fake Docker Hub
+
+Updates would change with every release of the real images, so the lab repeats what Docker Hub and GHCR answered once: their tag lists, manifests and image configs, in `lab/hub/recorded/`. The containers run tiny web servers under the real images' names, with the real variables and labels. Only the digests of the installed images differ from the real ones, because a digest is a hash of the image.
+
+To change an image or its tag, edit it in `lab/scenarios/` and in `lab/hub/images.mjs`, then record again:
+
+```bash
+node lab/hub/record.mjs
+```
+
+This records every image again, so newer releases can change which updates the other containers show. Check them against the comments in `lab/scenarios/`. If Porthole asks for something that isn't recorded, `docker compose -f lab/compose.yml logs hub` names it.
 
 To delete the cached images: `docker volume rm porthole-lab_lab-a-data porthole-lab_lab-b-data`.
 

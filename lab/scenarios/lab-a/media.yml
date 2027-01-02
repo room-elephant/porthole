@@ -1,0 +1,30 @@
+# The media stack also runs on lab-b, so grouping by stack joins both.
+name: media
+
+services:
+  # Healthy, and a favorite. Its update is a new major version. lab-b has a container with the same name.
+  jellyfin:
+    image: jellyfin/jellyfin:10.11.11
+    container_name: jellyfin
+    ports: ["18100:80"]
+    healthcheck:
+      test: ["CMD", "true"]
+      interval: 2s
+
+  # Two Traefik URLs; Porthole picks the one at the root. Traefik isn't running, so they don't open. Its version check
+  # fails halfway, and its badge ignores the new major version that was found: Not fully checked.
+  sonarr:
+    image: linuxserver/sonarr:3.0.10
+    container_name: sonarr
+    labels:
+      traefik.http.routers.sonarr.rule: "Host(`sonarr.localhost`)"
+      traefik.http.routers.sonarr.tls: "true"
+      traefik.http.routers.calendar.rule: "Host(`sonarr.localhost`) && PathPrefix(`/calendar`)"
+      traefik.http.routers.calendar.tls: "true"
+
+  # Restarts forever. Its tile opens a custom URL. The image behind latest states a newer version.
+  transmission:
+    image: linuxserver/transmission:latest
+    container_name: transmission
+    command: ["false"]
+    restart: always

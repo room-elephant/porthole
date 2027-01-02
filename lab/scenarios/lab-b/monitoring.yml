@@ -1,0 +1,27 @@
+name: monitoring
+
+services:
+  # A stopped favorite that was killed. Container port 443 gives an https URL. Its badge ignores new major versions,
+  # which is all there is.
+  grafana:
+    image: grafana/grafana:12.4.18
+    container_name: grafana
+    command: ["sh", "-c", "exit 137"]
+    ports: ["18112:443"]
+
+  # Unhealthy. Its published port was switched to HTTPS, so its page doesn't open. The image behind latest changed, and doesn't say which version it is.
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports: ["18113:80"]
+    healthcheck:
+      test: ["CMD", "false"]
+      interval: 2s
+      retries: 1
+
+  # Stopped, so it comes after prometheus. There are newer versions, but none for -jammy.
+  mongo:
+    image: mongo:7.0.50-jammy
+    container_name: mongo
+    command: ["true"]
+    ports: ["18114:80"]

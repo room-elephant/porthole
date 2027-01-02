@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "digest": "sha256:1b54b27ceb8660b733c5155334a1857c8b3c4fc1c06867fd0862d38470547f41",
+    "size": 9247
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:86d9ef4811b49891b430f411279f4b6d828dddece6a7c460d577ce612d92f44a",
+      "size": 6280019
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:d7ce9bbfce098fb94f407c6df3a04a95d33675dd6c4b775872130936559cc646",
+      "size": 6364
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:49114d000261ffa42af1603cf59d865931bda0549ea6a067152d6002c468d793",
+      "size": 1357
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:f062bda57c9a49793524e1ced14801208d3135b1f90e11675d696917068ee0a1",
+      "size": 733
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:d187f381b89db86b994eeeaa7b06ea3d7348b1157065c6076f2a83629d5db255",
+      "size": 428
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:b1b217cd5b4474846eccdf66120c4687ce74446f4f6ec83bc6abf8cb678997c5",
+      "size": 6034779
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:520e18f3c261972ff7c625be12d1af05bf37390933900be5833ce5932c94f7c7",
+      "size": 4631
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:d99229458180e06d537fac00fbc80112117db71292e1f0de48a3b9f53dd0177e",
+      "size": 75552398
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:34b0db141a82247fd21d76d44e22711b1c9c8635449de6ed7b80f6161adabd44",
+      "size": 1042
+    }
+  ]
+}

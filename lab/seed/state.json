@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 3,
+  "entries": [
+    { "id": "container:lab-a:jellyfin", "favorite": true },
+    { "id": "container:lab-a:sonarr", "updateBadge": "minor" },
+    { "id": "container:lab-a:transmission", "endpoint": { "url": "https://transmissionbt.com/" } },
+    { "id": "container:lab-a:data-postgres-1", "endpoint": "none", "updateBadge": "minor" },
+    { "id": "container:lab-a:data-redis-1", "favorite": true },
+    { "id": "container:lab-a:data-worker-10", "icon": { "library": "terminal" } },
+    { "id": "container:lab-b:plex", "icon": { "upload": "3712b7e645a364a26a37ac1fe4af04ef8eebc58460723cfc9b2a6d4e2faa3dad.svg" }, "updateBadge": "none" },
+    { "id": "container:lab-b:grafana", "favorite": true, "updateBadge": "minor" },
+    { "id": "container:lab-b:prometheus", "endpoint": { "id": "published-port:18113", "scheme": "https" } },
+    { "id": "container:lab-b:portainer", "name": "Container manager" },
+    { "id": "container:lab-b:home-assistant", "hidden": true },
+    { "id": "link:6b1f0c2a9d3e4f7088a1c2d3e4f5a6b7", "name": "Router", "icon": { "library": "asus-router" }, "endpoint": { "url": "http://192.168.50.1/" }, "favorite": true },
+    { "id": "link:a7c3e51d2b8f4096b4d1e2f3a4b5c6d7", "name": "NAS", "endpoint": { "url": "https://nas.lan:5001/" }, "stack": "media" },
+    { "id": "link:518c453d8b88404e9a35b4e73d40220c", "name": "Porthole on GitHub", "icon": { "library": "github" }, "endpoint": { "url": "https://github.com/room-elephant/porthole" } }
+  ]
+}

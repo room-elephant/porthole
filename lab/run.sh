@@ -5,6 +5,7 @@ set -m # Each background job gets its own process group, so it can be stopped as
 
 LAB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$LAB")"
+DATA="$LAB/.data" # A copy of lab/seed, so that the app never changes files in git.
 URL="http://localhost:5173"
 LOGIN_URL="http://localhost:5180" # The same front end behind a fake login.
 READY_TIMEOUT_SECONDS=300
@@ -22,17 +23,33 @@ fail() {
 
 daemons() { docker compose -f "$LAB/compose.yml" "$@"; }
 
-# Usage: scenario <lab-a|lab-b> <daemon port> <compose args...>
-scenario() {
-  local name="$1" port="$2"
-  shift 2
-  DOCKER_HOST="tcp://127.0.0.1:$port" docker compose -f "$LAB/scenarios/$name.yml" "$@"
+# shellcheck source=lab/scenarios/standalone.sh
+source "$LAB/scenarios/standalone.sh"
+
+# Usage: on <lab-a|lab-b> <docker args...>
+on() {
+  local host="$1" port=23751
+  [[ "$host" == lab-b ]] && port=23752
+  shift
+  docker -H "tcp://127.0.0.1:$port" "$@"
 }
 
-# The manual profile makes `down` include the container that's only ever created.
+# Usage: create_stacks <lab-a|lab-b>
+create_stacks() {
+  local host="$1" stack
+  for stack in "$LAB/scenarios/$host"/*.yml; do
+    on "$host" compose -f "$stack" up -d --pull always --quiet-pull
+  done
+}
+
+# Everything on the fake hosts belongs to the lab. Leaves the pulled images.
 remove_containers() {
-  scenario lab-a 23751 --profile manual down --remove-orphans --timeout 0 >/dev/null 2>&1 || true
-  scenario lab-b 23752 down --remove-orphans --timeout 0 >/dev/null 2>&1 || true
+  local host ids
+  for host in lab-a lab-b; do
+    ids="$(on "$host" ps --all --quiet)"
+    # shellcheck disable=SC2086 # One argument per container.
+    [[ -z "$ids" ]] || on "$host" rm --force --volumes $ids >/dev/null
+  done
 }
 
 port_in_use() {
@@ -81,7 +98,10 @@ cleanup() {
   stop_job "$server_pid"
   stop_job "$client_pid"
   stop_job "$login_pid"
-  remove_containers
+  # A host that lab/container.sh took offline would never answer. One call each: an error for one stops the other.
+  daemons unpause lab-a >/dev/null 2>&1 || true
+  daemons unpause lab-b >/dev/null 2>&1 || true
+  remove_containers 2>/dev/null || true
   daemons down --timeout 5 >/dev/null 2>&1 || true
   log "Stopped."
   # Ctrl-C is the normal way to stop, so make shouldn't report an error.
@@ -117,19 +137,19 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-log "Starting the fake Docker hosts..."
+log "Starting the fake Docker hosts and Docker Hub (the first run downloads them)..."
 daemons down --timeout 5 >/dev/null 2>&1 || true
-require_free 23751 23752 23759 18100-18119
+require_free 23750 23751 23752 23759 18100-18119
 daemons up -d --wait
 wait_for_docker_api "tcp://127.0.0.1:23751"
 wait_for_docker_api "tcp://127.0.0.1:23752"
 
-log "Creating the fake containers (the first run downloads images)..."
+log "Creating the fake containers ..."
 remove_containers # Leftovers from a run that didn't get to clean up.
-scenario lab-a 23751 up -d --quiet-pull
-scenario lab-a 23751 --profile manual create created
-docker -H tcp://127.0.0.1:23751 pause paused >/dev/null
-scenario lab-b 23752 up -d --quiet-pull
+create_stacks lab-a
+create_stacks lab-b
+create_standalone
+on lab-b pause plex >/dev/null
 
 if [[ ! "$ROOT/client/node_modules/.package-lock.json" -nt "$ROOT/client/package-lock.json" ]]; then
   log "Installing client dependencies..."
@@ -138,10 +158,14 @@ fi
 
 log "Starting the back and front ends..."
 export SPRING_CONFIG_ADDITIONALLOCATION="file:$LAB/application.yml"
-export PORTHOLE_DATA_DIR="$LAB/data"
+export PORTHOLE_DATA_DIR="$DATA"
+PORTHOLE_SELFCONTAINERID="$(on lab-a inspect --format '{{.Id}}' porthole)"
+export PORTHOLE_SELFCONTAINERID
+rm -rf "$DATA"
+cp -R "$LAB/seed" "$DATA"
 start_job server make -C "$ROOT/server" dev
 server_pid=$job_pid
-start_job client npm --prefix "$ROOT/client" run dev -- --strictPort
+start_job client npm --prefix "$ROOT/client" run dev -- --strictPort --config "$LAB/client.vite.config.mjs"
 client_pid=$job_pid
 start_job login npm --prefix "$ROOT/client" run dev -- --config "$LAB/login.vite.config.mjs"
 login_pid=$job_pid
@@ -150,7 +174,7 @@ wait_for_url "http://localhost:9753/api/dashboard" "$server_pid" "back end"
 wait_for_url "$URL" "$client_pid" "front end"
 wait_for_url "$LOGIN_URL" "$login_pid" "fake login"
 
-printf '\n[lab] Ready: %s\n[lab] Press Ctrl-C to stop. Settings and links save to lab/data/.\n[lab] Change containers from another terminal with lab/container.sh (try: lab/container.sh list).\n[lab] Behind a fake login: %s. Expire it with lab/session.sh expire.\n\n' "$URL" "$LOGIN_URL"
+printf '\n[lab] Ready: %s\n[lab] Press Ctrl-C to stop. What you change in the app is forgotten at the next start.\n[lab] Change containers from another terminal with lab/container.sh (try: lab/container.sh list).\n[lab] Behind a fake login: %s. Expire it with lab/session.sh expire.\n\n' "$URL" "$LOGIN_URL"
 
 while is_running "$server_pid" && is_running "$client_pid" && is_running "$login_pid"; do
   sleep 1

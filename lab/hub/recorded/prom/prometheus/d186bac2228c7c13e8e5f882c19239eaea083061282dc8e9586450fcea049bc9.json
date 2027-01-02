@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "digest": "sha256:6b80d1bfeb2301fb093d7ee42e312d017322b7b784b0c563a8e3850cd1227cba",
+    "size": 5251
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:40a98125ba833234e6bbd43232a62a07a976a45f8b72311649dfb57e689d6cf4",
+      "size": 775109
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:9eca71c0f77fe717ae798669056b2a26abd65dc569cea42df4bb69b6e5769dd4",
+      "size": 321753
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:bd967acb2cc4cda1da02058c9a43a999e68a964d56ab69d81289ef037462bdd8",
+      "size": 64634030
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:1af5edfc63ab42fa81d3b15526518dcd5892d6b027f46c26eb46dbbdae38f872",
+      "size": 53282742
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:cba082523f9846480d7d585cac60e776e37760e7131a4dc191473aff494708c4",
+      "size": 655
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:6bbab6c6ff5b5bc6208ef88a61a2893c077ceba82aa76410f72af022061df5b6",
+      "size": 4023
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:ae21cfdeed2eac7f29493ee246f7a7a7f57e25f13728420e593d6d52255be313",
+      "size": 1596
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:7d12e10ee59f9db1e08f259e4ea63820a548aa32441764339e4de3919e324907",
+      "size": 100
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:6fa09a2d8ed2e964c13e0c7fe1f6d249c34e45161e0f8997d7dec20a26e894be",
+      "size": 711
+    }
+  ]
+}

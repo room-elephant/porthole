@@ -38,6 +38,11 @@ logs/
 /data/
 /server/data/
 
+# The lab's working copy of lab/seed, made again by every `make lab`
+/lab/.data/
+# A recording in progress, or one that failed
+/lab/hub/recorded.tmp/
+
 # Code City generator and its output (docs/architecture/codecity.sh)
 .codecity/
 

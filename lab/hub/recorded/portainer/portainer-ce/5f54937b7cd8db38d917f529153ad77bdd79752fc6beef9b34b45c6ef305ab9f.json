@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.index.v1+json",
+  "manifests": [
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:3de1d21d3b3198d599504b3098a0b04527a5b8cfa8a97b2149259f7f12d69163",
+      "size": 1618,
+      "platform": {
+        "architecture": "amd64",
+        "os": "linux"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:f055165039bad4d7981632882c4b440149dc295a709d6a1ed07b7aa78644940c",
+      "size": 1111,
+      "annotations": {
+        "vnd.docker.reference.digest": "sha256:3de1d21d3b3198d599504b3098a0b04527a5b8cfa8a97b2149259f7f12d69163",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:8877c1426814607dc31471eb14ca8a5f1446c2127ba3acdbd3f9829ca065b148",
+      "size": 1618,
+      "platform": {
+        "architecture": "arm64",
+        "os": "linux"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:e8fb2ef042c63de1279ffb6734f916483bd2dc381140aed1916f1196c3a841ec",
+      "size": 1111,
+      "annotations": {
+        "vnd.docker.reference.digest": "sha256:8877c1426814607dc31471eb14ca8a5f1446c2127ba3acdbd3f9829ca065b148",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:69f23e1d0d75f6c6eca3f949f127dbb4eb686eac4c511afdacaa695aa447a3ba",
+      "size": 1618,
+      "platform": {
+        "architecture": "arm",
+        "os": "linux",
+        "variant": "v7"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:821722c552f54d526537e6f633bcc1169e08b6fa5524f91ff5d0a020febbcbf0",
+      "size": 1111,
+      "annotations": {
+        "vnd.docker.reference.digest": "sha256:69f23e1d0d75f6c6eca3f949f127dbb4eb686eac4c511afdacaa695aa447a3ba",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:0d44e15d0e8feb5e46b4d367fb04e40da464a242303e2609b421877f60726cbb",
+      "size": 1618,
+      "platform": {
+        "architecture": "ppc64le",
+        "os": "linux"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:606ef3b8c768c3b36547075bc23b2346cfc440705b31010d7a504cd9e62038f3",
+      "size": 1111,
+      "annotations": {
+        "vnd.docker.reference.digest": "sha256:0d44e15d0e8feb5e46b4d367fb04e40da464a242303e2609b421877f60726cbb",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:929ca7fc91675f8585707b336e3ffe890ee4f119c567edbb5504990fee005e77",
+      "size": 1435,
+      "platform": {
+        "architecture": "amd64",
+        "os": "windows",
+        "os.version": "10.0.17763.9625"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:68f2b5e43c8cbbed794b2bdbf58a6d58de5ce6235da1cda8f15f9d8da3a08231",
+      "size": 1112,
+      "annotations": {
+        "vnd.docker.reference.digest": "sha256:929ca7fc91675f8585707b336e3ffe890ee4f119c567edbb5504990fee005e77",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:9944130bb0c73d442287bdf87a6c21353e94ca601ed31e8211bb5b1acc67738a",
+      "size": 1435,
+      "platform": {
+        "architecture": "amd64",
+        "os": "windows",
+        "os.version": "10.0.20348.6019"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:702fd42d0b590d2adbc576630529f02d278625128059255600e315b3c225e604",
+      "size": 1112,
+      "annotations": {
+        "vnd.docker.reference.digest": "sha256:9944130bb0c73d442287bdf87a6c21353e94ca601ed31e8211bb5b1acc67738a",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:c23d5a1c3035717a7d6637c269e224c84d7eebd5435149642790036519ee6d85",
+      "size": 1435,
+      "platform": {
+        "architecture": "amd64",
+        "os": "windows",
+        "os.version": "10.0.26100.34034"
+      }
+    },
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:c009e3895665dda63d50120943210dcc237c3845856f09d54746b33f45b4c8a2",
+      "size": 1112,
+      "annotations": {
+        "vnd.docker.reference.digest": "sha256:c23d5a1c3035717a7d6637c269e224c84d7eebd5435149642790036519ee6d85",
+        "vnd.docker.reference.type": "attestation-manifest"
+      },
+      "platform": {
+        "architecture": "unknown",
+        "os": "unknown"
+      }
+    }
+  ]
+}
