@@ -22,11 +22,13 @@ Each container with a web page has a tile. Click it to open the page.
 1. **Icon**, [found automatically](#icons) or chosen by you.
 2. **Update badge**, when the image has an [update](#version-checks).
 3. **Name**.
-4. **Host**, only when you group by stack and what is grouped spans several hosts. External counts as one.
+4. **Host**, only among [favorites](#favorites) and when you group by stack, if there are several hosts. External counts as one.
 5. **⋮** opens the [container's settings](#container-settings).
 6. **Status dot**.
 7. **State**, only when it needs your attention.
 8. **Image and tag**, shortened from the left. Hover to see all of it.
+
+A star on the icon's other top corner marks a [favorite](#favorites).
 
 | Dot | State | Clicking the tile opens |
 | --- | --- | --- |
@@ -56,7 +58,7 @@ An icon is the same in both themes, so a white one can be hard to see in the lig
 - **Host**: one section per Docker host, without dividing it.
 - **Stack**: one section per stack. A stack that runs on several hosts appears once, and each tile names its host. Containers without a stack are under **Standalone**.
 
-Inside each group, running containers come first, then stopped ones, each from A to Z. Links follow the containers that have a web page, and chips have their own row. Stacks are also from A to Z, after the items without one. Names ignore case, and `worker-2` comes before `worker-10`.
+Inside each group, running containers come first, then stopped ones, each from A to Z. Links follow the containers that have a web page, and chips have their own row. [Favorites](#favorites) come before every group. Stacks are also from A to Z, after the items without one. Names ignore case, and `worker-2` comes before `worker-10`.
 
 Two switches choose which containers appear:
 
@@ -67,7 +69,7 @@ Two switches choose which containers appear:
 
 #### External Links
 
-Add pages that Porthole doesn't run, like a router or a NAS. Press **+** on the External row in **Settings**. A link has a name, an HTTP or HTTPS address, and optionally an icon and a stack. To edit or delete one, use the **⋮** menu on its tile.
+Add pages that Porthole doesn't run, like a router or a NAS. Press **+** on the External row in **Settings**. A link has a name, an HTTP or HTTPS address, and optionally an icon and a stack. To edit it, delete it or make it a [favorite](#favorites), use the **⋮** menu on its tile.
 
 Links appear in their own **External** section. When you group by stack there is no such section: a link with a stack sits next to the containers of the stack with exactly that name, and the others are under **Standalone**. Porthole doesn't check that links work, which is what their chain badge means. You can have up to 500.
 
@@ -75,7 +77,7 @@ Links appear in their own **External** section. When you group by stack there is
 
 To open a container's settings, use the **⋮** menu on its tile, or click its chip if it has no web UI. What you save there belongs to the source ID and the container name. It survives updating or recreating the container, but not renaming it in Docker.
 
-<img src="images/container-settings.png" alt="Pi-hole's settings: its name, Docker name and status, the URLs its tile can open, an available update with the choices for its badge, and a button for hiding" width="420">
+<img src="images/container-settings.png" alt="Pi-hole's settings: its name, Docker name and status, the URLs its tile can open, an available update with the choices for its badge, and buttons for favorites and hiding" width="420">
 
 The top says what the container is: its name, its Docker name with a button that copies it, its host and stack, and its state. For a stopped container, the state includes the exit code and what it usually means. For example, 137 means that it was killed, often because it ran out of memory.
 
@@ -106,9 +108,17 @@ To go back to automatic selection, use the API: `PATCH /api/entries/{id}` with `
 
 Checks continue whatever you choose. The settings list every update, but highlight only those that show the badge. With **No majors**, a container whose only update is a new major version says **No updates in your major**, or **Not fully checked** if part of the check failed.
 
+#### Favorites
+
+Click **Add to favorites**, at the top of the settings of a container or a link, to move its tile to the **Favorites** section, above everything else. **Remove from favorites** puts it back in its usual group. That group's counts include it all along.
+
+Favorites are from A to Z, containers and links together, with stopped containers last. The host filter and the **Show…** switches apply to them too, so a stopped favorite can be out of sight until you show stopped containers.
+
+Like names and icons, favorites are saved on the server, so they are the same on your phone and your computer, and for everyone who uses this Porthole.
+
 #### Hiding Containers
 
-Click **Hide from dashboard**, at the bottom, to take a container off the dashboard and out of its counts. Bring it back from **Hidden containers** in [Settings](#settings). A search that finds nothing else lists the hidden containers it matches.
+Click **Hide from dashboard**, under the favorites button, to take a container off the dashboard and out of its counts. Bring it back from **Hidden containers** in [Settings](#settings). A search that finds nothing else lists the hidden containers it matches.
 
 Hiding tidies the dashboard; it isn't access control. The API still returns hidden containers.
 
@@ -120,7 +130,7 @@ Press `Enter` to open the highlighted tile in a new tab. It is the one whose nam
 
 ### Changing Settings Through the API
 
-`PATCH /api/entries/{id}` changes a container's `name`, `icon`, `endpoint`, `hidden` or `updateBadge` (`all`, `minor` or `none`), and `null` restores the default. The ID is `container:<sourceId>:<containerName>`:
+`PATCH /api/entries/{id}` changes a container's `name`, `icon`, `endpoint`, `hidden`, `favorite` or `updateBadge` (`all`, `minor` or `none`), and `null` restores the default. The ID is `container:<sourceId>:<containerName>`:
 
 ```bash
 curl -X PATCH http://docker.example.com:9753/api/entries/container:local:my-app \
@@ -220,7 +230,7 @@ A named volume gets the right owner by itself. A host directory must be writable
 
 The directory holds:
 
-- **`state.json`**: only what users chose, such as a name, an icon or a hidden container, never what Porthole discovers. Settings of a container that is gone, or whose source you removed, are kept for when it returns.
+- **`state.json`**: only what users chose, such as a name, an icon, a favorite or a hidden container, never what Porthole discovers. Settings of a container that is gone, or whose source you removed, are kept for when it returns.
 - **`icons/`**: uploaded icons, at most 500, each stored once however many tiles use it. One that nothing uses is removed after an hour.
 
 Porthole reads `state.json` once, at startup, and every save replaces the whole file, so stop Porthole before editing it by hand and start it afterwards. If the file is invalid or was written by a newer Porthole, Porthole doesn't start, rather than lose your settings. Never share a data directory between two running instances.
