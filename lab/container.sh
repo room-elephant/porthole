@@ -110,7 +110,8 @@ main() {
   shift
   if [[ "$action" == offline || "$action" == online ]]; then
     [[ $# -eq 1 ]] || usage
-    set_host "$action" "$1"
+    local target="$1"
+    set_host "$action" "$target"
     return
   fi
   require_lab

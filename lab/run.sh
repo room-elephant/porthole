@@ -28,8 +28,8 @@ source "$LAB/scenarios/standalone.sh"
 
 # Usage: on <lab-a|lab-b> <docker args...>
 on() {
-  local port=23751
-  [[ "$1" == lab-b ]] && port=23752
+  local host="$1" port=23751
+  [[ "$host" == lab-b ]] && port=23752
   shift
   docker -H "tcp://127.0.0.1:$port" "$@"
 }

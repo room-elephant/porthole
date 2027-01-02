@@ -56,7 +56,7 @@ const record = async (repository, { registry = 'docker.io', tags, listTags = tru
   while (page) {
     const response = await fetchOk(page, headers);
     names.push(...(await response.json()).tags);
-    const next = response.headers.get('link')?.match(/<([^>]+)>/)?.[1];
+    const next = /<([^<>]+)>/.exec(response.headers.get('link') ?? '')?.[1];
     page = next && new URL(next, page).href;
   }
   await writeFile(new URL('tags.json', folder), `${JSON.stringify({ name: repository, tags: names })}\n`);

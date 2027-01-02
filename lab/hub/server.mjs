@@ -119,41 +119,52 @@ const tagPage = (repository, query) => {
   };
 };
 
-const handle = async (request, response) => {
-  const url = new URL(request.url, 'http://hub');
-  const send = (status, body, headers = {}) => {
-    response.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), ...headers });
-    response.end(request.method === 'HEAD' ? undefined : body);
-  };
-  if (url.pathname === '/token') return send(200, '{"token":"lab","expires_in":3600}');
-  if (url.pathname === '/v2/') return send(200, '{}');
-
-  const [, prefix, repository, kind, reference] = url.pathname.match(/^(\/porthole)?\/v2\/(.+)\/(manifests|blobs|tags)\/([^/]+)$/) ?? [];
-  const forPorthole = Boolean(prefix);
-  const isKnown = repository in IMAGES || !forPorthole;
-  if (isKnown && kind === 'tags' && forPorthole) {
-    const { body, link } = tagPage(repository, url.searchParams);
-    return send(200, body, link ? { link } : {});
+/** What a path names, as `{ body, headers }`, or null when the Hub doesn't have it. */
+const find = async ({ forPorthole, repository, kind, reference }, query) => {
+  if (forPorthole && !(repository in IMAGES)) return null;
+  if (kind === 'tags') {
+    if (!forPorthole) return null;
+    const { body, link } = tagPage(repository, query);
+    return { body, headers: link ? { link } : {} };
   }
-  if (forPorthole && IMAGES[repository]?.refused?.includes(reference)) return send(429, '{"errors":[{"code":"TOOMANYREQUESTS"}]}');
-  if (isKnown && kind === 'manifests') {
+  if (kind === 'manifests') {
     const found = findManifest(repository, reference, forPorthole);
-    if (found) return send(200, found.bytes, { 'content-type': found.type, 'docker-content-digest': found.digest });
+    return found && { body: found.bytes, headers: { 'content-type': found.type, 'docker-content-digest': found.digest } };
   }
-  if (isKnown && kind === 'blobs') {
-    const bytes = await findBlob(repository, reference, forPorthole);
-    if (bytes) return send(200, bytes, { 'content-type': 'application/octet-stream', 'docker-content-digest': reference });
-  }
-  // The worker image is unknown on purpose. Anything else here is missing from images.mjs.
-  if (repository !== LOCAL.repository) console.log(`Not recorded: ${request.method} ${request.url}`);
-  return send(404, '{"errors":[{"code":"NOT_FOUND"}]}');
+  const bytes = await findBlob(repository, reference, forPorthole);
+  return bytes && { body: bytes, headers: { 'content-type': 'application/octet-stream', 'docker-content-digest': reference } };
 };
 
-const server = http.createServer((request, response) => {
-  handle(request, response).catch((error) => {
-    console.error(`${request.method} ${request.url} failed: ${error.message}`);
+const RESOURCE = /^(\/porthole)?\/v2\/(.+)\/(manifests|blobs|tags)\/([^/]+)$/;
+const error = (status, code) => ({ status, body: JSON.stringify({ errors: [{ code }] }) });
+
+/** The request in one line of the log. */
+const describe = request => `${request.method} ${request.url}`.replace(/[\n\r]/g, '');
+
+const answer = async (request) => {
+  const url = new URL(request.url, 'http://hub');
+  if (url.pathname === '/token') return { body: '{"token":"lab","expires_in":3600}' };
+  if (url.pathname === '/v2/') return { body: '{}' };
+
+  const [, prefix, repository, kind, reference] = RESOURCE.exec(url.pathname) ?? [];
+  const forPorthole = Boolean(prefix);
+  if (forPorthole && IMAGES[repository]?.refused?.includes(reference)) return error(429, 'TOOMANYREQUESTS');
+  const found = kind ? await find({ forPorthole, repository, kind, reference }, url.searchParams) : null;
+  if (found) return found;
+  // The worker image is unknown on purpose. Anything else here is missing from images.mjs.
+  if (repository !== LOCAL.repository) console.log(`Not recorded: ${describe(request)}`);
+  return error(404, 'NOT_FOUND');
+};
+
+const server = http.createServer(async (request, response) => {
+  try {
+    const { status = 200, body, headers } = await answer(request);
+    response.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), ...headers });
+    response.end(request.method === 'HEAD' ? undefined : body);
+  } catch (failure) {
+    console.error(`${describe(request)} failed: ${failure.message}`);
     response.writeHead(502).end();
-  });
+  }
 });
 server.listen(PORT, () => console.log('Ready.'));
 process.on('SIGTERM', () => process.exit(0));

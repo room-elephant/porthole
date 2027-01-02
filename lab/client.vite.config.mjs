@@ -1,6 +1,8 @@
 // The front end with everything visible: the lab is for seeing every feature, so the containers that Porthole leaves
 // out by default show from the start. What you choose in Settings still wins, and is kept in the browser.
-import client from '../client/vite.config.js';
+import clientConfig from '../client/vite.config.js';
+
+const client = await clientConfig; // Vite allows a config to be a promise.
 
 const SHOW_EVERYTHING = `
   for (const key of ['porthole_showAll', 'porthole_showStopped'])
