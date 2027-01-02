@@ -4,7 +4,7 @@
     { "id": "container:lab-a:jellyfin", "favorite": true },
     { "id": "container:lab-a:sonarr", "updateBadge": "minor" },
     { "id": "container:lab-a:transmission", "endpoint": { "url": "https://transmissionbt.com/" } },
-    { "id": "container:lab-a:data-postgres-1", "endpoint": "none" },
+    { "id": "container:lab-a:data-postgres-1", "endpoint": "none", "updateBadge": "minor" },
     { "id": "container:lab-a:data-redis-1", "favorite": true },
     { "id": "container:lab-a:data-worker-10", "icon": { "library": "terminal" } },
     { "id": "container:lab-b:plex", "icon": { "upload": "3712b7e645a364a26a37ac1fe4af04ef8eebc58460723cfc9b2a6d4e2faa3dad.svg" }, "updateBadge": "none" },

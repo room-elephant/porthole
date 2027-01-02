@@ -2,7 +2,8 @@
 name: data
 
 services:
-  # Publishes a port, but is set to No web UI. Has an update and a new major version, in tags for another Alpine.
+  # Publishes a port, but is set to No web UI. Has an update and a new major version, in tags for another
+  # Alpine, and its badge ignores the major one.
   postgres:
     image: postgres:17.2-alpine3.20
     container_name: data-postgres-1
