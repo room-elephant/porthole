@@ -130,11 +130,11 @@ function Group({ group, section, sourcesById, matchId, onOpenLinkSettings, onOpe
       {tiles.length > 0 && (
         <div className="tile-grid">
           {tiles.map(({ id, container, link }) => (container ? (
-            <span key={id} className="card-slot" data-container-key={id}>
+            <span key={id} className="card-slot" data-entry-key={id}>
               <ContainerTile {...common(container)} isMatch={id === matchId} />
             </span>
           ) : (
-            <span key={id} className="card-slot">
+            <span key={id} className="card-slot" data-entry-key={id}>
               <LinkTile link={link} hostTag={showHost ? EXTERNAL.NAME : null} isMatch={id === matchId} onOpenSettings={onOpenLinkSettings} />
             </span>
           )))}
@@ -144,7 +144,7 @@ function Group({ group, section, sourcesById, matchId, onOpenLinkSettings, onOpe
         <div className="chip-row">
           <span className="chip-row-label">No web UI</span>
           {headless.map(container => (
-            <span key={keyOf(container)} className="card-slot" data-container-key={keyOf(container)}>
+            <span key={keyOf(container)} className="card-slot" data-entry-key={keyOf(container)}>
               <ContainerChip {...common(container)} />
             </span>
           ))}

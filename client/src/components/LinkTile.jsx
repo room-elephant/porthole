@@ -18,7 +18,7 @@ export default function LinkTile({ link, hostTag = null, isMatch = false, onOpen
         </span>
         {isMatch && <kbd className="tile-enter" aria-hidden="true">Enter</kbd>}
       </a>
-      <button type="button" className="tile-menu" aria-label={`${link.name} link settings`} data-link-menu={link.id} onClick={() => onOpenSettings(link.id)}>
+      <button type="button" className="tile-menu" aria-label={`${link.name} link settings`} onClick={() => onOpenSettings(link.id)}>
         <MoreVertical size={18} aria-hidden="true" />
       </button>
     </div>

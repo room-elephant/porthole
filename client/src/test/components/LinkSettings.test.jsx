@@ -3,12 +3,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LinkSettings from '../../components/LinkSettings';
-import { deleteEntry, fetchIconLibrary, selectEntryIcon, updateLink } from '../../api';
+import { deleteEntry, fetchIconLibrary, selectEntryIcon, setEntryFavorite, updateLink } from '../../api';
 
 vi.mock('../../api', () => ({
   deleteEntry: vi.fn(),
   fetchIconLibrary: vi.fn(),
   selectEntryIcon: vi.fn(),
+  setEntryFavorite: vi.fn(),
   updateLink: vi.fn(),
   uploadEntryIcon: vi.fn(),
 }));
@@ -182,6 +183,40 @@ describe('LinkSettings saving', () => {
     setup();
     rename('Gateway');
     expect(await screen.findByText('Name updated')).toHaveRole('status');
+  });
+});
+
+describe('LinkSettings favorites', () => {
+  const add = () => screen.getByRole('button', { name: 'Add to favorites' });
+
+  it('comes first, without a button for hiding', () => {
+    setup();
+    const headings = [...document.querySelectorAll('.modal-body .settings-heading')].map(el => el.textContent);
+    expect(headings).toEqual(['Dashboard', 'Tile opens', 'Stack', 'Delete link']);
+    expect(document.querySelector('.modal-body').children[2]).toHaveClass('settings-divider');
+    expect(screen.queryByRole('button', { name: 'Hide from dashboard' })).not.toBeInTheDocument();
+  });
+
+  it('saves only the favorite, keeping what is being typed', async () => {
+    setup();
+    fireEvent.change(urlField(), { target: { value: 'http://10.0.0.1/' } });
+    fireEvent.click(add());
+    await waitFor(() => expect(setEntryFavorite).toHaveBeenCalledExactlyOnceWith({ entryId: link.id, favorite: true }));
+    expect(updateLink).not.toHaveBeenCalled();
+    expect(urlField()).toHaveValue('10.0.0.1/');
+  });
+
+  it('removes a favorite', async () => {
+    setup({ link: { ...link, favorite: true } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from favorites' }));
+    await waitFor(() => expect(setEntryFavorite).toHaveBeenCalledExactlyOnceWith({ entryId: link.id, favorite: false }));
+  });
+
+  it('explains a failed save', async () => {
+    setEntryFavorite.mockRejectedValue(new Error('Disk full'));
+    setup();
+    fireEvent.click(add());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save: Disk full');
   });
 });
 

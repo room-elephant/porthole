@@ -16,6 +16,7 @@ const defaultProps = {
   onSelectEndpoint: vi.fn(),
   updateBadge: { ...idle, choose: vi.fn() },
   icon: { ...idle, selectIcon: vi.fn(), uploadIcon: vi.fn(), retry: vi.fn(), clearError: vi.fn() },
+  favoriting: { ...idle, setFavorite: vi.fn() },
   hiding: { ...idle, setHidden: vi.fn() },
   name: { ...idle, rename: vi.fn(), clearError: vi.fn() },
 };

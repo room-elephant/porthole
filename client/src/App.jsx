@@ -76,7 +76,7 @@ function App() {
   const [settings, setSettings] = useState(null);
   // Every container whose settings were opened: its dialog stays mounted, so a save and its error outlive closing it.
   const [visited, setVisited] = useState([]);
-  const followContainer = useSettingsFocus(settings?.entryId ?? null);
+  const followContainer = useSettingsFocus(settings?.entryId ?? editingLink?.id ?? null);
   const [showAll, setShowAll] = useLocalStorage(STORAGE_KEYS.SHOW_ALL, false);
   const [showStopped, setShowStopped] = useLocalStorage(STORAGE_KEYS.SHOW_STOPPED, false);
   const [storedGroupBy, setGroupBy] = useLocalStorage(STORAGE_KEYS.GROUP_BY, GROUP_BY.HOST_STACK);

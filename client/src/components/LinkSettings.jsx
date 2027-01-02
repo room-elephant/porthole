@@ -4,10 +4,11 @@ import Modal from './Modal';
 import IconPicker from './IconPicker';
 import EditableTitle from './EditableTitle';
 import UpdatedNotice from './UpdatedNotice';
+import FavoriteButton from './FavoriteButton';
 import LinkIcon from './LinkIcon';
 import StackSelect from './StackSelect';
 import UrlField from './UrlField';
-import { useDeleteLink, useLinkIcon, useUpdateLink } from '../hooks/useLinks';
+import { useDeleteLink, useLinkFavorite, useLinkIcon, useUpdateLink } from '../hooks/useLinks';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { urlError } from '../utils/links';
 
@@ -17,14 +18,6 @@ const detailsOf = ({ name, url, stack }) => ({ name, url, stack });
 const withoutSaved = (drafts, link) => {
   const unsaved = Object.entries(drafts).filter(([field, value]) => value !== link[field]);
   return unsaved.length === Object.keys(drafts).length ? drafts : Object.fromEntries(unsaved);
-};
-
-/** Runs after Modal restores focus to its opener, which may be gone or may have moved with its tile. */
-const focusAfterDialog = (linkId) => {
-  setTimeout(() => {
-    const menu = document.querySelector(`[data-link-menu="${linkId}"]`);
-    (menu ?? document.querySelector('button[aria-label="Settings"]'))?.focus();
-  }, 0);
 };
 
 function DeleteSection({ link, onDeleted }) {
@@ -70,6 +63,7 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
   const formId = useId();
   const update = useUpdateLink(link.id);
   const icon = useLinkIcon(link);
+  const favoriting = useLinkFavorite(link);
   const [drafts, setDrafts] = useState({});
   const [invalid, setInvalid] = useState({});
   const [choosingIcon, setChoosingIcon] = useState(false);
@@ -88,9 +82,6 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
   // A draft the server now agrees with is no longer unsaved, so later polls may update the field.
   const remaining = withoutSaved(drafts, link);
   if (remaining !== drafts) setDrafts(remaining);
-
-  const linkId = link.id;
-  useEffect(() => () => focusAfterDialog(linkId), [linkId]);
 
   useEffect(() => {
     if (!choosingIcon && focusIconButton.current) {
@@ -197,6 +188,11 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
       className="settings-modal"
     >
       {initialAlert && <p role="alert" className="selection-error">{initialAlert}</p>}
+
+      <div className="settings-section settings-actions">
+        <h3 className="settings-heading">Dashboard</h3>
+        <FavoriteButton favorite={link.favorite} favoriting={favoriting} />
+      </div>
 
       <div className="settings-section link-field">
         <label htmlFor={`${formId}-url`} className="settings-heading">Tile opens</label>

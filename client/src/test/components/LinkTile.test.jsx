@@ -66,7 +66,6 @@ describe('LinkTile', () => {
   it('opens settings from the menu', () => {
     const { onOpenSettings } = renderTile();
     const menu = screen.getByRole('button', { name: 'Router link settings' });
-    expect(menu).toHaveAttribute('data-link-menu', link.id);
     fireEvent.click(menu);
     expect(onOpenSettings).toHaveBeenCalledWith(link.id);
   });

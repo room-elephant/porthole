@@ -40,6 +40,7 @@ const props = (overrides = {}) => ({
   onClose: vi.fn(),
   onSelectEndpoint: vi.fn(),
   updateBadge: { choose: vi.fn(), isSaving: false, saveError: null, refreshError: null },
+  favoriting: { setFavorite: vi.fn(), isSaving: false, saveError: null, refreshError: null },
   hiding: { setHidden: vi.fn(), isSaving: false, saveError: null, refreshError: null },
   icon: iconActions(),
   name: { rename: vi.fn(), clearError: vi.fn(), isSaving: false, saveError: null, refreshError: null },

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-const slotOf = entryId => [...document.querySelectorAll('[data-container-key]')]
-  .find(slot => slot.dataset.containerKey === entryId);
+const slotOf = entryId => [...document.querySelectorAll('[data-entry-key]')]
+  .find(slot => slot.dataset.entryKey === entryId);
 
 /**
- * Puts focus back on a container once its settings, open for `openEntryId`, close. A save can turn its tile into a
- * chip or remove it, even after closing, which drops the focus the dialog gave back. The container is followed until
- * the user moves elsewhere; the header's Settings button stands in for one that is gone.
+ * Puts focus back on a container or link once its settings, open for `openEntryId`, close. A save can move its tile,
+ * turn it into a chip or remove it, even after closing, which drops the focus the dialog gave back. The entry is followed
+ * until the user moves elsewhere; the header's Settings button stands in for one that is gone.
  *
- * Returns `follow(entryId)`, for a button elsewhere that removes itself by bringing that container back.
+ * Returns `follow(entryId)`, for a button elsewhere that removes itself by bringing that entry back.
  */
 export const useSettingsFocus = openEntryId => {
   const target = useRef(null);
@@ -28,7 +28,7 @@ export const useSettingsFocus = openEntryId => {
       document.removeEventListener('pointerdown', moved);
     };
   }, []);
-  // After every render, since any of them can move the container.
+  // After every render, since any of them can move the tile.
   useEffect(() => {
     if (!target.current || document.activeElement !== document.body) return;
     const card = slotOf(target.current)?.querySelector('.chip, .tile-menu');

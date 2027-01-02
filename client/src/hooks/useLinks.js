@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { createLink, deleteEntry, selectEntryIcon, updateLink, uploadEntryIcon } from '../api';
+import { createLink, deleteEntry, selectEntryIcon, setEntryFavorite, updateLink, uploadEntryIcon } from '../api';
 import { DASHBOARD_KEY } from '../utils/dashboard';
 
 /**
@@ -26,6 +26,21 @@ export const useUpdateLink = id => useMutation({
   scope: { id: `link-${id}` },
   ...useRefreshOptions(),
 });
+
+/** Adds a link to everyone's favorites, or removes it. Has the shape FavoriteButton expects; runs in order with its edits. */
+export const useLinkFavorite = (link) => {
+  const mutation = useMutation({
+    mutationFn: request => setEntryFavorite(request),
+    scope: { id: `link-${link.id}` },
+    ...useRefreshOptions(),
+  });
+  return {
+    setFavorite: favorite => mutation.mutate({ entryId: link.id, favorite }),
+    isSaving: mutation.isPending,
+    saveError: mutation.error,
+    refreshError: null,
+  };
+};
 
 export const useDeleteLink = () => useMutation({ mutationFn: id => deleteEntry(id), ...useRefreshOptions() });
 
