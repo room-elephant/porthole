@@ -347,22 +347,24 @@ No privileged group is baked into the image. Other mounted sockets, and the owne
 
 ### CI Workflow
 
-Each runs on PRs and on pushes to `main` that touch its paths:
+`ci.yml` runs on every PR and on every push to `main`. Its jobs run in parallel, except where one needs another:
 
-| Workflow | Paths | Does |
+| Job | Runs | Does |
 |---|---|---|
-| `ci-server.yml` | `server/`, `docs/openapi.yml`, `docs/architecture/` | Format check, hint script test, unit tests with coverage gates, OpenAPI drift, integration tests on the JVM image, architecture and diagram tests |
-| `ci-client.yml` | `client/` | Lint, tests with coverage thresholds, build |
-| `sonar.yml` | All | Server and client tests, then a [SonarQube Cloud](https://sonarcloud.io/project/overview?id=Room-Elephant_porthole) scan with their coverage. Skipped for PRs from forks and Dependabot, which don't get `SONAR_TOKEN`. |
-| `ci-docker.yml` | `docker/` | Builds the production image around an empty file instead of the binary, and tests the entrypoint |
+| `client` | Always | Lint, tests with coverage thresholds, build |
+| `server` | Always | Format check, hint script test, unit tests with coverage gates, OpenAPI drift, architecture and diagram tests |
+| `integration` | After `server`, when `server/` or a file that goes into the JVM image changed, such as `docker/Dockerfile.jvm` or the entrypoint | Integration tests on the JVM image |
+| `docker` | When `docker/` changed | Builds the production image around an empty file instead of the binary, and tests the entrypoint |
+| `sonar` | After `client` and `server` | A [SonarQube Cloud](https://sonarcloud.io/project/overview?id=Room-Elephant_porthole) scan with their coverage. Skipped for PRs from forks and Dependabot, which don't get `SONAR_TOKEN`. |
+| `passed` | Last | Fails if any other job failed. Skipped jobs are fine. |
 
-`ci-server.yml` also runs when a file that goes into the JVM image changes, such as `docker/Dockerfile.jvm` or the entrypoint, because it builds that image and tests it.
+The `changes` job decides whether `integration` and `docker` run. Changing `ci.yml` runs both, and changing either one's own workflow file runs that one.
 
 ### Release Workflow
 
 `release.yml` runs when a version tag such as `v1.0.0` is pushed:
 
-1. **server-check, client-check, docker-check:** the same checks as CI.
+1. **server-check, integration-check, client-check, docker-check:** the same checks as CI.
 2. **native-hints:** records the hints from the tagged code, in parallel with the checks. `native-hints.yml` can also be started by hand; run it on `main` before tagging to find a failing recording early.
 3. **build-binary** *(amd64, arm64)*: compiles the native executable from the client artifact and the recorded hints.
 4. **native-it** *(amd64, arm64)*: builds the production image and runs every integration test against it. CI runs the same tests on the JVM, which can't catch a class missing from the [native hints](#native-image-hints). A failure stops the release.

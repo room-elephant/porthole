@@ -18,6 +18,13 @@ jobs:
     with:
       upload_coverage: false
 
+  integration-check:
+    needs: server-check
+    uses: ./.github/workflows/reusable-integration.yml
+    permissions:
+      contents: read
+      checks: write
+
   client-check:
     uses: ./.github/workflows/reusable-client.yml
     permissions:
@@ -39,7 +46,7 @@ jobs:
   build-binary:
     name: Build Binary (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    needs: [server-check, client-check, docker-check, native-hints]
+    needs: [server-check, integration-check, client-check, docker-check, native-hints]
     permissions:
       contents: read
     env:

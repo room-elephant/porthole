@@ -48,6 +48,17 @@ jobs:
           working-directory: client
           comment-on: none
 
+      - name: Upload what Sonar reads
+        if: ${{ inputs.upload_coverage }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: client-reports
+          path: |
+            client/coverage/lcov.info
+            client/coverage/sonar-tests.xml
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Build application
         working-directory: client
         env:
