@@ -151,7 +151,20 @@ jobs:
           tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*')
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
+      # Runs on main don't wait for each other, and Sonar shows whichever scan ends last
+      - name: Check that main has no newer commit
+        id: main
+        if: github.event_name == 'push'
+        run: |
+          tip=$(git ls-remote origin refs/heads/main)
+          if [ "${tip%%[[:space:]]*}" = "$GITHUB_SHA" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not scanned: main has a newer commit, whose run scans it."
+          fi
+
       - name: Scan
+        if: github.event_name != 'push' || steps.main.outputs.latest == 'true'
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         with:
           args: -Dsonar.projectVersion=${{ steps.release.outputs.tag }}
