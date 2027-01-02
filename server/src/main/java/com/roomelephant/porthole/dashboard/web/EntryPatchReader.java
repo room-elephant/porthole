@@ -17,7 +17,8 @@ import tools.jackson.databind.JsonNode;
 /** Reads a JSON Merge Patch body, where a missing key keeps a value and {@code null} removes it. */
 @NullMarked
 final class EntryPatchReader {
-    private static final Set<String> FIELDS = Set.of("name", "icon", "endpoint", "stack", "hidden", "updateBadge");
+    private static final Set<String> FIELDS =
+            Set.of("name", "icon", "endpoint", "stack", "hidden", "favorite", "updateBadge");
     private static final String NONE = "none";
 
     private EntryPatchReader() {}
@@ -33,6 +34,7 @@ final class EntryPatchReader {
                 field(body, "endpoint", EntryPatchReader::endpoint),
                 textField(body, "stack"),
                 booleanField(body, "hidden"),
+                booleanField(body, "favorite"),
                 field(body, "updateBadge", EntryPatchReader::updateBadge));
     }
 

@@ -27,6 +27,7 @@ describe('ContainerSettings', () => {
       saveError: null,
       refreshError: null,
     },
+    favoriting: { setFavorite: vi.fn(), isSaving: false, saveError: null, refreshError: null },
     hiding: { setHidden: vi.fn(), isSaving: false, saveError: null, refreshError: null },
     name: {
       rename: vi.fn(),
@@ -41,15 +42,13 @@ describe('ContainerSettings', () => {
     vi.clearAllMocks();
   });
 
-  it('separates Tile opens, Image and hiding with dividers in order', () => {
+  it('starts with what the dashboard shows, then the image', () => {
     render(<ContainerSettings {...defaultProps} />);
     const body = screen.getByRole('dialog').querySelector('.modal-body');
-    const kids = [...body.children];
     const isDivider = el => el.classList.contains('settings-divider');
-    expect(body.querySelectorAll('.settings-divider')).toHaveLength(2);
-    expect(kids.map(el => (isDivider(el) ? 'divider' : el.tagName.toLowerCase()))).toEqual([
-      'fieldset', 'divider', 'div', 'divider', 'div',
-    ]);
+    expect([...body.children].map(el => (isDivider(el) ? 'divider' : el.querySelector('.settings-heading').textContent)))
+      .toEqual(['Dashboard', 'Tile opens', 'divider', 'Image']);
+    expect([...body.children[0].querySelectorAll('button')].map(el => el.textContent)).toEqual(['Add to favorites', 'Hide from dashboard']);
   });
 
   it('should render container name as title', () => {
@@ -526,6 +525,37 @@ describe('ContainerSettings', () => {
     expect(document.querySelector('.image-card').lastElementChild).toContainElement(badgeChoices());
     expect(badgeChoices()).not.toHaveAttribute('aria-describedby');
     expect(screen.queryByText(/Every update is still listed/)).not.toBeInTheDocument();
+  });
+
+  describe('favorites', () => {
+    const favoriting = overrides => ({ setFavorite: vi.fn(), isSaving: false, saveError: null, refreshError: null, ...overrides });
+    const add = () => screen.getByRole('button', { name: 'Add to favorites' });
+
+    it('adds and removes the container', () => {
+      const actions = favoriting();
+      const { rerender } = render(<ContainerSettings {...defaultProps} favoriting={actions} />);
+      fireEvent.click(add());
+      expect(actions.setFavorite).toHaveBeenLastCalledWith(true);
+      rerender(<ContainerSettings {...defaultProps} container={{ ...defaultProps.container, favorite: true }} favoriting={actions} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove from favorites' }));
+      expect(actions.setFavorite).toHaveBeenLastCalledWith(false);
+    });
+
+    it('is busy but keeps focus while saving, ignoring clicks', () => {
+      const actions = favoriting({ isSaving: true });
+      const { rerender } = render(<ContainerSettings {...defaultProps} />);
+      add().focus();
+      rerender(<ContainerSettings {...defaultProps} favoriting={actions} />);
+      expect(add()).toHaveAttribute('aria-busy', 'true');
+      expect(add()).toHaveFocus();
+      fireEvent.click(add());
+      expect(actions.setFavorite).not.toHaveBeenCalled();
+    });
+
+    it('explains a failed save', () => {
+      render(<ContainerSettings {...defaultProps} favoriting={favoriting({ saveError: new Error('Disk full') })} />);
+      expect(screen.getByRole('alert')).toHaveTextContent('Could not save: Disk full');
+    });
   });
 
   describe('hiding', () => {

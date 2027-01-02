@@ -31,7 +31,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @NullMarked
 public final class JsonStateStore implements StateStore {
-    public static final int SCHEMA_VERSION = 2;
+    public static final int SCHEMA_VERSION = 3;
 
     private static final String NONE = "none";
     private static final String SCHEME = "scheme";
@@ -101,6 +101,7 @@ public final class JsonStateStore implements StateStore {
                 readEndpoint(entry.get("endpoint")),
                 optionalString(entry, "stack"),
                 optionalBoolean(entry, "hidden"),
+                optionalBoolean(entry, "favorite"),
                 readUpdateBadge(entry.get("updateBadge")));
     }
 
@@ -178,6 +179,7 @@ public final class JsonStateStore implements StateStore {
             if (endpoint != null) writeEndpoint(entry, endpoint);
             if (saved.stack() != null) entry.put("stack", saved.stack());
             if (saved.hidden()) entry.put("hidden", true);
+            if (saved.favorite()) entry.put("favorite", true);
             if (saved.updateBadge() != UpdateBadge.ALL)
                 entry.put("updateBadge", saved.updateBadge().value());
         }

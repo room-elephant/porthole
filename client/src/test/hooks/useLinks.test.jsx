@@ -16,7 +16,7 @@ vi.mock('../../api', () => ({
   uploadEntryIcon: vi.fn(),
 }));
 
-const link = { id: `link:${'a'.repeat(32)}`, name: 'Router', url: 'http://r/', stack: null, iconUrl: null, iconChoice: null };
+const link = { id: `link:${'a'.repeat(32)}`, name: 'Router', url: 'http://r/', stack: null, iconUrl: null, iconChoice: null, favorite: false };
 const dashboardWith = (...links) => toDashboard({ links });
 const details = { name: 'Gateway', url: 'http://r/', stack: null };
 const deferred = () => {

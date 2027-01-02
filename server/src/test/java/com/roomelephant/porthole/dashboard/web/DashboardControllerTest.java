@@ -110,6 +110,7 @@ class DashboardControllerTest {
                 sonarr.endpoints(),
                 true,
                 false,
+                false,
                 sonarr.container());
         DashboardEntry self = new DashboardEntry(
                 new ContainerRef("walker", "porthole"),
@@ -120,10 +121,20 @@ class DashboardControllerTest {
                 List.of(),
                 false,
                 false,
+                false,
                 sonarr.container());
         DashboardEntry router = WebFixtures.router();
         DashboardEntry bare = new DashboardEntry(
-                router.ref(), router.name(), null, new IconSource.None(), null, router.endpoints(), true, false, null);
+                router.ref(),
+                router.name(),
+                null,
+                new IconSource.None(),
+                null,
+                router.endpoints(),
+                true,
+                false,
+                false,
+                null);
         serve(chosen, self, bare);
 
         mockMvc.perform(get("/api/dashboard"))
@@ -153,6 +164,7 @@ class DashboardControllerTest {
                                 UrlScheme.HTTP),
                         sonarr.endpoints().getFirst()),
                 true,
+                false,
                 false,
                 sonarr.container()));
 
@@ -198,12 +210,34 @@ class DashboardControllerTest {
                 sonarr.endpoints(),
                 true,
                 true,
+                false,
                 sonarr.container());
         serve(hidden, WebFixtures.router());
 
         mockMvc.perform(get("/api/dashboard"))
                 .andExpect(jsonPath("$.entries[0].hidden").value(true))
                 .andExpect(jsonPath("$.entries[1].hidden").value(false));
+    }
+
+    @Test
+    void marksFavorites() throws Exception {
+        DashboardEntry sonarr = WebFixtures.sonarr();
+        DashboardEntry favorite = new DashboardEntry(
+                sonarr.ref(),
+                sonarr.name(),
+                sonarr.stack(),
+                sonarr.icon(),
+                null,
+                sonarr.endpoints(),
+                true,
+                false,
+                true,
+                sonarr.container());
+        serve(favorite, WebFixtures.router());
+
+        mockMvc.perform(get("/api/dashboard"))
+                .andExpect(jsonPath("$.entries[0].favorite").value(true))
+                .andExpect(jsonPath("$.entries[1].favorite").value(false));
     }
 
     @Test
@@ -228,6 +262,7 @@ class DashboardControllerTest {
                 null,
                 sonarr.endpoints(),
                 true,
+                false,
                 false,
                 badgeOff));
 

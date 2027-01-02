@@ -520,8 +520,10 @@ input:checked + .toggle-slider::before {
 }
 
 .tile:hover .status-dot { border-color: var(--hover); }
+.tile--unhealthy .favorite-badge,
 .tile--unhealthy .status-dot,
 .tile--unhealthy .update-badge { border-color: var(--bad-bg); }
+.tile--dashed .favorite-badge,
 .tile--dashed .status-dot { border-color: var(--bg); }
 
 .link-icon-globe {
@@ -587,7 +589,25 @@ input:checked + .toggle-slider::before {
   justify-content: center;
 }
 
-.tile:hover .update-badge { border-color: var(--hover); }
+/* Mirrors the update badge in the opposite corner. Neutral, like the link badge: bright colors are for states and updates. */
+.favorite-badge {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--link-badge-bg);
+  border: 2px solid var(--surface);
+  color: var(--link-badge-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tile:hover .update-badge,
+.tile:hover .favorite-badge { border-color: var(--hover); }
 
 @keyframes spin {
     from { transform: rotate(0deg); }
@@ -1123,7 +1143,15 @@ input:checked + .toggle-slider::before {
   flex-basis: 100%;
 }
 
-.hide-button {
+/* One action under another, each its own width. */
+.settings-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.settings-action {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1138,9 +1166,9 @@ input:checked + .toggle-slider::before {
   cursor: pointer;
 }
 
-.hide-button:hover { color: var(--text); }
+.settings-action:hover { color: var(--text); }
 
-.hide-button:focus-visible {
+.settings-action:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
@@ -1844,6 +1872,15 @@ input:checked + .toggle-slider::before {
   align-items: center;
   justify-content: center;
 }
+
+/* Slightly larger than in a badge, because nothing surrounds it. */
+.chip-favorite {
+  flex: none;
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.chip-favorite svg { width: 12px; height: 12px; }
 
 .chip-suffix { color: var(--text-muted); }
 .chip .label-starting,

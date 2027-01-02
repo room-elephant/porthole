@@ -38,7 +38,7 @@ const linkEntry = (overrides = {}) => ({
 
 describe('dashboard', () => {
   it('maps a container entry to the view the components use', () => {
-    expect(toContainerView(containerEntry())).toEqual({
+    expect(toContainerView(containerEntry({ favorite: true }))).toEqual({
       entryId: 'container:walker:smh-sonarr-1',
       sourceId: 'walker',
       name: 'smh-sonarr-1',
@@ -55,18 +55,20 @@ describe('dashboard', () => {
       status: 'Up 2 hours',
       version: { currentVersion: '4.0.1', checked: true, updates: [{ kind: 'NEWER_VERSION', version: '4.0.2' }] },
       hidden: false,
+      favorite: true,
       updateBadge: 'minor',
     });
   });
 
   it('maps a link entry', () => {
-    expect(toLinkView(linkEntry())).toEqual({
+    expect(toLinkView(linkEntry({ favorite: true }))).toEqual({
       id: 'link:3f2a9c1e5b7d4e8a9c217d4e5f6a8b90',
       name: 'Router',
       url: 'http://192.168.50.1/',
       stack: 'base',
       iconUrl: '/api/icons/abc.webp',
       iconChoice: { upload: 'abc.webp' },
+      favorite: true,
     });
   });
 

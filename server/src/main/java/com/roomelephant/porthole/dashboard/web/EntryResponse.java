@@ -50,6 +50,9 @@ public record EntryResponse(
         @Schema(description = "Whether the user hid this container; the client leaves it out. Always false for a link.")
         boolean hidden,
 
+        @Schema(description = "Whether the user marked this entry as a favorite")
+        boolean favorite,
+
         @Schema(description = "Docker facts; null for a link", nullable = true) @Nullable
         ContainerResponse container) {
     static final String KIND_CONTAINER = "container";
@@ -66,6 +69,7 @@ public record EntryResponse(
                 entry.endpoints().stream().map(EndpointResponse::from).toList(),
                 entry.hasWebUi(),
                 entry.hidden(),
+                entry.favorite(),
                 facts == null ? null : ContainerResponse.from(facts));
     }
 

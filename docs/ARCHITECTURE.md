@@ -190,8 +190,8 @@ A label is free text, so only a plain `https://github.com/<owner>/<repo>` counts
 
 An entry is what the user saved about one tile: a container, identified by `container:<sourceId>:<containerName>`, or a link, identified by `link:<32 hex>`. The `entries` slice owns the model (`EntryRef`, `EntryRecord`, `Icon`, `EndpointChoice`), keeps every record in an immutable in-memory `EntryState`, and is the only writer of the [data directory](USING_PORTHOLE.md#data-directory). Source IDs and Docker names can't contain `:`, so IDs parse unambiguously; a malformed ID names no entry and is a 404.
 
-- **A container's record** holds overrides of what discovery supplies (`name`, `icon` and `endpoint`), whether the user hid it (`hidden`) and which updates show its badge (`updateBadge`: `all` unless changed, `minor` or `none`). A record with nothing left is removed.
-- **A link's record** holds its own `name`, a `{url}` endpoint, and optionally an `icon` and a `stack`.
+- **A container's record** holds overrides of what discovery supplies (`name`, `icon` and `endpoint`), whether the user hid it (`hidden`) or marked it as a favorite (`favorite`), and which updates show its badge (`updateBadge`: `all` unless changed, `minor` or `none`). A record with nothing left is removed.
+- **A link's record** holds its own `name`, a `{url}` endpoint, and optionally an `icon`, a `stack` and `favorite`.
 
 `PATCH /api/entries/{id}` is a JSON Merge Patch: a missing field keeps its value and `null` removes it.
 
@@ -227,7 +227,7 @@ Because one file can back several entries, a file is never deleted when an entry
     "id": "container:walter:smh-sonarr-1", "kind": "container", "name": "sonarr", "stack": "smh",
     "icon": { "url": "https://cdn.jsdelivr.net/.../sonarr.webp", "choice": null },
     "endpoints": [{ "id": "traefik:https://sonarr.example/", "source": "traefik", "url": "https://sonarr.example/", "selected": true, "suggestedScheme": null }],
-    "hasWebUi": true, "hidden": false,
+    "hasWebUi": true, "hidden": false, "favorite": false,
     "container": { "sourceId": "walter", "name": "smh-sonarr-1", "defaultName": "sonarr", "image": "linuxserver/sonarr:4",
       "state": "running", "status": "Up 2 hours", "self": false, "version": null,
       "updateBadge": "all" }
@@ -267,13 +267,13 @@ At DEBUG, `DashboardChanges` logs each revision with its cause, for example `Das
 
 ## Client
 
-**Reading.** `useDashboard` keeps one React Query entry, `['dashboard']`. `splitDashboard` turns the response into container and link views, `isShown` applies the toggles and hiding, and `buildSections` applies the host filter, the search and the grouping. `bestMatch` picks the tile that Enter opens from the search. `App` renders the sections.
+**Reading.** `useDashboard` keeps one React Query entry, `['dashboard']`. `splitDashboard` turns the response into container and link views, `isShown` applies the toggles and hiding, and `buildSections` applies the host filter, the search and the grouping, and moves favorites into a section of their own. A section's and a group's counts include the favorites that moved out of it. `bestMatch` picks the tile that Enter opens from the search. `App` renders the sections.
 
 **Staying current.** `useDashboardEvents` refetches when an event's revision differs from the cached one, which also covers reconnecting after a restart. If the browser gives up on the stream, it is reopened after 30 seconds. The dashboard is also polled every 5 minutes, so a lost stream only delays changes.
 
-**Saving.** Each container setting is a `PATCH` through `useInventorySave`. It cancels dashboard reads already under way, so an older answer can't undo the save, and then holds the save open until a new read confirms it. A second save of the same setting is ignored meanwhile. If the write works but that read fails, the settings say so and the write is never repeated. Links save through `useLinks` in the same spirit, with a link's edits run in order.
+**Saving.** Each container setting, and a link's `favorite`, is a `PATCH` through `useInventorySave`. It cancels dashboard reads already under way, so an older answer can't undo the save, and then holds the save open until a new read confirms it. A second save of the same setting is ignored meanwhile. If the write works but that read fails, the settings say so and the write is never repeated. A link's other edits save through `useLinks` in the same spirit, in order, each with only the fields that changed.
 
-**Dialogs** belong to `App`, not to tiles, because a save can move a tile to another group, turn it into a chip or hide it. Once opened, a container's dialog stays mounted (`ContainerSettingsHost`), so a save and its error outlive closing it, and `useSettingsFocus` returns focus to the container wherever it went. The Add link form holds an uploaded icon until the link exists, then saves it as a second request. If that fails the link stays, and its settings open with an alert.
+**Dialogs** belong to `App`, not to tiles, because a save can move a tile to another group or to Favorites, turn it into a chip or hide it. Once opened, a container's or link's dialog stays mounted (`ContainerSettingsHost`, `LinkSettingsHost`), so a save and its error outlive closing it, and `useSettingsFocus` returns focus to the container or link wherever it went. The Add link form holds an uploaded icon until the link exists, then saves it as a second request. If that fails the link stays, and its settings open with an alert.
 
 **External** exists only in the client: it isn't in `sources`, and it appears when there is at least one link. Its filter value `_external` can't clash with a source ID, which can't start with `_`.
 
@@ -292,7 +292,7 @@ The generated [OpenAPI specification](openapi.yml) has the parameters and schema
 | `/api/dashboard`                        | GET    | Every source's state and every entry, unfiltered, with the revision and version-check state; always 200 |
 | `/api/events`                           | GET    | Server-sent `changed` events carrying `{"revision":N}`; 503 beyond 100 open streams          |
 | `/api/entries`                          | POST   | Adds a link from `{name, url, stack?, icon?}`; 201 with the resolved entry, 507 at 500 links |
-| `/api/entries/{id}`                     | PATCH  | JSON Merge Patch of `name`, `icon`, `endpoint`, `stack`, `hidden` and `updateBadge`; 200 with the resolved entry, 204 for a container no source lists |
+| `/api/entries/{id}`                     | PATCH  | JSON Merge Patch of `name`, `icon`, `endpoint`, `stack`, `hidden`, `favorite` and `updateBadge`; 200 with the resolved entry, 204 for a container no source lists |
 | `/api/entries/{id}`                     | DELETE | Deletes a link; 405 for a container                                                         |
 | `/api/icons`                            | POST   | Stores a raw PNG, WebP, JPEG or SVG body of at most 1 MB; 201 `{id}`                        |
 | `/api/icons/{id}`                       | GET    | Serves an uploaded icon with an immutable cache lifetime and `nosniff`                      |

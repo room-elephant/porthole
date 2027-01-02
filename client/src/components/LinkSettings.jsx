@@ -4,10 +4,11 @@ import Modal from './Modal';
 import IconPicker from './IconPicker';
 import EditableTitle from './EditableTitle';
 import UpdatedNotice from './UpdatedNotice';
+import FavoriteButton from './FavoriteButton';
 import LinkIcon from './LinkIcon';
 import StackSelect from './StackSelect';
 import UrlField from './UrlField';
-import { useDeleteLink, useLinkIcon, useUpdateLink } from '../hooks/useLinks';
+import { useDeleteLink } from '../hooks/useLinks';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { urlError } from '../utils/links';
 
@@ -17,14 +18,6 @@ const detailsOf = ({ name, url, stack }) => ({ name, url, stack });
 const withoutSaved = (drafts, link) => {
   const unsaved = Object.entries(drafts).filter(([field, value]) => value !== link[field]);
   return unsaved.length === Object.keys(drafts).length ? drafts : Object.fromEntries(unsaved);
-};
-
-/** Runs after Modal restores focus to its opener, which may be gone or may have moved with its tile. */
-const focusAfterDialog = (linkId) => {
-  setTimeout(() => {
-    const menu = document.querySelector(`[data-link-menu="${linkId}"]`);
-    (menu ?? document.querySelector('button[aria-label="Settings"]'))?.focus();
-  }, 0);
 };
 
 function DeleteSection({ link, onDeleted }) {
@@ -66,10 +59,8 @@ function DeleteSection({ link, onDeleted }) {
 }
 
 /** Edits save when leaving a field. `drafts` holds what's typed and not yet known to be saved, so a poll can't replace it. */
-export default function LinkSettings({ link, stacks, initialAlert = null, onClose, onDeleted }) {
+export default function LinkSettings({ link, update, icon, favoriting, stacks, initialAlert = null, onClose, onDeleted }) {
   const formId = useId();
-  const update = useUpdateLink(link.id);
-  const icon = useLinkIcon(link);
   const [drafts, setDrafts] = useState({});
   const [invalid, setInvalid] = useState({});
   const [choosingIcon, setChoosingIcon] = useState(false);
@@ -77,20 +68,19 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
   const iconButtonRef = useRef(null);
   const focusIconButton = useRef(false);
   const newStackDraft = useRef(null);
-  // The values each save builds on: saves can follow each other faster than the list refreshes.
+  // What was last saved, or is being saved: saves can follow each other faster than the list refreshes.
   const latest = useRef(detailsOf(link));
   const { name: savedName, url: savedUrl, stack: savedStack } = link;
   const saving = update.isPending;
+  // Saving a favorite also cancels the refresh that follows an earlier save.
+  const refreshing = saving || favoriting.isSaving;
   useEffect(() => {
-    if (!saving) latest.current = { name: savedName, url: savedUrl, stack: savedStack };
-  }, [savedName, savedUrl, savedStack, saving]);
+    if (!refreshing) latest.current = { name: savedName, url: savedUrl, stack: savedStack };
+  }, [savedName, savedUrl, savedStack, refreshing]);
 
   // A draft the server now agrees with is no longer unsaved, so later polls may update the field.
   const remaining = withoutSaved(drafts, link);
   if (remaining !== drafts) setDrafts(remaining);
-
-  const linkId = link.id;
-  useEffect(() => () => focusAfterDialog(linkId), [linkId]);
 
   useEffect(() => {
     if (!choosingIcon && focusIconButton.current) {
@@ -100,9 +90,8 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
   }, [choosingIcon]);
 
   const save = (changes, options) => {
-    const next = { ...latest.current, ...changes };
-    latest.current = next;
-    update.mutate(next, options);
+    latest.current = { ...latest.current, ...changes };
+    update.mutate(changes, options);
   };
   const setDraft = (field, value) => setDrafts(current => ({ ...current, [field]: value }));
 
@@ -189,7 +178,7 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
           title="Change icon"
           onClick={() => { notice.clear(); setChoosingIcon(true); }}
         >
-          <LinkIcon iconUrl={link.iconUrl} size={48} />
+          <LinkIcon iconUrl={link.iconUrl} size={48} favorite={link.favorite} />
           <span className="icon-edit-pencil" aria-hidden="true"><Pencil size={9} strokeWidth={2.6} /></span>
         </button>
       )}
@@ -197,6 +186,11 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
       className="settings-modal"
     >
       {initialAlert && <p role="alert" className="selection-error">{initialAlert}</p>}
+
+      <div className="settings-section settings-actions">
+        <h3 className="settings-heading">Dashboard</h3>
+        <FavoriteButton favorite={link.favorite} favoriting={favoriting} />
+      </div>
 
       <div className="settings-section link-field">
         <label htmlFor={`${formId}-url`} className="settings-heading">Tile opens</label>

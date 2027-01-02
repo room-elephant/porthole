@@ -4,7 +4,7 @@ import NoResults from './components/NoResults';
 import SkeletonTile from './components/SkeletonTile';
 import SourceSection, { EmptyState, OfflineBanner } from './components/SourceSection';
 import AppSettings from './components/AppSettings';
-import LinkSettings from './components/LinkSettings';
+import LinkSettingsHost from './components/LinkSettingsHost';
 import ContainerSettingsHost from './components/ContainerSettingsHost';
 import { useDashboard } from './hooks/useDashboard';
 import { useLocalStorage } from './hooks/useLocalStorage';
@@ -74,9 +74,10 @@ function App() {
   // The dialogs live here, not in the tiles, because saving can move or remove the tile.
   const [editingLink, setEditingLink] = useState(null);
   const [settings, setSettings] = useState(null);
-  // Every container whose settings were opened: its dialog stays mounted, so a save and its error outlive closing it.
+  // Every container and link whose settings were opened: its dialog stays mounted, so a save and its error outlive closing it.
   const [visited, setVisited] = useState([]);
-  const followContainer = useSettingsFocus(settings?.entryId ?? null);
+  // A link just added opens its settings by itself when its icon fails, so no tile opened them.
+  const followContainer = useSettingsFocus(settings?.entryId ?? editingLink?.id ?? null, { toTile: Boolean(editingLink?.alert) });
   const [showAll, setShowAll] = useLocalStorage(STORAGE_KEYS.SHOW_ALL, false);
   const [showStopped, setShowStopped] = useLocalStorage(STORAGE_KEYS.SHOW_STOPPED, false);
   const [storedGroupBy, setGroupBy] = useLocalStorage(STORAGE_KEYS.GROUP_BY, GROUP_BY.HOST_STACK);
@@ -116,16 +117,19 @@ function App() {
     document.querySelector('.tile--match')?.scrollIntoView({ block: 'nearest' });
   }, [filterFocused, query]);
 
-  const linkBeingEdited = links.find(link => link.id === editingLink?.id);
-  const openLinkSettings = useCallback(id => setEditingLink({ id, alert: null }), []);
+  const visit = useCallback(id => setVisited(current => (current.includes(id) ? current : [...current, id])), []);
+  const openLinkSettings = useCallback((id, alert = null) => {
+    setEditingLink({ id, alert });
+    visit(id);
+  }, [visit]);
   const openContainerSettings = useCallback((entryId) => {
     setSettings({ entryId });
-    setVisited(current => (current.includes(entryId) ? current : [...current, entryId]));
-  }, []);
+    visit(entryId);
+  }, [visit]);
   // Removed from Docker.
   if (settings && !data.containers.some(container => container.entryId === settings.entryId)) setSettings(null);
   // Deleted elsewhere. Links aren't known yet while the first request is running.
-  if (editingLink && fetched && !linkBeingEdited) setEditingLink(null);
+  if (editingLink && fetched && !links.some(link => link.id === editingLink.id)) setEditingLink(null);
 
   const sectionList = sections.map(section => (
     <SourceSection
@@ -195,7 +199,7 @@ function App() {
           hiddenContainers={hiddenContainers}
           onOpenContainerSettings={openContainerSettings}
           stacks={stacks}
-          onLinkIconFailed={(id) => { setShowSettings(false); setEditingLink({ id, alert: LINK_ICON_FAILED }); }}
+          onLinkIconFailed={(id) => { setShowSettings(false); openLinkSettings(id, LINK_ICON_FAILED); }}
         />
       )}
       {data.containers.filter(container => visited.includes(container.entryId)).map(container => (
@@ -207,16 +211,17 @@ function App() {
           onClose={() => setSettings(null)}
         />
       ))}
-      {linkBeingEdited && (
-        <LinkSettings
-          key={linkBeingEdited.id}
-          link={linkBeingEdited}
+      {links.filter(link => visited.includes(link.id)).map(link => (
+        <LinkSettingsHost
+          key={link.id}
+          link={link}
+          open={editingLink?.id === link.id}
           stacks={stacks}
-          initialAlert={editingLink.alert}
+          initialAlert={editingLink?.alert}
           onClose={() => setEditingLink(null)}
           onDeleted={() => setEditingLink(null)}
         />
-      )}
+      ))}
     </div>
   );
 }

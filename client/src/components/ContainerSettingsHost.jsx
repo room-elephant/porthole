@@ -3,6 +3,7 @@ import { useContainerHidden } from '../hooks/useContainerHidden';
 import { useContainerIcon } from '../hooks/useContainerIcon';
 import { useContainerName } from '../hooks/useContainerName';
 import { useEndpointSelection } from '../hooks/useEndpointSelection';
+import { useFavorite } from '../hooks/useFavorite';
 import { useUpdateBadge } from '../hooks/useUpdateBadge';
 import { containerStatus, updateShown } from '../utils/status';
 
@@ -11,6 +12,7 @@ export default function ContainerSettingsHost({ container, source, open, onClose
   const selection = useEndpointSelection(container);
   const icon = useContainerIcon(container);
   const name = useContainerName(container);
+  const favoriting = useFavorite(container.entryId);
   const hiding = useContainerHidden(container);
   const updateBadge = useUpdateBadge(container);
   if (!open) return null;
@@ -29,6 +31,7 @@ export default function ContainerSettingsHost({ container, source, open, onClose
       onSelectEndpoint={selection.selectEndpoint}
       icon={icon}
       name={name}
+      favoriting={favoriting}
       hiding={hiding}
       updateBadge={updateBadge}
     />

@@ -10,4 +10,5 @@ public record EntryPatch(
         PatchField<EndpointChoice> endpoint,
         PatchField<String> stack,
         PatchField<Boolean> hidden,
+        PatchField<Boolean> favorite,
         PatchField<UpdateBadge> updateBadge) {}

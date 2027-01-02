@@ -1,7 +1,8 @@
 import { ArrowUp } from 'lucide-react';
+import FavoriteBadge from './FavoriteBadge';
 import { ASSETS } from '../constants';
 
-/** Container image with a health dot and an optional purple update badge. */
+/** Container image with a health dot, an optional purple update badge and a favorite's star. */
 export default function ContainerIcon({ container, status, showUpdate = false, size = 40 }) {
   return (
     <span className="container-icon" style={{ '--icon-size': `${size}px` }}>
@@ -11,6 +12,7 @@ export default function ContainerIcon({ container, status, showUpdate = false, s
         loading="lazy"
         onError={(e) => { e.target.src = ASSETS.FALLBACK_ICON; }}
       />
+      {container.favorite && <FavoriteBadge />}
       {showUpdate && (
         <span className="update-badge" title="Update available">
           <ArrowUp size={9} strokeWidth={4} aria-hidden="true" />

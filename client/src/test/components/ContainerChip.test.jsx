@@ -53,6 +53,13 @@ describe('ContainerChip', () => {
       expect([...chip.children].map(el => el.className.split(' ')[0])).toEqual(['status-dot', 'chip-name', 'chip-update-badge', 'chip-suffix', 'chip-suffix']);
     });
 
+    it('puts the star of a favorite before the name', () => {
+      renderWithQuery(<ContainerChip container={headless({ version, favorite: true })} />);
+      expect(screen.getByTitle('Favorite')).toBeInTheDocument();
+      expect([...screen.getByRole('button').children].map(el => el.className.split(' ')[0]))
+        .toEqual(['status-dot', 'chip-favorite', 'chip-name', 'chip-update-badge']);
+    });
+
     it('shows no badge for a version that exists only in another variant', () => {
       renderWithQuery(<ContainerChip container={headless({ version: createVersion('1.0', { version: '1.1', tag: null }) })} />);
       const chip = screen.getByRole('button', { name: 'Test Container settings' });

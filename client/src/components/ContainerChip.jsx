@@ -1,4 +1,5 @@
 import { ArrowUp } from 'lucide-react';
+import FavoriteBadge from './FavoriteBadge';
 import { useContainerCard } from '../hooks/useContainerCard';
 
 /** Compact button for a container without a web UI; opens its settings. */
@@ -10,6 +11,7 @@ export default function ContainerChip({ container, sourceOnline = true, hostTag 
     return (
         <button type="button" className={`chip chip--${status.kind}`} aria-label={label} onClick={() => onOpenSettings(container.entryId)}>
             <span className={`status-dot dot-${status.dot}`} title={title}></span>
+            {container.favorite && <FavoriteBadge className="chip-favorite" />}
             <span className="chip-name">{container.displayName}</span>
             {showUpdate && (
                 <span className="chip-update-badge" title="Update available">

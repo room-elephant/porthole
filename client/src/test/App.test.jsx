@@ -80,6 +80,33 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Host › Stack' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('shows favorites that a search finds, even when nothing else matches', () => {
+    query({ sources: [walker], containers: [
+      createMockContainer({ name: 'a', sourceId: 'walker', displayName: 'Jellyfin', image: 'jellyfin', favorite: true }),
+      createMockContainer({ name: 'b', sourceId: 'walker', displayName: 'Sonarr', image: 'sonarr' }),
+    ] });
+    renderWithQuery(<App />);
+    fireEvent.change(filter(), { target: { value: 'jelly' } });
+    expect(within(screen.getByRole('region', { name: 'Favorites' })).getByText('Jellyfin')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Walker' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Sonarr')).not.toBeInTheDocument();
+  });
+
+  it('leaves out hidden favorites, and stopped ones unless stopped containers are shown', () => {
+    const containers = [
+      createMockContainer({ name: 'a', sourceId: 'walker', displayName: 'Hidden one', favorite: true, hidden: true }),
+      createMockContainer({ name: 'b', sourceId: 'walker', displayName: 'Stopped one', favorite: true, state: 'exited' }),
+    ];
+    query({ sources: [walker], containers });
+    const view = renderWithQuery(<App />);
+    expect(screen.queryByRole('region', { name: 'Favorites' })).not.toBeInTheDocument();
+    view.unmount();
+    localStorage.setItem('porthole_showStopped', 'true');
+    renderWithQuery(<App />);
+    expect(within(screen.getByRole('region', { name: 'Favorites' })).getByText('Stopped one')).toBeInTheDocument();
+    expect(screen.queryByText('Hidden one')).not.toBeInTheDocument();
+  });
+
   it('applies and saves the theme chosen in the settings', () => {
     renderWithQuery(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -344,6 +371,7 @@ describe('App link settings', () => {
     URL.revokeObjectURL = vi.fn();
     setLinks([router, created]);
     renderWithQuery(<App />);
+    screen.getByRole('button', { name: 'Settings' }).focus();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add external link' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Created' } });
@@ -357,6 +385,8 @@ describe('App link settings', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Link added, but its icon couldn't be saved.");
     expect(screen.getByRole('heading', { name: 'Created' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Created link settings' })).toHaveFocus());
     delete URL.createObjectURL;
     delete URL.revokeObjectURL;
   });

@@ -5,6 +5,7 @@ import ContainerIcon from './ContainerIcon';
 import IconPicker from './IconPicker';
 import EditableTitle from './EditableTitle';
 import EndpointSelection from './EndpointSelection';
+import FavoriteButton from './FavoriteButton';
 import CopyButton from './CopyButton';
 import StatusLine from './StatusLine';
 import SaveErrors from './SaveErrors';
@@ -148,7 +149,7 @@ function HideButton({ hidden, hiding }) {
     return (
         <>
             {/* Not disabled while saving, which would drop its focus. */}
-            <button type="button" className="hide-button" aria-busy={hiding.isSaving}
+            <button type="button" className="settings-action" aria-busy={hiding.isSaving}
                 title={hidden ? undefined : 'Bring it back from Settings → Hidden containers'}
                 onClick={() => { if (!hiding.isSaving) hiding.setHidden(!hidden); }}>
                 <Icon size={16} aria-hidden="true" />
@@ -159,7 +160,7 @@ function HideButton({ hidden, hiding }) {
     );
 }
 
-function ContainerSettings({ container, sourceName, status, showUpdate, selectedEndpointId, onClose, onSelectEndpoint, icon, name, hiding, updateBadge, isSaving = false, saveError = null, refreshError = null }) {
+function ContainerSettings({ container, sourceName, status, showUpdate, selectedEndpointId, onClose, onSelectEndpoint, icon, name, favoriting, hiding, updateBadge, isSaving = false, saveError = null, refreshError = null }) {
     const location = (sourceName ? ` · ${sourceName}` : '') + (container.project ? ` / ${container.project}` : '');
     const [choosingIcon, setChoosingIcon] = useState(false);
     const notice = useUpdatedNotice();
@@ -257,6 +258,11 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
             {name.refreshError && (
                 <p role="alert" className="selection-error">Name saved, but containers could not be refreshed. Reload to see the change.</p>
             )}
+            <div className="settings-section settings-actions">
+                <h3 className="settings-heading">Dashboard</h3>
+                <FavoriteButton favorite={container.favorite} favoriting={favoriting} />
+                <HideButton hidden={container.hidden} hiding={hiding} />
+            </div>
             <EndpointSelection container={container} selectedEndpointId={selectedEndpointId}
                 onSelectEndpoint={onSelectEndpoint} isSaving={isSaving} saveError={saveError} refreshError={refreshError}
                 onUnsaved={(selection) => { unsaved.current = selection; }} />
@@ -265,11 +271,6 @@ function ContainerSettings({ container, sourceName, status, showUpdate, selected
             <div className="settings-section">
                 <h3 className="settings-heading">Image</h3>
                 <ImageCard container={container} updateBadge={updateBadge} />
-            </div>
-            <div className="settings-divider" />
-
-            <div className="settings-section">
-                <HideButton hidden={container.hidden} hiding={hiding} />
             </div>
         </Modal>
     );

@@ -271,3 +271,43 @@ describe('links in sections', () => {
  });
 });
 
+describe('favorites', () => {
+ const router = { id: 'link:r', name: 'Router', url: 'http://192.168.50.1/', stack: null, iconUrl: null, favorite: true };
+ const favorite = (name, overrides) => mk({ name, displayName: name, favorite: true, ...overrides });
+ const render = ({ containers, links = [], sources = [source], id = '_favorites' }) => {
+  const section = buildSections({ sources, containers, links, groupBy: GROUP_BY.HOST_STACK }).find(candidate => candidate.id === id);
+  renderWithQuery(<SourceSection section={section} sourcesById={Object.fromEntries(sources.map(s => [s.id, s]))} showAll showStopped />);
+ };
+ const tileNames = () => [...document.querySelectorAll('.tile-grid .tile-name')].map(el => el.textContent);
+
+ it('mixes containers and links, with chips in their own row', () => {
+  render({ containers: [favorite('web'), favorite('db', { hasWebUi: false })], links: [router] });
+  const region = screen.getByRole('region', { name: 'Favorites' });
+  expect(region.querySelector('.section-meta')).toHaveTextContent(/^3 items$/);
+  expect(tileNames()).toEqual(['Router', 'web']);
+  expect(region.querySelector('.chip-row')).toHaveTextContent('db');
+ });
+
+ it('names the host of every tile and chip when there are several', () => {
+  render({ containers: [favorite('web'), favorite('db', { hasWebUi: false })], links: [router], sources: [source, mike] });
+  expect([...document.querySelectorAll('.tile-tag')].map(el => el.textContent)).toEqual(['External', 'Walker']);
+  expect(document.querySelector('.chip')).toHaveTextContent('db · Walker');
+ });
+
+ it('has no host tags with a single host', () => {
+  render({ containers: [favorite('web')] });
+  expect(screen.getByText('1 item')).toBeInTheDocument();
+  expect(document.querySelector('.tile-tag')).toBeNull();
+ });
+
+ it('leaves a connected host its counts, without calling it empty', () => {
+  render({ containers: [favorite('a'), favorite('b')], id: 'walker' });
+  expect(screen.getByText('2 containers · Connected')).toBeInTheDocument();
+  expect(document.querySelector('.empty-state')).toBeNull();
+ });
+
+ it('leaves an unreachable host its banner', () => {
+  render({ containers: [favorite('a')], sources: [{ ...source, status: 'DOWN', error: 'Docker is not reachable' }], id: 'walker' });
+  expect(screen.getByRole('alert')).toHaveTextContent("Can't reach Walker");
+ });
+});

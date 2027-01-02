@@ -338,6 +338,14 @@ describe('ContainerTile', () => {
       expect(screen.getByTitle('Update available')).toBeInTheDocument();
     });
 
+    it('redraws when only the favorite changes', () => {
+      const container = createMockContainer();
+      const view = renderWithQuery(<ContainerTile container={container} />);
+      expect(screen.queryByTitle('Favorite')).not.toBeInTheDocument();
+      view.rerender(<ContainerTile container={{ ...container, favorite: true }} />);
+      expect(screen.getByTitle('Favorite')).toBeInTheDocument();
+    });
+
     it('ignores a preference left in the browser', () => {
       localStorage.setItem('version_check_v3_container:local:test-container', 'false');
       renderWithQuery(<ContainerTile container={createMockContainer({ version: update })} />);

@@ -25,6 +25,10 @@ interface EntryPatchSchema {
     @Nullable
     Boolean getHidden();
 
+    @Schema(description = "Whether the entry is a favorite; null for false.")
+    @Nullable
+    Boolean getFavorite();
+
     @Schema(
             description =
                     "Which updates show the badge: all of them, all but new major versions, or none; null for all."

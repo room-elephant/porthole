@@ -49,6 +49,7 @@ public class EntryService {
                 url == null ? null : new EndpointChoice.Custom(url.trim()),
                 draft.stack(),
                 false,
+                false,
                 UpdateBadge.ALL);
         if (state.linkCount() >= MAX_LINKS) throw new LinkLimitReachedException(MAX_LINKS);
         commit(state.with(link), ref, link);
@@ -77,6 +78,7 @@ public class EntryService {
                 apply(patch.endpoint(), current.endpoint()),
                 apply(patch.stack(), current.stack()),
                 Boolean.TRUE.equals(apply(patch.hidden(), current.hidden())),
+                Boolean.TRUE.equals(apply(patch.favorite(), current.favorite())),
                 Objects.requireNonNullElse(apply(patch.updateBadge(), current.updateBadge()), UpdateBadge.ALL));
         commit(state.with(updated), ref, updated);
     }

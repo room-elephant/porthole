@@ -27,21 +27,22 @@ class EntryPatchReaderTest {
 
     @Test
     void absentMeansAbsent() {
-        assertThat(read("{}")).isEqualTo(new EntryPatch(absent(), absent(), absent(), absent(), absent(), absent()));
+        assertThat(read("{}"))
+                .isEqualTo(new EntryPatch(absent(), absent(), absent(), absent(), absent(), absent(), absent()));
     }
 
     @Test
     void nullMeansRemoved() {
         assertThat(
                         read(
-                                "{\"name\":null,\"icon\":null,\"endpoint\":null,\"stack\":null,\"hidden\":null,\"updateBadge\":null}"))
-                .isEqualTo(new EntryPatch(removed(), removed(), removed(), removed(), removed(), removed()));
+                                "{\"name\":null,\"icon\":null,\"endpoint\":null,\"stack\":null,\"hidden\":null,\"favorite\":null,\"updateBadge\":null}"))
+                .isEqualTo(new EntryPatch(removed(), removed(), removed(), removed(), removed(), removed(), removed()));
     }
 
     @Test
     void readsNameAndStack() {
         assertThat(read("{\"name\":\"App\",\"stack\":\"base\"}"))
-                .isEqualTo(new EntryPatch(set("App"), absent(), absent(), set("base"), absent(), absent()));
+                .isEqualTo(new EntryPatch(set("App"), absent(), absent(), set("base"), absent(), absent(), absent()));
     }
 
     @Test
@@ -129,6 +130,13 @@ class EntryPatchReaderTest {
     }
 
     @Test
+    void readsFavorite() {
+        assertThat(read("{\"favorite\":true}").favorite()).isEqualTo(set(true));
+        assertThat(read("{\"favorite\":false}").favorite()).isEqualTo(set(false));
+        assertThat(read("{\"favorite\":null}").favorite()).isEqualTo(removed());
+    }
+
+    @Test
     void readsUpdateBadge() {
         assertThat(read("{\"updateBadge\":\"all\"}").updateBadge()).isEqualTo(set(UpdateBadge.ALL));
         assertThat(read("{\"updateBadge\":\"minor\"}").updateBadge()).isEqualTo(set(UpdateBadge.MINOR));
@@ -148,5 +156,8 @@ class EntryPatchReaderTest {
         assertThatThrownBy(() -> read("{\"hidden\":1}"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("hidden must be true, false or null");
+        assertThatThrownBy(() -> read("{\"favorite\":\"yes\"}"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("favorite must be true, false or null");
     }
 }
