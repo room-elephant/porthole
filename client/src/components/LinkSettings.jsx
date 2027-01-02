@@ -8,7 +8,7 @@ import FavoriteButton from './FavoriteButton';
 import LinkIcon from './LinkIcon';
 import StackSelect from './StackSelect';
 import UrlField from './UrlField';
-import { useDeleteLink, useLinkFavorite, useLinkIcon, useUpdateLink } from '../hooks/useLinks';
+import { useDeleteLink } from '../hooks/useLinks';
 import { useUpdatedNotice } from '../hooks/useUpdatedNotice';
 import { urlError } from '../utils/links';
 
@@ -59,11 +59,8 @@ function DeleteSection({ link, onDeleted }) {
 }
 
 /** Edits save when leaving a field. `drafts` holds what's typed and not yet known to be saved, so a poll can't replace it. */
-export default function LinkSettings({ link, stacks, initialAlert = null, onClose, onDeleted }) {
+export default function LinkSettings({ link, update, icon, favoriting, stacks, initialAlert = null, onClose, onDeleted }) {
   const formId = useId();
-  const update = useUpdateLink(link.id);
-  const icon = useLinkIcon(link);
-  const favoriting = useLinkFavorite(link);
   const [drafts, setDrafts] = useState({});
   const [invalid, setInvalid] = useState({});
   const [choosingIcon, setChoosingIcon] = useState(false);
@@ -71,13 +68,15 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
   const iconButtonRef = useRef(null);
   const focusIconButton = useRef(false);
   const newStackDraft = useRef(null);
-  // The values each save builds on: saves can follow each other faster than the list refreshes.
+  // What was last saved, or is being saved: saves can follow each other faster than the list refreshes.
   const latest = useRef(detailsOf(link));
   const { name: savedName, url: savedUrl, stack: savedStack } = link;
   const saving = update.isPending;
+  // Saving a favorite also cancels the refresh that follows an earlier save.
+  const refreshing = saving || favoriting.isSaving;
   useEffect(() => {
-    if (!saving) latest.current = { name: savedName, url: savedUrl, stack: savedStack };
-  }, [savedName, savedUrl, savedStack, saving]);
+    if (!refreshing) latest.current = { name: savedName, url: savedUrl, stack: savedStack };
+  }, [savedName, savedUrl, savedStack, refreshing]);
 
   // A draft the server now agrees with is no longer unsaved, so later polls may update the field.
   const remaining = withoutSaved(drafts, link);
@@ -91,9 +90,8 @@ export default function LinkSettings({ link, stacks, initialAlert = null, onClos
   }, [choosingIcon]);
 
   const save = (changes, options) => {
-    const next = { ...latest.current, ...changes };
-    latest.current = next;
-    update.mutate(next, options);
+    latest.current = { ...latest.current, ...changes };
+    update.mutate(changes, options);
   };
   const setDraft = (field, value) => setDrafts(current => ({ ...current, [field]: value }));
 

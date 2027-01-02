@@ -8,6 +8,10 @@ describe('index.css', () => {
     expect(css).toMatch(/\.tile--unhealthy \.status-dot,\s*\.tile--unhealthy \.update-badge \{ border-color: var\(--bad-bg\); \}/);
   });
 
+  it('gives the star of a dashed tile the same ring as its status dot', () => {
+    expect(css).toMatch(/\.tile--dashed \.favorite-badge,\s*\.tile--dashed \.status-dot \{ border-color: var\(--bg\); \}/);
+  });
+
   it('styles the link globe on every tile, not only unhealthy ones', () => {
     expect(css).toMatch(/^\.link-icon-globe \{/m);
     expect(css).not.toMatch(/\.tile--unhealthy \.link-icon-globe/);

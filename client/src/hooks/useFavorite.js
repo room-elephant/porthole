@@ -1,15 +1,15 @@
 import { setEntryFavorite } from '../api';
 import { useInventorySave } from './useInventorySave';
 
-/** Adds a container to everyone's favorites, or removes it. */
-export const useContainerFavorite = (container) => {
+/** Adds a container or link to everyone's favorites, or removes it. */
+export const useFavorite = (entryId) => {
   const { save, isSaving, saveError, refreshError } = useInventorySave({
-    container,
-    mutationKey: ['container-favorite', container.sourceId, container.name],
+    container: { entryId },
+    mutationKey: ['favorite', entryId],
     mutationFn: request => setEntryFavorite(request),
   });
   return {
-    setFavorite: favorite => save({ entryId: container.entryId, favorite }),
+    setFavorite: favorite => save({ entryId, favorite }),
     isSaving,
     saveError,
     refreshError,

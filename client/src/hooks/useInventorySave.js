@@ -16,7 +16,7 @@ const refetchUntilConfirmed = async (queryClient) => {
 };
 
 /**
- * Saves a container setting, then holds the save open until the inventory confirms it.
+ * Saves a setting of a container, or of any entry given as `{ entryId }`, then holds the save open until the inventory confirms it.
  * A successful write is never retried, even when the refetch after it fails.
  * `save` returns whether it started; a save already running makes it a no-op.
  */

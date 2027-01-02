@@ -63,6 +63,15 @@ describe.each([['a container', 'Web settings', 'Web'], ['a link', 'Router link s
     await waitFor(() => expect(menuInFavorites()).toHaveFocus());
   });
 
+  it('says so when it is saved but the dashboard cannot be read again', async () => {
+    renderWithQuery(<App />);
+    await open(label);
+    fetchDashboard.mockRejectedValue(new Error('down'));
+    fireEvent.click(add());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Saved, but containers could not be refreshed.');
+    expect(setEntryFavorite).toHaveBeenCalledTimes(1);
+  });
+
   it('removes the section with its last favorite', async () => {
     favorites = [name === 'Web' ? web.entryId : router.id];
     renderWithQuery(<App />);

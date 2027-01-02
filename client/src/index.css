@@ -523,6 +523,7 @@ input:checked + .toggle-slider::before {
 .tile--unhealthy .favorite-badge,
 .tile--unhealthy .status-dot,
 .tile--unhealthy .update-badge { border-color: var(--bad-bg); }
+.tile--dashed .favorite-badge,
 .tile--dashed .status-dot { border-color: var(--bg); }
 
 .link-icon-globe {

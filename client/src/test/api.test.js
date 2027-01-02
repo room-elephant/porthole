@@ -186,6 +186,14 @@ describe('links api', () => {
     expect(mockPatch).toHaveBeenCalledWith(`/api/entries/${encodeURIComponent(id)}`, { name: 'Router', endpoint: { url: 'http://r/' }, stack: null }, MERGE_PATCH);
   });
 
+  it('leaves out the fields of a link that did not change', async () => {
+    mockPatch.mockResolvedValue({});
+    await updateLink(id, { stack: 'media' });
+    expect(mockPatch).toHaveBeenLastCalledWith(expect.any(String), { stack: 'media' }, MERGE_PATCH);
+    await updateLink(id, { url: 'http://x/' });
+    expect(mockPatch).toHaveBeenLastCalledWith(expect.any(String), { endpoint: { url: 'http://x/' } }, MERGE_PATCH);
+  });
+
   it('deletes an entry', async () => {
     mockDelete.mockResolvedValue({});
     await deleteEntry(id);

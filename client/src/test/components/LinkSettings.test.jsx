@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import LinkSettings from '../../components/LinkSettings';
+import LinkSettingsHost from '../../components/LinkSettingsHost';
 import { deleteEntry, fetchIconLibrary, selectEntryIcon, setEntryFavorite, updateLink } from '../../api';
 
 vi.mock('../../api', () => ({
@@ -15,7 +15,6 @@ vi.mock('../../api', () => ({
 }));
 
 const link = { id: 'a'.repeat(32), name: 'Router', url: 'http://192.168.50.1/', stack: 'base', iconUrl: null };
-const details = { name: 'Router', url: 'http://192.168.50.1/', stack: 'base' };
 const nameField = () => screen.getByRole('textbox', { name: 'Name' });
 const startRename = () => fireEvent.click(screen.getByRole('button', { name: 'Rename Router' }));
 const rename = (value) => {
@@ -31,7 +30,7 @@ const setup = (props = {}) => {
   const handlers = { onClose: vi.fn(), onDeleted: vi.fn() };
   const ui = next => (
     <QueryClientProvider client={client}>
-      <LinkSettings link={link} stacks={['base', 'home']} {...handlers} {...props} {...next} />
+      <LinkSettingsHost open link={link} stacks={['base', 'home']} {...handlers} {...props} {...next} />
     </QueryClientProvider>
   );
   const view = render(ui());
@@ -83,10 +82,10 @@ describe('LinkSettings header', () => {
 });
 
 describe('LinkSettings saving', () => {
-  it('saves all three fields, with the name trimmed, when renamed from the title', async () => {
+  it('saves only the name, trimmed, when renamed from the title', async () => {
     setup();
     rename(' Gateway ');
-    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, name: 'Gateway' }));
+    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { name: 'Gateway' }));
   });
 
   it('saves nothing when a field loses focus unchanged', () => {
@@ -96,12 +95,12 @@ describe('LinkSettings saving', () => {
     expect(updateLink).not.toHaveBeenCalled();
   });
 
-  it('carries an earlier save into the next one before the list refreshes', async () => {
+  it('leaves an earlier save out of the next one', async () => {
     setup();
     rename('Gateway');
     edit(urlField(), 'http://10.0.0.1/');
     await waitFor(() => expect(updateLink).toHaveBeenCalledTimes(2));
-    expect(updateLink).toHaveBeenLastCalledWith(link.id, { name: 'Gateway', url: 'http://10.0.0.1/', stack: 'base' });
+    expect(updateLink).toHaveBeenLastCalledWith(link.id, { url: 'http://10.0.0.1/' });
   });
 
   it('does not save an empty name, keeping what was typed out of the tile', () => {
@@ -123,7 +122,7 @@ describe('LinkSettings saving', () => {
   it('saves a switched protocol at once', async () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'https' }));
-    await waitFor(() => expect(updateLink).toHaveBeenCalledExactlyOnceWith(link.id, { ...details, url: 'https://192.168.50.1/' }));
+    await waitFor(() => expect(updateLink).toHaveBeenCalledExactlyOnceWith(link.id, { url: 'https://192.168.50.1/' }));
   });
 
   it('saves a typed address once when the protocol is switched next', async () => {
@@ -132,7 +131,7 @@ describe('LinkSettings saving', () => {
     await user.clear(urlField());
     await user.type(urlField(), 'nas.lan');
     await user.click(screen.getByRole('button', { name: 'https' }));
-    await waitFor(() => expect(updateLink).toHaveBeenCalledExactlyOnceWith(link.id, { ...details, url: 'https://nas.lan' }));
+    await waitFor(() => expect(updateLink).toHaveBeenCalledExactlyOnceWith(link.id, { url: 'https://nas.lan' }));
   });
 
   it('waits until the field is left to report an address missing after a switch', async () => {
@@ -149,17 +148,17 @@ describe('LinkSettings saving', () => {
   it('saves the stack dropdown on change, and none as null', async () => {
     setup();
     fireEvent.change(stackField(), { target: { value: 's:home' } });
-    await waitFor(() => expect(updateLink).toHaveBeenLastCalledWith(link.id, { ...details, stack: 'home' }));
+    await waitFor(() => expect(updateLink).toHaveBeenLastCalledWith(link.id, { stack: 'home' }));
     expect(stackField().selectedOptions[0]).toHaveTextContent('home');
     fireEvent.change(stackField(), { target: { value: 'none' } });
-    await waitFor(() => expect(updateLink).toHaveBeenLastCalledWith(link.id, { ...details, stack: null }));
+    await waitFor(() => expect(updateLink).toHaveBeenLastCalledWith(link.id, { stack: null }));
   });
 
   it('saves a new stack when its input loses focus', async () => {
     setup();
     fireEvent.change(stackField(), { target: { value: 'new' } });
     edit(screen.getByRole('textbox', { name: 'New stack name' }), 'media');
-    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, stack: 'media' }));
+    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { stack: 'media' }));
   });
 
   it('shows an alert and keeps the typed value when a save fails', async () => {
@@ -220,13 +219,29 @@ describe('LinkSettings favorites', () => {
   });
 });
 
+describe('LinkSettings reopened', () => {
+  it('still explains saves that failed after it closed', async () => {
+    updateLink.mockRejectedValue(new Error('down'));
+    setEntryFavorite.mockRejectedValue(new Error('Disk full'));
+    const { update } = setup();
+    edit(urlField(), 'http://10.0.0.1/');
+    fireEvent.click(screen.getByRole('button', { name: 'Add to favorites' }));
+    update({ open: false });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await act(async () => {});
+    update({ open: true });
+    await waitFor(() => expect(screen.getAllByRole('alert').map(alert => alert.textContent))
+      .toEqual(['Could not save: Disk full', "Couldn't save your change. Please try again."]));
+  });
+});
+
 describe('LinkSettings closing with unsaved edits', () => {
   it('saves a valid change when Esc closes before leaving the field', async () => {
     const { onClose } = setup();
     fireEvent.change(urlField(), { target: { value: 'http://10.0.0.1/' } });
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
-    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, url: 'http://10.0.0.1/' }));
+    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { url: 'http://10.0.0.1/' }));
   });
 
   it('Esc while renaming cancels the rename and keeps the dialog open', () => {
@@ -244,7 +259,7 @@ describe('LinkSettings closing with unsaved edits', () => {
     fireEvent.change(stackField(), { target: { value: 'new' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'New stack name' }), { target: { value: 'media' } });
     fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, stack: 'media' }));
+    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { stack: 'media' }));
   });
 
   it('closes without saving an invalid URL, while keeping a rename made before', async () => {
@@ -254,7 +269,7 @@ describe('LinkSettings closing with unsaved edits', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalled();
     await waitFor(() => expect(updateLink).toHaveBeenCalledTimes(1));
-    expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, name: 'Gateway' });
+    expect(updateLink).toHaveBeenCalledWith(link.id, { name: 'Gateway' });
   });
 
   it('saves nothing on closing when nothing changed', () => {
@@ -288,11 +303,11 @@ describe('LinkSettings refreshes', () => {
     expect(urlField()).toHaveValue('elsewhere/');
   });
 
-  it('adopts values from elsewhere for later saves', async () => {
+  it('leaves values from elsewhere out of later saves', async () => {
     const { update } = setup();
     update({ link: { ...link, url: 'http://elsewhere/' } });
     rename('Gateway');
-    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { ...details, name: 'Gateway', url: 'http://elsewhere/' }));
+    await waitFor(() => expect(updateLink).toHaveBeenCalledWith(link.id, { name: 'Gateway' }));
   });
 
 });
