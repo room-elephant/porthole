@@ -115,7 +115,7 @@ class JsonStateStoreTest {
     void writesTheSchemaVersion() throws IOException {
         store().save(EntryState.EMPTY);
 
-        assertThat(Files.readString(file())).isEqualTo("{\"schemaVersion\":2,\"entries\":[]}");
+        assertThat(Files.readString(file())).isEqualTo("{\"schemaVersion\":3,\"entries\":[]}");
     }
 
     @Test
@@ -158,9 +158,9 @@ class JsonStateStoreTest {
 
     @Test
     void failsOnSchemaVersionAboveBuild() throws IOException {
-        write("{\"schemaVersion\":3,\"entries\":[]}");
+        write("{\"schemaVersion\":4,\"entries\":[]}");
 
-        assertLoadFails().hasMessageContaining("schemaVersion 3");
+        assertLoadFails().hasMessageContaining("schemaVersion 4");
     }
 
     @ParameterizedTest
@@ -297,8 +297,15 @@ class JsonStateStoreTest {
     }
 
     @Test
+    void readsFilesFromBeforeFavorites() throws IOException {
+        write("{\"schemaVersion\":2,\"entries\":[{\"id\":\"container:walker:db\",\"name\":\"Db\"}]}");
+
+        assertThat(store().load().entries()).extracting(EntryRecord::favorite).containsExactly(false);
+    }
+
+    @Test
     void failsOnFavoriteThatIsNotABoolean() throws IOException {
-        write("{\"schemaVersion\":2,\"entries\":[{\"id\":\"container:walker:db\",\"favorite\":\"yes\"}]}");
+        write("{\"schemaVersion\":3,\"entries\":[{\"id\":\"container:walker:db\",\"favorite\":\"yes\"}]}");
 
         assertLoadFails().hasMessageContaining("favorite must be a boolean");
     }

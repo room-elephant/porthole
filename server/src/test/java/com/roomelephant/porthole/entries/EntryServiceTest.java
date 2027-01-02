@@ -427,7 +427,7 @@ class EntryServiceTest {
 
     @Test
     void startupFailsOnInvalidStateFile() throws Exception {
-        Files.writeString(directory.resolve("state.json"), "{\"schemaVersion\":3,\"entries\":[]}");
+        Files.writeString(directory.resolve("state.json"), "{\"schemaVersion\":4,\"entries\":[]}");
 
         assertThatThrownBy(this::service).isInstanceOf(IllegalStateException.class);
     }

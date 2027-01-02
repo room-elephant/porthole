@@ -31,7 +31,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @NullMarked
 public final class JsonStateStore implements StateStore {
-    public static final int SCHEMA_VERSION = 2;
+    public static final int SCHEMA_VERSION = 3;
 
     private static final String NONE = "none";
     private static final String SCHEME = "scheme";
