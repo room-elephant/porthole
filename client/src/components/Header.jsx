@@ -6,7 +6,7 @@ import { ASSETS } from '../constants';
 const isTypingTarget = target =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
-const matchHint = ({ name, host }) => `Press Enter to open ${name}${host ? ` on ${host}` : ''}`;
+const matchHint = ({ name, host }) => (host ? `Press Enter to open ${name} on ${host}` : `Press Enter to open ${name}`);
 
 /** `match` is the tile that Enter opens, or null. */
 export default function Header({ query, onQueryChange, match = null, onFilterFocusChange, sources, counts, linkCount = 0, hostFilter, onHostFilterChange, onOpenSettings }) {
@@ -29,6 +29,11 @@ export default function Header({ query, onQueryChange, match = null, onFilterFoc
     if (event.key === 'Enter' && match && !typing && !event.repeat) window.open(match.url, '_blank', 'noopener');
   };
 
+  // Leaving the window also blurs the filter, but it stays the active element and has focus again on return.
+  const handleFilterBlur = event => {
+    if (document.activeElement !== event.currentTarget) onFilterFocusChange(false);
+  };
+
   return (
     <header className="app-bar">
       <div className="app-bar-inner">
@@ -47,7 +52,7 @@ export default function Header({ query, onQueryChange, match = null, onFilterFoc
             onChange={event => onQueryChange(event.target.value)}
             onKeyDown={handleFilterKeyDown}
             onFocus={() => onFilterFocusChange(true)}
-            onBlur={() => onFilterFocusChange(false)}
+            onBlur={handleFilterBlur}
           />
           <kbd>/</kbd>
         </label>

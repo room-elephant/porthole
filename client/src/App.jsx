@@ -111,10 +111,10 @@ function App() {
   const match = useMemo(
     () => (filterFocused ? bestMatch({ sections, sourcesById, query }) : null), [filterFocused, sections, sourcesById, query]);
   const matchId = match?.id ?? null;
-  // Also when only the text changed: the same tile may have moved.
+  // Only for what the user does: a refresh that changes the match mustn't move the page.
   useEffect(() => {
-    if (matchId) document.querySelector('.tile--match')?.scrollIntoView({ block: 'nearest' });
-  }, [matchId, query]);
+    document.querySelector('.tile--match')?.scrollIntoView({ block: 'nearest' });
+  }, [filterFocused, query]);
 
   const linkBeingEdited = links.find(link => link.id === editingLink?.id);
   const openLinkSettings = useCallback(id => setEditingLink({ id, alert: null }), []);

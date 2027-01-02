@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, within, fireEvent, waitFor } from '@testing-library/react';
+import { act, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import App from '../App';
 import { renderWithQuery, createMockContainer } from './testUtils';
 import { useDashboard } from '../hooks/useDashboard';
@@ -407,6 +407,30 @@ describe('Enter in the filter', () => {
     fireEvent.blur(filter());
     expect(openMatch()).toBeNull();
     expect(hint()).toBeEmptyDOMElement();
+  });
+
+  it('scrolls for typing and focusing the filter, but not for returning to the window', () => {
+    filter().focus();
+    fireEvent.change(filter(), { target: { value: 'graf' } });
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    // Leaving the window blurs the filter, which stays the active element.
+    fireEvent.blur(filter());
+    expect(openMatch()).toHaveTextContent('Grafana');
+    fireEvent.focus(filter());
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    act(() => filter().blur());
+    expect(openMatch()).toBeNull();
+    act(() => filter().focus());
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not scroll when a refresh changes the best match', () => {
+    type('graf');
+    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    query({ sources: [walker], containers: [createMockContainer({ id: 'n', name: 'n', sourceId: 'walker', displayName: 'Graf new' })] });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(openMatch()).toHaveTextContent('Graf new');
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it.each(['', 'nothing like this'])('does nothing for %j', text => {
