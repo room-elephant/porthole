@@ -121,12 +121,13 @@ class EntriesPersistenceIT {
     void entriesAndIconsSurviveRestart() throws Exception {
         String icon = id(post("/api/icons", PNG, MediaType.IMAGE_PNG));
         String patch = "{\"icon\":{\"upload\":\"" + icon
-                + "\"},\"endpoint\":{\"url\":\"https://app.example/\"},\"hidden\":true,\"updateBadge\":\"minor\"}";
+                + "\"},\"endpoint\":{\"url\":\"https://app.example/\"},\"hidden\":true,\"favorite\":true,\"updateBadge\":\"minor\"}";
         patch("container:walker:shared-app", patch);
         String link = id(post(
                 "/api/entries",
                 "{\"name\":\"Router\",\"url\":\"http://192.168.50.1/\",\"stack\":\"base\"}",
                 MediaType.APPLICATION_JSON));
+        patch(link, "{\"favorite\":true}");
 
         app.stop();
         app = application();
@@ -156,6 +157,9 @@ class EntriesPersistenceIT {
         assertThat(container().path("hidden").asBoolean()).isFalse();
         assertThatThrownBy(() -> patch(link, "{\"hidden\":true}"))
                 .isInstanceOf(HttpClientErrorException.BadRequest.class);
+
+        assertThat(container().path("favorite").asBoolean()).isTrue();
+        assertThat(linkEntry.path("favorite").asBoolean()).isTrue();
 
         assertThat(container().path("container").path("updateBadge").asString()).isEqualTo("minor");
         patch("container:walker:shared-app", "{\"updateBadge\":null}");

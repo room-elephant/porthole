@@ -65,6 +65,7 @@ class JsonStateStoreTest {
                         new Discovered("traefik:https://app/"),
                         null,
                         false,
+                        false,
                         UpdateBadge.ALL))
                 .with(new EntryRecord(
                         new ContainerRef("walker", "db"),
@@ -72,6 +73,7 @@ class JsonStateStoreTest {
                         null,
                         EndpointChoice.NONE,
                         null,
+                        false,
                         false,
                         UpdateBadge.ALL))
                 .with(new EntryRecord(
@@ -81,6 +83,7 @@ class JsonStateStoreTest {
                         new Custom("https://web.example/"),
                         null,
                         false,
+                        false,
                         UpdateBadge.ALL))
                 .with(new EntryRecord(
                         ROUTER,
@@ -88,6 +91,7 @@ class JsonStateStoreTest {
                         new Upload(UPLOAD),
                         new Custom("http://192.168.50.1/"),
                         "base",
+                        false,
                         false,
                         UpdateBadge.ALL));
 
@@ -99,7 +103,7 @@ class JsonStateStoreTest {
     @Test
     void omitsNullFields() throws IOException {
         store().save(EntryState.EMPTY.with(new EntryRecord(
-                ROUTER, "Router", null, new Custom("http://192.168.50.1/"), null, false, UpdateBadge.ALL)));
+                ROUTER, "Router", null, new Custom("http://192.168.50.1/"), null, false, false, UpdateBadge.ALL)));
 
         String text = Files.readString(file());
         assertThat(text)
@@ -117,7 +121,14 @@ class JsonStateStoreTest {
     @Test
     void writesNoneEndpointAsString() throws IOException {
         store().save(EntryState.EMPTY.with(new EntryRecord(
-                new ContainerRef("walker", "db"), null, null, EndpointChoice.NONE, null, false, UpdateBadge.ALL)));
+                new ContainerRef("walker", "db"),
+                null,
+                null,
+                EndpointChoice.NONE,
+                null,
+                false,
+                false,
+                UpdateBadge.ALL)));
 
         assertThat(Files.readString(file())).contains("\"endpoint\":\"none\"");
     }
@@ -142,7 +153,7 @@ class JsonStateStoreTest {
 
     private static EntryRecord portainer(EndpointChoice choice) {
         return new EntryRecord(
-                new ContainerRef("walker", "portainer"), null, null, choice, null, false, UpdateBadge.ALL);
+                new ContainerRef("walker", "portainer"), null, null, choice, null, false, false, UpdateBadge.ALL);
     }
 
     @Test
@@ -201,8 +212,8 @@ class JsonStateStoreTest {
     @Test
     void saveReplacesFileAtomically() throws IOException {
         store().save(EntryState.EMPTY);
-        store().save(EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "a"), "A", null, null, null, false, UpdateBadge.ALL)));
+        store().save(EntryState.EMPTY.with(new EntryRecord(
+                new ContainerRef("walker", "a"), "A", null, null, null, false, false, UpdateBadge.ALL)));
 
         try (Stream<Path> files = Files.list(directory)) {
             assertThat(files.map(path -> path.getFileName().toString())).containsExactly("state.json");
@@ -233,8 +244,8 @@ class JsonStateStoreTest {
 
     @Test
     void savesThenLoadsAHiddenContainer() {
-        EntryState state = EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "db"), null, null, null, null, true, UpdateBadge.ALL));
+        EntryState state = EntryState.EMPTY.with(new EntryRecord(
+                new ContainerRef("walker", "db"), null, null, null, null, true, false, UpdateBadge.ALL));
 
         store().save(state);
 
@@ -243,8 +254,8 @@ class JsonStateStoreTest {
 
     @Test
     void writesHiddenOnlyWhenSet() throws IOException {
-        store().save(EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "db"), "Db", null, null, null, false, UpdateBadge.ALL)));
+        store().save(EntryState.EMPTY.with(new EntryRecord(
+                new ContainerRef("walker", "db"), "Db", null, null, null, false, false, UpdateBadge.ALL)));
 
         assertThat(Files.readString(file())).doesNotContain("hidden");
         assertThat(store().load().entries()).extracting(EntryRecord::hidden).containsExactly(false);
@@ -258,9 +269,44 @@ class JsonStateStoreTest {
     }
 
     @Test
+    void savesThenLoadsFavorites() {
+        EntryState state = EntryState.EMPTY
+                .with(new EntryRecord(
+                        new ContainerRef("walker", "db"), null, null, null, null, false, true, UpdateBadge.ALL))
+                .with(new EntryRecord(
+                        ROUTER,
+                        "Router",
+                        null,
+                        new Custom("http://192.168.50.1/"),
+                        null,
+                        false,
+                        true,
+                        UpdateBadge.ALL));
+
+        store().save(state);
+
+        assertThat(store().load()).isEqualTo(state);
+    }
+
+    @Test
+    void writesFavoriteOnlyWhenSet() throws IOException {
+        store().save(EntryState.EMPTY.with(new EntryRecord(
+                new ContainerRef("walker", "db"), "Db", null, null, null, false, false, UpdateBadge.ALL)));
+
+        assertThat(Files.readString(file())).doesNotContain("favorite");
+    }
+
+    @Test
+    void failsOnFavoriteThatIsNotABoolean() throws IOException {
+        write("{\"schemaVersion\":2,\"entries\":[{\"id\":\"container:walker:db\",\"favorite\":\"yes\"}]}");
+
+        assertLoadFails().hasMessageContaining("favorite must be a boolean");
+    }
+
+    @Test
     void savesThenLoadsAContainerWithItsBadgeOff() {
-        EntryState state = EntryState.EMPTY.with(
-                new EntryRecord(new ContainerRef("walker", "db"), null, null, null, null, false, UpdateBadge.NONE));
+        EntryState state = EntryState.EMPTY.with(new EntryRecord(
+                new ContainerRef("walker", "db"), null, null, null, null, false, false, UpdateBadge.NONE));
 
         store().save(state);
 
@@ -270,9 +316,10 @@ class JsonStateStoreTest {
     @Test
     void writesUpdateBadgeOnlyWhenChosen() throws IOException {
         store().save(EntryState.EMPTY
-                .with(new EntryRecord(new ContainerRef("walker", "db"), "Db", null, null, null, false, UpdateBadge.ALL))
                 .with(new EntryRecord(
-                        new ContainerRef("walker", "app"), null, null, null, null, false, UpdateBadge.MINOR)));
+                        new ContainerRef("walker", "db"), "Db", null, null, null, false, false, UpdateBadge.ALL))
+                .with(new EntryRecord(
+                        new ContainerRef("walker", "app"), null, null, null, null, false, false, UpdateBadge.MINOR)));
 
         assertThat(Files.readString(file())).containsOnlyOnce("updateBadge").contains("\"updateBadge\":\"minor\"");
         assertThat(store().load().entries())

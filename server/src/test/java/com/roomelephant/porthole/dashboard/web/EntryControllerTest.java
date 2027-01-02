@@ -134,7 +134,9 @@ class EntryControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(entries)
-                .update(ROUTER.id(), new EntryPatch(set("x"), removed(), absent(), absent(), absent(), absent()));
+                .update(
+                        ROUTER.id(),
+                        new EntryPatch(set("x"), removed(), absent(), absent(), absent(), absent(), absent()));
     }
 
     @Test
@@ -145,12 +147,14 @@ class EntryControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(entries)
-                .update(ROUTER.id(), new EntryPatch(absent(), absent(), absent(), set("base"), absent(), absent()));
+                .update(
+                        ROUTER.id(),
+                        new EntryPatch(absent(), absent(), absent(), set("base"), absent(), absent(), absent()));
     }
 
     @Test
     void patchAcceptsDottedNamesAndEncodedColons() throws Exception {
-        EntryPatch rename = new EntryPatch(set("App"), absent(), absent(), absent(), absent(), absent());
+        EntryPatch rename = new EntryPatch(set("App"), absent(), absent(), absent(), absent(), absent(), absent());
 
         mockMvc.perform(patch(URI.create("/api/entries/container:local:My.App-1"))
                         .contentType(MERGE_PATCH)

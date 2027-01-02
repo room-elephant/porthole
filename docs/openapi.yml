@@ -97,12 +97,12 @@ paths:
       tags:
       - Entries
     patch:
-      description: "JSON Merge Patch of name, icon, endpoint, stack, hidden and updateBadge.\
-        \ A missing field is kept and null removes the override. A link needs a name\
-        \ and a URL, and only links have a stack. Only containers have hidden and\
-        \ updateBadge. endpoint is {\"id\": candidate} or \"none\" for containers,\
-        \ or {\"url\": url} for either. A container is accepted whether or not it\
-        \ is currently running, if its source is configured."
+      description: "JSON Merge Patch of name, icon, endpoint, stack, hidden, favorite\
+        \ and updateBadge. A missing field is kept and null removes the override.\
+        \ A link needs a name and a URL, and only links have a stack. Only containers\
+        \ have hidden and updateBadge. endpoint is {\"id\": candidate} or \"none\"\
+        \ for containers, or {\"url\": url} for either. A container is accepted whether\
+        \ or not it is currently running, if its source is configured."
       operationId: updateEntry
       parameters:
       - in: path
@@ -444,6 +444,11 @@ components:
             enum:
             - none
           - type: "null"
+        favorite:
+          type:
+          - boolean
+          - "null"
+          description: Whether the entry is a favorite; null for false.
         hidden:
           type:
           - boolean
@@ -489,6 +494,9 @@ components:
           description: Addresses the tile can open; at most one is selected
           items:
             $ref: "#/components/schemas/EndpointResponse"
+        favorite:
+          type: boolean
+          description: Whether the user marked this entry as a favorite
         hasWebUi:
           type: boolean
           description: False for an explicit no-web-UI choice or when there are no

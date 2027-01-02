@@ -128,6 +128,7 @@ public class DashboardProjector {
                 endpoints,
                 hasWebUi(endpoints, choice),
                 saved != null && saved.hidden(),
+                saved != null && saved.favorite(),
                 facts);
     }
 
@@ -144,6 +145,7 @@ public class DashboardProjector {
                 endpoints,
                 true,
                 false,
+                record.favorite(),
                 null);
     }
 

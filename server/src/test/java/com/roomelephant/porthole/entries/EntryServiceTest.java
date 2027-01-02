@@ -118,7 +118,7 @@ class EntryServiceTest {
             PatchField<Icon> icon,
             PatchField<EndpointChoice> endpoint,
             PatchField<String> stack) {
-        return new EntryPatch(name, icon, endpoint, stack, absent(), absent());
+        return new EntryPatch(name, icon, endpoint, stack, absent(), absent(), absent());
     }
 
     private static EntryPatch nameOnly(PatchField<String> name) {
@@ -138,7 +138,7 @@ class EntryServiceTest {
         LinkRef ref = router();
 
         EntryRecord expected =
-                new EntryRecord(ref, "Router", null, new Custom(ROUTER_URL), "base", false, UpdateBadge.ALL);
+                new EntryRecord(ref, "Router", null, new Custom(ROUTER_URL), "base", false, false, UpdateBadge.ALL);
         assertThat(entries.state().find(ref)).contains(expected);
         assertThat(reloaded().find(ref)).contains(expected);
     }
@@ -203,6 +203,7 @@ class EntryServiceTest {
                         new Discovered("traefik:https://app/"),
                         null,
                         false,
+                        false,
                         UpdateBadge.ALL));
 
         entries.update(
@@ -214,6 +215,7 @@ class EntryServiceTest {
                         new Library("coredns"),
                         new Custom("https://x.example/"),
                         null,
+                        false,
                         false,
                         UpdateBadge.ALL));
 
@@ -294,7 +296,7 @@ class EntryServiceTest {
 
         assertThat(reloaded().find(ref))
                 .contains(new EntryRecord(
-                        ref, "Gateway", null, new Custom("https://gw.example/"), "net", false, UpdateBadge.ALL));
+                        ref, "Gateway", null, new Custom("https://gw.example/"), "net", false, false, UpdateBadge.ALL));
     }
 
     @Test
@@ -354,7 +356,14 @@ class EntryServiceTest {
 
         assertThat(entries.state().find(ref))
                 .contains(new EntryRecord(
-                        ref, "Gateway", new Library("router"), new Custom(ROUTER_URL), "base", false, UpdateBadge.ALL));
+                        ref,
+                        "Gateway",
+                        new Library("router"),
+                        new Custom(ROUTER_URL),
+                        "base",
+                        false,
+                        false,
+                        UpdateBadge.ALL));
     }
 
     @Test
@@ -409,7 +418,7 @@ class EntryServiceTest {
     void startsWithEntriesForUnconfiguredSources() {
         stateStore()
                 .save(EntryState.EMPTY.with(new EntryRecord(
-                        new ContainerRef("gone", "app"), "App", null, null, null, false, UpdateBadge.ALL)));
+                        new ContainerRef("gone", "app"), "App", null, null, null, false, false, UpdateBadge.ALL)));
 
         EntryService restarted = service();
 
@@ -462,7 +471,7 @@ class EntryServiceTest {
     }
 
     private static EntryPatch hiddenOnly(PatchField<Boolean> hidden) {
-        return new EntryPatch(absent(), absent(), absent(), absent(), hidden, absent());
+        return new EntryPatch(absent(), absent(), absent(), absent(), hidden, absent(), absent());
     }
 
     @Test
@@ -486,7 +495,40 @@ class EntryServiceTest {
 
         ContainerRef ref = new ContainerRef("walker", "app");
         assertThat(reloaded().find(ref))
-                .contains(new EntryRecord(ref, "Renamed", null, null, null, true, UpdateBadge.ALL));
+                .contains(new EntryRecord(ref, "Renamed", null, null, null, true, false, UpdateBadge.ALL));
+    }
+
+    private static EntryPatch favoriteOnly(PatchField<Boolean> favorite) {
+        return new EntryPatch(absent(), absent(), absent(), absent(), absent(), favorite, absent());
+    }
+
+    @Test
+    void favoriteIsSavedAndRemoved() {
+        LinkRef link = router();
+        ContainerRef container = new ContainerRef("walker", "app");
+        for (EntryRef ref : List.of(container, link)) {
+            for (PatchField<Boolean> remove : List.of(PatchField.<Boolean>removed(), set(false))) {
+                entries.update(ref.id(), favoriteOnly(set(true)));
+                assertThat(entries.state().find(ref)).map(EntryRecord::favorite).contains(true);
+                assertThat(reloaded().find(ref)).map(EntryRecord::favorite).contains(true);
+
+                entries.update(ref.id(), favoriteOnly(remove));
+            }
+        }
+        assertThat(reloaded().find(link)).map(EntryRecord::favorite).contains(false);
+        assertThat(reloaded().find(container)).isEmpty();
+    }
+
+    @Test
+    void otherChangesKeepFavorite() {
+        LinkRef link = router();
+        entries.update(link.id(), favoriteOnly(set(true)));
+        entries.update(APP, favoriteOnly(set(true)));
+
+        entries.update(link.id(), patch(set("Gateway"), absent(), set(new Custom("https://gw.example/")), set("net")));
+        entries.update(APP, nameOnly(set("App")));
+
+        assertThat(reloaded().entries()).extracting(EntryRecord::favorite).containsExactly(true, true);
     }
 
     @Test
@@ -500,7 +542,7 @@ class EntryServiceTest {
     }
 
     private static EntryPatch badgeOnly(PatchField<UpdateBadge> updateBadge) {
-        return new EntryPatch(absent(), absent(), absent(), absent(), absent(), updateBadge);
+        return new EntryPatch(absent(), absent(), absent(), absent(), absent(), absent(), updateBadge);
     }
 
     @Test
@@ -527,11 +569,11 @@ class EntryServiceTest {
         entries.update(APP, hiddenOnly(set(true)));
         entries.update(APP, nameOnly(set("App")));
         assertThat(reloaded().find(ref))
-                .contains(new EntryRecord(ref, "App", null, null, null, true, UpdateBadge.NONE));
+                .contains(new EntryRecord(ref, "App", null, null, null, true, false, UpdateBadge.NONE));
 
         entries.update(APP, hiddenOnly(set(false)));
         assertThat(reloaded().find(ref))
-                .contains(new EntryRecord(ref, "App", null, null, null, false, UpdateBadge.NONE));
+                .contains(new EntryRecord(ref, "App", null, null, null, false, false, UpdateBadge.NONE));
     }
 
     @Test

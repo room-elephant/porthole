@@ -382,7 +382,16 @@ class ContainersEndpointIT extends SharedPortholeTestBase {
             if (!entry.path("kind").asText().equals("container")) continue;
             assertThat(entry.properties().stream().map(Map.Entry::getKey).toList())
                     .containsExactlyInAnyOrder(
-                            "id", "kind", "name", "stack", "icon", "endpoints", "hasWebUi", "hidden", "container");
+                            "id",
+                            "kind",
+                            "name",
+                            "stack",
+                            "icon",
+                            "endpoints",
+                            "hasWebUi",
+                            "hidden",
+                            "favorite",
+                            "container");
             assertThat(entry.path("container").properties().stream()
                             .map(Map.Entry::getKey)
                             .toList())

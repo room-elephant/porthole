@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param iconChoice the icon the user saved, or null when the default is in use
  * @param hidden whether the user hid the container; always false for a link
+ * @param favorite whether the user marked the entry as a favorite
  * @param container Docker facts, or null for a link
  */
 @NullMarked
@@ -23,6 +24,7 @@ public record DashboardEntry(
         List<ResolvedEndpoint> endpoints,
         boolean hasWebUi,
         boolean hidden,
+        boolean favorite,
         @Nullable ContainerFacts container) {
     public DashboardEntry {
         endpoints = List.copyOf(endpoints);

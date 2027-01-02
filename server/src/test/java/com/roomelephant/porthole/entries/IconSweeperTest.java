@@ -51,6 +51,7 @@ class IconSweeperTest {
                         null,
                         null,
                         false,
+                        false,
                         UpdateBadge.ALL)));
         clock.advance(Duration.ofHours(2));
 

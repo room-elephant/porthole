@@ -101,6 +101,7 @@ public final class JsonStateStore implements StateStore {
                 readEndpoint(entry.get("endpoint")),
                 optionalString(entry, "stack"),
                 optionalBoolean(entry, "hidden"),
+                optionalBoolean(entry, "favorite"),
                 readUpdateBadge(entry.get("updateBadge")));
     }
 
@@ -178,6 +179,7 @@ public final class JsonStateStore implements StateStore {
             if (endpoint != null) writeEndpoint(entry, endpoint);
             if (saved.stack() != null) entry.put("stack", saved.stack());
             if (saved.hidden()) entry.put("hidden", true);
+            if (saved.favorite()) entry.put("favorite", true);
             if (saved.updateBadge() != UpdateBadge.ALL)
                 entry.put("updateBadge", saved.updateBadge().value());
         }

@@ -33,6 +33,7 @@ final class WebFixtures {
                         "traefik:https://sonarr.example/", "traefik", "https://sonarr.example/", true, null)),
                 true,
                 false,
+                false,
                 new ContainerFacts(
                         "walker",
                         "smh-sonarr-1",
@@ -54,6 +55,7 @@ final class WebFixtures {
                 new Icon.Upload(UPLOAD),
                 List.of(new ResolvedEndpoint("custom", "custom", "http://192.168.50.1/", true, null)),
                 true,
+                false,
                 false,
                 null);
     }
