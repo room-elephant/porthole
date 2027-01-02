@@ -68,8 +68,8 @@ for (const [repository, { installed, as }] of Object.entries(IMAGES)) {
 }
 buildImage(LOCAL.repository, LOCAL.tag, () => ({}));
 
-const baseLayers = new Set(ARCHITECTURES.flatMap(architecture =>
-  recordedImage(BASE.repository, BASE.tag, architecture).manifest.layers.map(layer => layer.digest)));
+const baseLayers = ARCHITECTURES.flatMap(architecture =>
+  recordedImage(BASE.repository, BASE.tag, architecture).manifest.layers.map(layer => layer.digest));
 const layerDownloads = new Map();
 
 /** The only thing that comes from the real Docker Hub: the layer that all tiny images share, once per start. */
@@ -103,7 +103,9 @@ const findManifest = (repository, reference, forPorthole) => {
 const findBlob = async (repository, digest, forPorthole) => {
   if (blobs.has(digest)) return blobs.get(digest).bytes;
   if (forPorthole) return recorded(repository, digest);
-  return baseLayers.has(digest) ? layer(digest) : null;
+  // The known digest goes into the address, never the one in the request.
+  const known = baseLayers.find(layerDigest => layerDigest === digest);
+  return known ? layer(known) : null;
 };
 
 /** Pages like the real registries: `n` tags after `last`, and a link to the next page. */
@@ -136,7 +138,7 @@ const find = async ({ forPorthole, repository, kind, reference }, query) => {
 };
 
 const RESOURCE = /^(\/porthole)?\/v2\/(.+)\/(manifests|blobs|tags)\/([^/]+)$/;
-const error = (status, code) => ({ status, body: JSON.stringify({ errors: [{ code }] }) });
+const refusal = (status, code) => ({ status, body: JSON.stringify({ errors: [{ code }] }) });
 
 /** The request in one line of the log. */
 const describe = request => `${request.method} ${request.url}`.replace(/[\n\r]/g, '');
@@ -148,12 +150,12 @@ const answer = async (request) => {
 
   const [, prefix, repository, kind, reference] = RESOURCE.exec(url.pathname) ?? [];
   const forPorthole = Boolean(prefix);
-  if (forPorthole && IMAGES[repository]?.refused?.includes(reference)) return error(429, 'TOOMANYREQUESTS');
+  if (forPorthole && IMAGES[repository]?.refused?.includes(reference)) return refusal(429, 'TOOMANYREQUESTS');
   const found = kind ? await find({ forPorthole, repository, kind, reference }, url.searchParams) : null;
   if (found) return found;
   // The worker image is unknown on purpose. Anything else here is missing from images.mjs.
   if (repository !== LOCAL.repository) console.log(`Not recorded: ${describe(request)}`);
-  return error(404, 'NOT_FOUND');
+  return refusal(404, 'NOT_FOUND');
 };
 
 const server = http.createServer(async (request, response) => {
@@ -161,8 +163,8 @@ const server = http.createServer(async (request, response) => {
     const { status = 200, body, headers } = await answer(request);
     response.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), ...headers });
     response.end(request.method === 'HEAD' ? undefined : body);
-  } catch (failure) {
-    console.error(`${describe(request)} failed: ${failure.message}`);
+  } catch (error) {
+    console.error(`${describe(request)} failed: ${error.message}`);
     response.writeHead(502).end();
   }
 });

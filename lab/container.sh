@@ -10,6 +10,9 @@
 # Porthole notices within about a minute and keeps showing its last known containers.
 set -euo pipefail
 
+COMPOSE_FILE="$(dirname "${BASH_SOURCE[0]}")/compose.yml"
+HOSTS=()
+
 # Prints the Docker API port of a lab host, or nothing for an unknown one.
 port_of() {
   case "$1" in
@@ -20,7 +23,7 @@ port_of() {
 }
 
 usage() {
-  sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -36,17 +39,30 @@ on() {
   docker -H "tcp://127.0.0.1:$(port_of "$host")" "$@"
 }
 
+# A host that offline froze takes connections but never answers, so nothing may ask it.
+is_offline() {
+  local host="$1"
+  [[ -n "$(docker compose -f "$COMPOSE_FILE" ps --status paused --quiet "$host" 2>/dev/null)" ]]
+}
+
+# Sets HOSTS to the lab hosts that answer.
 require_lab() {
   local host
   for host in lab-a lab-b; do
+    if is_offline "$host"; then
+      printf '%s is offline. Bring it back with lab/container.sh online %s.\n' "$host" "$host" >&2
+      continue
+    fi
     on "$host" version --format '{{.Server.Version}}' >/dev/null 2>&1 ||
       fail "The $host Docker host isn't reachable. Start the lab with make lab first."
+    HOSTS+=("$host")
   done
+  [[ ${#HOSTS[@]} -gt 0 ]] || exit 1
 }
 
 list() {
   local host
-  for host in lab-a lab-b; do
+  for host in "${HOSTS[@]}"; do
     printf '%s\n' "$host"
     on "$host" ps --all --format '  {{printf "%-22s" .Names}} {{printf "%-10s" .State}} {{.Status}}'
   done
@@ -55,7 +71,7 @@ list() {
 # Prints the hosts that have a container with this exact name.
 hosts_with() {
   local name="$1" host
-  for host in lab-a lab-b; do
+  for host in "${HOSTS[@]}"; do
     if [[ -n "$(on "$host" ps --all --quiet --filter "name=^${name}$")" ]]; then
       printf '%s\n' "$host"
     fi
@@ -66,6 +82,7 @@ resolve_host() {
   local name="$1" requested="${2:-}"
   if [[ -n "$requested" ]]; then
     [[ -n "$(port_of "$requested")" ]] || fail "Unknown host $requested. Use lab-a or lab-b."
+    [[ " ${HOSTS[*]} " == *" $requested "* ]] || exit 1 # Offline, as require_lab said.
     [[ -n "$(hosts_with "$name" | grep -x "$requested" || true)" ]] || fail "$requested has no container named $name."
     printf '%s\n' "$requested"
     return
@@ -101,7 +118,7 @@ set_host() {
   local action="$1" host="$2" command=pause
   [[ -n "$(port_of "$host")" ]] || fail "Unknown host $host. Use lab-a or lab-b."
   [[ "$action" == offline ]] || command=unpause
-  docker compose -f "$(dirname "${BASH_SOURCE[0]}")/compose.yml" "$command" "$host"
+  docker compose -f "$COMPOSE_FILE" "$command" "$host"
 }
 
 main() {

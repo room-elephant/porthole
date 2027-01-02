@@ -98,7 +98,9 @@ cleanup() {
   stop_job "$server_pid"
   stop_job "$client_pid"
   stop_job "$login_pid"
-  daemons unpause >/dev/null 2>&1 || true # A host that lab/container.sh took offline.
+  # A host that lab/container.sh took offline would never answer. One call each: an error for one stops the other.
+  daemons unpause lab-a >/dev/null 2>&1 || true
+  daemons unpause lab-b >/dev/null 2>&1 || true
   remove_containers 2>/dev/null || true
   daemons down --timeout 5 >/dev/null 2>&1 || true
   log "Stopped."

@@ -4,10 +4,12 @@
 //
 // Manifests and configs are kept byte for byte, so their digests still match. Image layers aren't recorded.
 import { createHash } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { ARCHITECTURES, BASE, IMAGES } from './images.mjs';
 
-const OUTPUT = new URL('recorded/', import.meta.url);
+const RECORDED = new URL('recorded/', import.meta.url);
+// Replaces the last recording only once everything was read.
+const OUTPUT = new URL('recorded.tmp/', import.meta.url);
 const REGISTRIES = {
   'docker.io': { api: 'https://registry-1.docker.io', token: 'https://auth.docker.io/token?service=registry.docker.io' },
   'ghcr.io': { api: 'https://ghcr.io', token: 'https://ghcr.io/token?service=ghcr.io' },
@@ -63,9 +65,11 @@ const record = async (repository, { registry = 'docker.io', tags, listTags = tru
   console.log(`${repository}: ${names.length} tags`);
 };
 
-await rm(OUTPUT, { recursive: true, force: true });
+await rm(OUTPUT, { recursive: true, force: true }); // From a recording that failed.
 await Promise.all([
   record(BASE.repository, { tags: [BASE.tag], listTags: false }),
   ...Object.entries(IMAGES).map(([repository, { registry, installed, as, offered = [] }]) =>
     record(repository, { registry, tags: [...new Set([...installed, ...offered, ...(as ? [as] : [])])] })),
 ]);
+await rm(RECORDED, { recursive: true, force: true });
+await rename(OUTPUT, RECORDED);
